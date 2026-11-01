@@ -1,0 +1,220 @@
+/*
+ * Atlas design tokens.
+ *
+ * The chart iframe exposes almost no usable --tv-* variables, so the page root
+ * gets sampled host colors from styles.ts. These values are the fallback for
+ * the standard TradingView themes (and cover the gap before sampling runs).
+ */
+[data-atlas-theme] {
+  --atlas-bg: #131722;
+  --atlas-fg: #d1d4dc;
+  --atlas-muted: var(--tv-color-toolbar-button-text, #787b86);
+  --atlas-border: #2a2e39;
+  --atlas-panel: color-mix(in srgb, var(--atlas-fg) 5%, transparent);
+  --atlas-hover: color-mix(in srgb, var(--atlas-fg) 8%, transparent);
+  --atlas-accent: #2962ff;
+  --atlas-accent-fg: #ffffff;
+  --atlas-font: -apple-system, "system-ui", "Trebuchet MS", Roboto, Ubuntu, sans-serif;
+  --atlas-radius: 6px;
+}
+
+[data-atlas-theme="light"] {
+  --atlas-bg: #ffffff;
+  --atlas-fg: #131722;
+  --atlas-muted: #787b86;
+  --atlas-border: #e0e3eb;
+}
+
+.atlas-page {
+  box-sizing: border-box;
+  height: 100%;
+  overflow: auto;
+  padding: 16px;
+  /* The host page rounds its chart-facing left edge; do not cover it. */
+  border-radius: 4px 0 0 4px;
+  background: var(--atlas-bg);
+  color: var(--atlas-fg);
+  font: 14px/1.45 var(--atlas-font);
+  -webkit-font-smoothing: antialiased;
+}
+
+.atlas-page *,
+.atlas-page *::before,
+.atlas-page *::after {
+  box-sizing: border-box;
+}
+
+.atlas-page h1,
+.atlas-page h2,
+.atlas-page h3 {
+  margin: 0;
+  color: var(--atlas-fg);
+  font-weight: 600;
+}
+
+.atlas-page h1 {
+  font-size: 16px;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.atlas-page h2 {
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.atlas-page h3 {
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.atlas-page p {
+  margin: 4px 0 0;
+  color: var(--atlas-muted);
+  font-size: 13px;
+}
+
+.atlas-page a {
+  color: var(--atlas-accent);
+  text-decoration: none;
+}
+
+.atlas-page a:hover {
+  text-decoration: underline;
+}
+
+.atlas-page ::selection {
+  background: color-mix(in srgb, var(--atlas-accent) 35%, transparent);
+}
+
+.atlas-page::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.atlas-page::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.atlas-page::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--atlas-fg) 16%, transparent);
+  background-clip: content-box;
+}
+
+.atlas-page::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--atlas-fg) 26%, transparent);
+  background-clip: content-box;
+}
+
+.atlas-card {
+  margin-top: 16px;
+  padding: 12px;
+  border: 1px solid var(--atlas-border);
+  border-radius: 8px;
+  background: var(--atlas-panel);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.atlas-muted {
+  color: var(--atlas-muted);
+}
+
+.atlas-label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--atlas-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.atlas-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: var(--atlas-radius);
+  background: var(--atlas-accent);
+  color: var(--atlas-accent-fg);
+  font: 500 13px/1 var(--atlas-font);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease;
+}
+
+.atlas-button:hover {
+  background: color-mix(in srgb, var(--atlas-accent) 88%, #ffffff);
+}
+
+.atlas-button:active {
+  background: color-mix(in srgb, var(--atlas-accent) 82%, #000000);
+}
+
+.atlas-button:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--atlas-accent) 60%, transparent);
+  outline-offset: 2px;
+}
+
+.atlas-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.atlas-button--secondary {
+  border-color: var(--atlas-border);
+  background: transparent;
+  color: var(--atlas-fg);
+}
+
+.atlas-button--secondary:hover {
+  background: var(--atlas-hover);
+}
+
+.atlas-button--ghost {
+  background: transparent;
+  color: var(--atlas-muted);
+}
+
+.atlas-button--ghost:hover {
+  background: var(--atlas-hover);
+  color: var(--atlas-fg);
+}
+
+.atlas-input {
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--atlas-border);
+  border-radius: var(--atlas-radius);
+  background: var(--atlas-panel);
+  color: var(--atlas-fg);
+  font: 14px/1 var(--atlas-font);
+  outline: none;
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease;
+}
+
+.atlas-input::placeholder {
+  color: var(--atlas-muted);
+}
+
+.atlas-input:hover {
+  border-color: color-mix(in srgb, var(--atlas-fg) 28%, transparent);
+}
+
+.atlas-input:focus {
+  border-color: var(--atlas-accent);
+}
+
+.atlas-input:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--atlas-accent) 25%, transparent);
+}

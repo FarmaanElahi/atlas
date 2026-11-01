@@ -1,1 +1,5 @@
-export function bootstrapTradingView() {}
+import { installTradingViewCapture } from "./patch/tradingview";
+
+export function bootstrapTradingView() {
+  installTradingViewCapture();
+}

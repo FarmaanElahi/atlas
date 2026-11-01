@@ -1,0 +1,11 @@
+export const WATCHLIST_ICON =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44"><path fill="currentColor" d="M12 10h20v25l-10-5-10 5V10Zm2 2v19.5l8-4 8 4V12H14Z"></path><path fill="currentColor" d="M17 16h10v2H17zM17 21h10v2H17z"></path></svg>';
+
+export const EARNINGS_ICON =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44"><path fill="currentColor" d="M14 9h2v3h12V9h2v3h3v23H11V12h3V9Zm15 8H12v16h20V17H29Z"></path><path fill="currentColor" d="M17 21h2v8h-2zM22 19h2v10h-2zM27 23h2v6h-2z"></path></svg>';
+
+export const SCANNER_ICON =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44"><circle cx="22" cy="22" r="14" fill="none" stroke="currentColor" stroke-width="3"></circle><path d="M22 22l10-8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"></path><circle cx="22" cy="22" r="3.5" fill="currentColor"></circle></svg>';
+
+export const PINE_JS_ICON =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44"><path d="M17 13l-8 9 8 9M27 13l8 9-8 9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path><path d="M25 11l-6 22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"></path></svg>';
