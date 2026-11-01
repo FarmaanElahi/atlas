@@ -52,6 +52,7 @@ export default tseslint.config(
     files: [
       "src/core/patch/tradingview.ts",
       "src/core/components/widget-bar/widgetbar.ts",
+      "src/core/lib/**/*.ts",
       "types/**/*.d.ts",
     ],
     rules: {

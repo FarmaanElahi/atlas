@@ -24,11 +24,20 @@ Four invariants:
 Each API has its own contract and decision record. This document only maps the
 system and points to them.
 
-| API        | Status      | Document                                    |
-| ---------- | ----------- | ------------------------------------------- |
-| Widget bar | Internal v1 | [docs/api/widget-bar.md](api/widget-bar.md) |
+| API        | Status            | Document                                    |
+| ---------- | ----------------- | ------------------------------------------- |
+| Widget bar | Internal v1       | [docs/api/widget-bar.md](api/widget-bar.md) |
+| Watchlist  | Internal v1 (PR1) | [docs/api/watchlist.md](api/watchlist.md)   |
+| Symbols    | Internal v1 (PR1) | [docs/api/symbols.md](api/symbols.md)       |
 
 When adding an API, create one document under `docs/api/` and add one row here.
+
+## Code layout
+
+- `src/core/lib/` — non-UI classes and host adapters.
+- `src/core/components/` — host-facing UI infrastructure.
+- `src/core/pages/` — Svelte pages mounted in the widget bar.
+- `src/main/` — MAIN-world boot.
 
 ## Runtime shape
 

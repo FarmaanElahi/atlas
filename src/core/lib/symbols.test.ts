@@ -1,0 +1,137 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const chartHook = vi.hoisted(() => ({
+  current: null as ((widget: any) => void) | null,
+}));
+
+vi.mock("../patch/tradingview", () => ({
+  onChartWidget: (hook: (widget: any) => void) => {
+    chartHook.current = hook;
+    return () => {};
+  },
+}));
+
+import { UnsupportedError } from "./unsupported-error";
+import { Symbols } from "./symbols";
+
+function trigger(widget: any): void {
+  chartHook.current?.(widget);
+}
+
+describe("Symbols", () => {
+  beforeEach(() => {
+    chartHook.current = null;
+  });
+
+  afterEach(() => {
+    delete (window as any).dhan_tvWidget;
+  });
+
+  it("resolves through the host datafeed", async () => {
+    const resolveSymbol = vi.fn((symbol: string, onResolve: (info: any) => void) => {
+      onResolve({
+        name: "RELIANCE",
+        ticker: "NSEE2885:RELIANCE",
+        description: "Reliance Industries",
+        logo_urls: ["https://logo.example/reliance.svg"],
+      });
+    });
+
+    const symbols = new Symbols();
+    trigger({ _options: { datafeed: { resolveSymbol } } });
+
+    const result = await symbols.resolve("NSEE2885:RELIANCE");
+
+    expect(result).toEqual({
+      symbol: "NSEE2885:RELIANCE",
+      name: "RELIANCE",
+      ticker: "NSEE2885:RELIANCE",
+      description: "Reliance Industries",
+      logoUrl: "https://logo.example/reliance.svg",
+      resolved: true,
+    });
+    expect(resolveSymbol).toHaveBeenCalledTimes(1);
+  });
+
+  it("falls back to the raw symbol when the host rejects it", async () => {
+    const resolveSymbol = vi.fn((_symbol: string, _onResolve: unknown, onError: () => void) => {
+      onError();
+    });
+
+    const symbols = new Symbols();
+    trigger({ _options: { datafeed: { resolveSymbol } } });
+
+    const result = await symbols.resolve("NSEE1134:APOLLO MICRO SYSTEMS");
+
+    expect(result).toEqual({
+      symbol: "NSEE1134:APOLLO MICRO SYSTEMS",
+      name: "NSEE1134:APOLLO MICRO SYSTEMS",
+      ticker: "NSEE1134:APOLLO MICRO SYSTEMS",
+      description: "",
+      logoUrl: null,
+      resolved: false,
+    });
+  });
+
+  it("caches and deduplicates resolutions", async () => {
+    const resolveSymbol = vi.fn((symbol: string, onResolve: (info: any) => void) => {
+      onResolve({ name: symbol, ticker: symbol, description: "" });
+    });
+
+    const symbols = new Symbols();
+    trigger({ _options: { datafeed: { resolveSymbol } } });
+
+    const results = await symbols.resolveMany(["A", "A", "B"]);
+
+    expect(results.map((result) => result.symbol)).toEqual(["A", "A", "B"]);
+    expect(resolveSymbol).toHaveBeenCalledTimes(2);
+    expect(symbols.get("A")?.name).toBe("A");
+  });
+
+  it("issues one host batch for many results", async () => {
+    const flushes: string[][] = [];
+    const pending = new Map<string, (info: any) => void>();
+    let scheduled = false;
+
+    const resolveSymbol = (symbol: string, onResolve: (info: any) => void) => {
+      pending.set(symbol, onResolve);
+      if (scheduled) return;
+      scheduled = true;
+
+      // Mirrors the host's resolveSymbol: collect calls in one tick, flush once.
+      queueMicrotask(() => {
+        scheduled = false;
+        const batch = [...pending.entries()];
+        pending.clear();
+        flushes.push(batch.map(([symbol]) => symbol));
+        for (const [item, resolve] of batch) {
+          resolve({ name: item, ticker: item, description: "" });
+        }
+      });
+    };
+
+    const symbols = new Symbols();
+    trigger({ _options: { datafeed: { resolveSymbol } } });
+
+    const results = await symbols.resolveMany(["A", "B", "C"]);
+
+    expect(results.map((result) => result.symbol)).toEqual(["A", "B", "C"]);
+    expect(flushes).toEqual([["A", "B", "C"]]);
+  });
+
+  it("falls back when no datafeed is available", async () => {
+    const symbols = new Symbols();
+    trigger({});
+
+    const result = await symbols.resolve("NSE:RELIANCE");
+
+    expect(result.resolved).toBe(false);
+    expect(result.name).toBe("NSE:RELIANCE");
+  });
+
+  it("keeps search unsupported until PR4", () => {
+    const symbols = new Symbols();
+
+    expect(() => symbols.search("REL")).toThrow(UnsupportedError);
+  });
+});

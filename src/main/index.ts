@@ -1,7 +1,12 @@
 import { bootstrapTradingView } from "../core/bootstrap";
-import { installFindWidgetBarDiscovery } from "../core/components/widget-bar/find-widget-bar";
 import { WidgetBar } from "../core/components/widget-bar/widgetbar";
+import { installFinderDiscovery } from "../core/lib/find-api";
+import { Symbols } from "../core/lib/symbols";
+import { Watchlist } from "../core/lib/watchlist";
 
+window.atlasSymbols = new Symbols();
+window.atlasWatchlist = new Watchlist();
 window.atlasWidgetBar = new WidgetBar();
-installFindWidgetBarDiscovery();
+
+installFinderDiscovery();
 bootstrapTradingView();
