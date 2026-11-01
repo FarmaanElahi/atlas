@@ -1,10 +1,13 @@
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { build, defineConfig, type Plugin } from "vite";
+import { svelte } from "@sveltejs/vite-plugin-svelte";
 
 function watchDir(context: { addWatchFile(id: string): void }, dir: string) {
   for (const file of readdirSync(dir, { recursive: true })) {
-    if (String(file).endsWith(".ts")) context.addWatchFile(path.join(dir, String(file)));
+    const name = String(file);
+    if (!/\.(ts|svelte|css)$/.test(name)) continue;
+    context.addWatchFile(path.join(dir, name));
   }
 }
 
@@ -20,6 +23,7 @@ function mainWorld(dev: boolean, outDir: string): Plugin {
         configFile: false,
         mode: dev ? "development" : "production",
         publicDir: false,
+        plugins: [svelte()],
         build: {
           outDir,
           emptyOutDir: false,

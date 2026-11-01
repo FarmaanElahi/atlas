@@ -22,8 +22,12 @@ extensions can be loaded side by side.
 Use a **dedicated profile inside the project**, never the user's normal Chrome
 profile. It is hidden, local, and ignored by git.
 
+Use **Chrome for Testing**, not regular Google Chrome. Regular Chrome 156
+ignores `--load-extension`, so the extension never loads.
+
 ```bash
-CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+# Chrome for Testing installed by Playwright on this machine.
+CHROME="$HOME/Library/Caches/ms-playwright/chromium-1248/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing"
 PROFILE="$PWD/.chrome-profile"
 EXTENSION="$PWD/dist"
 
@@ -53,9 +57,10 @@ screenshots and CI; extension support depends on the Chrome version.
 Notes:
 
 - On Linux, use `google-chrome` or `chromium` instead of the macOS path.
-- Some Chrome builds disable `--load-extension`. If that flag is unavailable,
-  use Chrome for Testing/Chromium, or load `dist/` once manually from
-  `chrome://extensions` and reuse the same profile.
+- Use Chrome for Testing. Regular Chrome 156 ignores `--load-extension`; the
+  extension is never loaded by the command above.
+- If the Playwright cache path differs, locate it with
+  `find "$HOME/Library/Caches/ms-playwright" -name "Google Chrome for Testing" -print`.
 - Keep this Chrome window open while testing.
 - The profile stores the broker login. Do not commit it or delete it without
   asking.
@@ -87,9 +92,7 @@ Minimal CDP screenshot script (Node 22+ has a global `WebSocket`):
 import { writeFileSync } from "node:fs";
 
 const targets = await fetch("http://127.0.0.1:9222/json/list").then((r) => r.json());
-const page = targets.find(
-  (target) => target.type === "page" && target.url.includes("tv.dhan.co"),
-);
+const page = targets.find((target) => target.type === "page" && target.url.includes("tv.dhan.co"));
 
 if (!page) throw new Error("Open tv.dhan.co in the CDP Chrome window first");
 

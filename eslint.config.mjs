@@ -1,0 +1,68 @@
+import js from "@eslint/js";
+import prettier from "eslint-config-prettier";
+import globals from "globals";
+import tseslint from "typescript-eslint";
+
+export default tseslint.config(
+  { ignores: ["dist/**", "bundle/**", "node_modules/**", ".chrome-profile/**"] },
+  js.configs.recommended,
+  ...tseslint.configs.recommended,
+  {
+    rules: {
+      "no-empty": ["error", { allowEmptyCatch: false }],
+    },
+  },
+  {
+    files: ["src/**/*.ts"],
+    languageOptions: {
+      globals: {
+        ...globals.browser,
+        chrome: "readonly",
+      },
+      parserOptions: {
+        projectService: true,
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+    rules: {
+      "@typescript-eslint/no-unnecessary-condition": "error",
+      "@typescript-eslint/no-unnecessary-type-assertion": "error",
+      "no-restricted-globals": [
+        "error",
+        {
+          name: "setInterval",
+          message:
+            "Do not poll with setInterval. Prefer MutationObserver, ResizeObserver, iframe load, onChartReady, or promises.",
+        },
+        {
+          name: "setTimeout",
+          message:
+            "Do not poll with setTimeout. Prefer MutationObserver, ResizeObserver, iframe load, onChartReady, or promises. A one-shot race guard needs a justified eslint-disable.",
+        },
+      ],
+    },
+  },
+  {
+    files: ["vite.config.ts", "vitest.config.ts", "eslint.config.mjs"],
+    languageOptions: {
+      globals: globals.node,
+    },
+  },
+  {
+    files: [
+      "src/core/patch/tradingview.ts",
+      "src/core/components/widget-bar/widgetbar.ts",
+      "types/**/*.d.ts",
+    ],
+    rules: {
+      "@typescript-eslint/no-explicit-any": "off",
+    },
+  },
+  {
+    files: ["src/**/*.test.ts"],
+    rules: {
+      "@typescript-eslint/no-explicit-any": "off",
+    },
+  },
+  prettier,
+);

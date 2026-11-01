@@ -8,6 +8,10 @@ The extension is broker-neutral: any broker that embeds TradingView charts
 should be able to integrate with it. The current development target is
 `tv.dhan.co`.
 
+Architecture and decisions: [docs/architecture.md](docs/architecture.md). API
+contracts live under `docs/api/`; start with the
+[Widget bar API](docs/api/widget-bar.md).
+
 ## Build
 
 ```bash
@@ -22,14 +26,22 @@ different folders, so Chrome can load both side by side.
 
 Reload the extension from `chrome://extensions` after a build.
 
+## Code style
+
+- Avoid defensive `typeof` checks for every value. Check only at boundaries where the shape is genuinely unknown, such as a host object that could be an object or a function.
+- Trust types we control. Use `any` at unstable host boundaries when that is clearer than repeated guards and casts.
+- Keep business checks separate from type checks. For example, "does this widget expose `widgetbar()`?" is a real condition; "is this object really an object?" usually is not.
+- Do not poll with `setTimeout` or `setInterval`. Prefer `MutationObserver`, `ResizeObserver`, iframe `load`, `onChartReady`, and promises. A one-shot timer for a race guard is allowed only with a short comment and an `eslint-disable` justification.
+- Write small comments where the code is non-obvious, hacky, or depends on host internals. Skip comments that merely restate the code.
+- ESLint enforces provably unnecessary conditions and casts with `@typescript-eslint/no-unnecessary-condition` and `@typescript-eslint/no-unnecessary-type-assertion`.
+- `no-empty` is enabled with `allowEmptyCatch: false`. Do not swallow errors in empty catch blocks.
+- UI pages use Svelte 5. Do not use component `<style>` blocks; panels mount inside the chart iframe, so shared UI CSS is injected into the iframe instead.
+
 ## Test
 
-- Run `pnpm typecheck`.
-- Run `pnpm test` when tests exist.
-- Every feature must be visually checked in Chrome using Chrome CDP. Do not
-  rely on typecheck or build alone.
-
-See [Use Chrome CDP for visual testing](docs/testing/Use%20Chrome%20CDP%20for%20visual%20testing.md).
+- Run `pnpm check` (typecheck + lint + format check) and `pnpm test`. The Husky pre-commit hook runs both.
+- Use `pnpm format` to fix formatting.
+- Every feature must be visually checked in Chrome using Chrome CDP. Do not rely on typecheck or build alone. See [Use Chrome CDP for visual testing](docs/testing/Use%20Chrome%20CDP%20for%20visual%20testing.md).
 
 Do not claim a feature works unless it was actually checked in a loaded
 extension.
