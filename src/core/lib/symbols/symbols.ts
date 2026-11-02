@@ -1,9 +1,9 @@
 import type { ChartWidget, Datafeed } from "../../../../types/chart";
-import type { ResolvedSymbol, SymbolsApi } from "../../../../types/symbols";
+import type { ResolvedSymbol } from "../../../../types/symbols";
 import { onChartWidget } from "../../patch/tradingview";
 
 /** Host datafeed proxy exposed at `window.atlasSymbols`. */
-export class Symbols implements SymbolsApi {
+export class Symbols {
   private readonly datafeed: Promise<Datafeed | null>;
 
   constructor() {

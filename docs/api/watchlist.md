@@ -2,7 +2,7 @@
 
 Status: **internal v1 (PR1), host reads only**
 
-Code: `src/core/lib/watchlist/watchlist.ts`, `types/watchlist.d.ts`, `types/watchlist-api.d.ts`.
+Code: `src/core/lib/watchlist/watchlist.ts`, `types/watchlist.d.ts`.
 
 Related: [Widget bar API](widget-bar.md), [Symbols API](symbols.md),
 [Atlas architecture](../architecture.md), [Glossary](../../GLOSSARY.md).

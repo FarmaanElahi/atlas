@@ -1,10 +1,9 @@
 import type { HostWatchlist } from "../../../../types/chart";
 import type { ListSnapshot, ListSummary, WatchlistPageData } from "../../../../types/watchlist";
-import type { WatchlistApi } from "../../../../types/watchlist-api";
 import { onChartWidget } from "../../patch/tradingview";
 
 /** Host-read API exposed at `window.atlasWatchlist`. */
-export class Watchlist implements WatchlistApi {
+export class Watchlist {
   private readonly hostWatchlist: Promise<HostWatchlist | null>;
 
   constructor() {
