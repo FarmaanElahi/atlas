@@ -2572,7 +2572,7 @@
 
 .atlas-chartink__row {
   width: 100%;
-  height: 34px;
+  height: 32px;
   padding: 0 6px 0 20px;
   border: 0;
   border-bottom: 1px solid color-mix(in srgb, var(--atlas-fg) 8%, transparent);
@@ -2646,27 +2646,9 @@
   font: 700 10px/1 var(--atlas-font);
 }
 
-.atlas-chartink__identity {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
 .atlas-chartink__ticker {
-  overflow: hidden;
   color: var(--atlas-fg);
-  font: 600 12px/1.15 var(--atlas-font);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.atlas-chartink__company {
-  overflow: hidden;
-  color: var(--atlas-muted);
-  font: 400 10px/1.15 var(--atlas-font);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-weight: 500;
 }
 
 .atlas-chartink__value {
@@ -2900,10 +2882,6 @@
 
 .atlas-watchlist__overflow-item.is-danger {
   color: var(--atlas-down);
-}
-
-.atlas-chartink[data-layout="compact"] .atlas-chartink__company {
-  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

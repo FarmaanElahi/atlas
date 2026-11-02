@@ -150,8 +150,10 @@ watchlists and other page types are out of scope for v1.
   keeps the dialog open on failure.
 - Rename and delete affect only the Atlas saved reference. The ChartInk scan is
   untouched.
-- Each result row is a normal row; rows do not expand. Clicking a row resolves
-  the NSE symbol through Platform Symbols and sets the chart symbol.
+- Each result row is a normal, single-line row using the same row rhythm as
+  Earnings; the ticker is visible and the full company name is the row tooltip.
+  Rows do not expand. Clicking a row resolves the NSE symbol through Platform
+  Symbols and sets the chart symbol.
 - Number keys `1`–`9` apply the shortcut group for that key to the focused
   result row. If no row is focused, the first visible result row is focused and
   used.

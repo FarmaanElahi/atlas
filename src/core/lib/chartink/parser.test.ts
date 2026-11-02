@@ -111,7 +111,7 @@ describe("parseChartInkResults", () => {
     });
     expect(result.columns).toEqual([
       { key: "close", label: "Close", kind: "number" },
-      { key: "per_chg", label: "Chg %", kind: "percent" },
+      { key: "per_chg", label: "Chg%", kind: "percent" },
       { key: "volume", label: "Volume", kind: "volume" },
     ]);
     expect(result.rows[0]).toEqual({

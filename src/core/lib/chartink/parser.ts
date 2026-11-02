@@ -145,7 +145,7 @@ export function parseChartInkPage(html: string, expectedSlug?: string): ChartInk
 function columnLabel(key: string): string {
   const labels: Record<string, string> = {
     close: "Close",
-    per_chg: "Chg %",
+    per_chg: "Chg%",
     volume: "Volume",
     open: "Open",
     high: "High",

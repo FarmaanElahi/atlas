@@ -139,10 +139,7 @@
     {:else}
       <span class="atlas-chartink__monogram" aria-hidden="true">{initial}</span>
     {/if}
-    <span class="atlas-chartink__identity">
-      <span class="atlas-chartink__ticker">{row.tradingSymbol}</span>
-      <span class="atlas-chartink__company">{row.company}</span>
-    </span>
+    <span class="atlas-watchlist__name atlas-chartink__ticker">{row.tradingSymbol}</span>
   </span>
 
   {#each columns as column (column.key)}
