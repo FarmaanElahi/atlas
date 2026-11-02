@@ -1,7 +1,20 @@
 export const STORAGE_REQUEST = "atlas:storage:request";
 export const STORAGE_RESPONSE = "atlas:storage:response";
+export const STORAGE_CHANGED = "atlas:storage:changed";
 
 export type StorageOperation = "get" | "set" | "remove";
+
+export interface StorageChange {
+  oldValue?: unknown;
+  newValue?: unknown;
+}
+
+export type StorageChanges = Record<string, StorageChange>;
+
+export interface StorageChangedEvent {
+  type: typeof STORAGE_CHANGED;
+  changes: StorageChanges;
+}
 
 export interface StorageRequest {
   type: typeof STORAGE_REQUEST;
@@ -40,4 +53,8 @@ export function isStorageRequest(value: unknown): value is StorageRequest {
 
 export function isStorageResponse(value: unknown): value is StorageResponse {
   return isRecord(value) && value.type === STORAGE_RESPONSE;
+}
+
+export function isStorageChanged(value: unknown): value is StorageChangedEvent {
+  return isRecord(value) && value.type === STORAGE_CHANGED && isRecord(value.changes);
 }

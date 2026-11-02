@@ -1,6 +1,8 @@
 import {
   isStorageRequest,
+  STORAGE_CHANGED,
   STORAGE_RESPONSE,
+  type StorageChanges,
   type StorageRequest,
   type StorageResponse,
 } from "@atlas/core/lib/storage/protocol";
@@ -56,6 +58,17 @@ export function installStorageBridge(): () => void {
     });
   };
 
+  const onStorageChanged = (changes: StorageChanges, areaName: string) => {
+    if (areaName !== "sync") return;
+
+    window.postMessage({ type: STORAGE_CHANGED, changes }, window.location.origin);
+  };
+
   window.addEventListener("message", onMessage);
-  return () => window.removeEventListener("message", onMessage);
+  chrome.storage.onChanged.addListener(onStorageChanged);
+
+  return () => {
+    window.removeEventListener("message", onMessage);
+    chrome.storage.onChanged.removeListener(onStorageChanged);
+  };
 }

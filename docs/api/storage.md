@@ -38,6 +38,11 @@ window.atlasStorage
   → chrome.storage.sync
   → atlas:storage:response
   → caller promise
+
+chrome.storage.onChanged
+  → content script
+  → atlas:storage:changed
+  → StorageApi subscribers
 ```
 
 No background service worker is needed. There is no host-page bridge to the
@@ -49,6 +54,14 @@ extension; `postMessage` stays inside the same top-level window.
 get<T>(key: string): Promise<T | null>;
 set<T>(key: string, value: T): Promise<void>;
 remove(key: string): Promise<void>;
+subscribe(listener: (changes: StorageChanges) => void): () => void;
+
+interface StorageChange {
+  oldValue?: unknown;
+  newValue?: unknown;
+}
+
+type StorageChanges = Record<string, StorageChange>;
 ```
 
 - `chrome.storage.sync` values must be structured-cloneable and follow the
@@ -60,16 +73,32 @@ remove(key: string): Promise<void>;
 - Keys are not namespaced automatically. Atlas callers use the `atlas.` prefix,
   for example `atlas.favorites.v1` or `atlas.indicators.v1`.
 
+## Change subscriptions
+
+`subscribe` returns an unsubscribe function. The listener receives changes from
+the `sync` storage area, including writes from this page and from other
+extension contexts or tabs.
+
+- A newly created key has no `oldValue`.
+- A removed key has no `newValue`.
+- Subscriptions receive changes after registration only; read the current value
+  with `get` on mount.
+- The callback receives the whole changes object. Consumers filter for the keys
+  they own.
+- Changes are pushed by the native `chrome.storage.onChanged` event. There is no
+  polling or debounce layer.
+
 ## Lifecycle
 
 `StorageApi` installs one `message` listener in the page. The content script
-installs one request listener at `document_start`. Both live for the page
-lifetime.
+installs one request listener and one `chrome.storage.onChanged` listener at
+`document_start`. Both live for the page lifetime.
 
 ## Non-goals
 
 - Local caching or synchronous reads.
-- Change notifications across pages/tabs.
+- An initial snapshot from `subscribe`; callers use `get` first.
+- Per-key subscription registration; listeners filter the changes object.
 - Encryption or secret storage.
 - The indicator store migration; indicators still use their interim
   `localStorage` adapter.

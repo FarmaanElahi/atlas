@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   isStorageRequest,
+  STORAGE_CHANGED,
   STORAGE_RESPONSE,
   type StorageRequest,
   type StorageResponse,
@@ -82,5 +83,26 @@ describe("StorageApi", () => {
 
     const storage = new StorageApi();
     await expect(storage.set("atlas.test", "value")).rejects.toThrow("quota exceeded");
+  });
+
+  it("notifies subscribers of storage changes until they unsubscribe", async () => {
+    const storage = new StorageApi();
+    const listener = vi.fn();
+    const unsubscribe = storage.subscribe(listener);
+    const changes = { "atlas.test": { oldValue: null, newValue: { count: 1 } } };
+
+    window.postMessage({ type: STORAGE_CHANGED, changes }, window.location.origin);
+    await vi.waitFor(() => {
+      expect(listener).toHaveBeenCalledWith(changes);
+    });
+
+    unsubscribe();
+    window.postMessage(
+      { type: STORAGE_CHANGED, changes: { "atlas.test": { newValue: { count: 2 } } } },
+      window.location.origin,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(listener).toHaveBeenCalledTimes(1);
   });
 });

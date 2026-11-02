@@ -1,6 +1,8 @@
 import {
+  isStorageChanged,
   isStorageResponse,
   STORAGE_REQUEST,
+  type StorageChanges,
   type StorageOperation,
   type StorageRequest,
 } from "./protocol";
@@ -18,10 +20,18 @@ interface PendingRequest {
  */
 export class StorageApi {
   private readonly pending = new Map<string, PendingRequest>();
+  private readonly listeners = new Set<(changes: StorageChanges) => void>();
   private sequence = 0;
 
   constructor() {
     window.addEventListener("message", this.onMessage);
+  }
+
+  subscribe(listener: (changes: StorageChanges) => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
   }
 
   async get<T>(key: string): Promise<T | null> {
@@ -60,6 +70,17 @@ export class StorageApi {
 
   private readonly onMessage = (event: MessageEvent) => {
     if (event.source && event.source !== window) return;
+
+    if (isStorageChanged(event.data)) {
+      for (const listener of this.listeners) {
+        try {
+          listener(event.data.changes);
+        } catch (error) {
+          console.warn("[atlas:storage] change listener failed", error);
+        }
+      }
+      return;
+    }
 
     if (!isStorageResponse(event.data)) return;
     const response = event.data;
