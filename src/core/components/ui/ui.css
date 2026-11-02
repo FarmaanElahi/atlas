@@ -14,6 +14,8 @@
   --atlas-hover: color-mix(in srgb, var(--atlas-fg) 8%, transparent);
   --atlas-accent: #2962ff;
   --atlas-accent-fg: #ffffff;
+  --atlas-up: #089981;
+  --atlas-down: #f23645;
   --atlas-selection: color-mix(in srgb, var(--atlas-accent) 35%, transparent);
   --atlas-active-line: #1e222d;
   --atlas-syn-keyword: #4c8dff;
@@ -381,15 +383,21 @@
 }
 
 .atlas-watchlist__columns {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 58px 52px 50px;
   flex: 0 0 auto;
   align-items: center;
+  gap: 6px;
   height: 28px;
-  padding: 0 12px;
+  padding: 0 8px;
   border-bottom: 1px solid var(--atlas-border);
   color: var(--atlas-muted);
   font: 500 12px/1 var(--atlas-font);
   letter-spacing: 0.01em;
+}
+
+.atlas-watchlist__columns .is-right {
+  text-align: right;
 }
 
 .atlas-watchlist__rows {
@@ -421,12 +429,13 @@
 }
 
 .atlas-watchlist__row {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 58px 52px 50px;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   width: 100%;
   height: 36px;
-  padding: 0 12px 0 10px;
+  padding: 0 8px;
   border: 0;
   border-left: 2px solid transparent;
   background: transparent;
@@ -434,6 +443,31 @@
   font: 600 13px/1 var(--atlas-font);
   text-align: left;
   cursor: pointer;
+}
+
+.atlas-watchlist__symbol-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.atlas-watchlist__quote {
+  overflow: hidden;
+  color: var(--atlas-fg);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.atlas-watchlist__quote.is-positive {
+  color: var(--atlas-up);
+}
+
+.atlas-watchlist__quote.is-negative {
+  color: var(--atlas-down);
 }
 
 .atlas-watchlist__row:hover {

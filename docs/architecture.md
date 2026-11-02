@@ -24,12 +24,13 @@ Four invariants:
 Each API has its own contract document. This document only maps the system and
 points to them.
 
-| API        | Status      | Document                                    |
-| ---------- | ----------- | ------------------------------------------- |
-| Widget bar | Internal v1 | [docs/api/widget-bar.md](api/widget-bar.md) |
-| Watchlist  | Internal v1 | [docs/api/watchlist.md](api/watchlist.md)   |
-| Symbols    | Internal v1 | [docs/api/symbols.md](api/symbols.md)       |
-| Indicators | Internal v1 | [docs/api/indicators.md](api/indicators.md) |
+| API        | Status            | Document                                    |
+| ---------- | ----------------- | ------------------------------------------- |
+| Widget bar | Internal v1       | [docs/api/widget-bar.md](api/widget-bar.md) |
+| Watchlist  | Internal v1       | [docs/api/watchlist.md](api/watchlist.md)   |
+| Symbols    | Internal v1       | [docs/api/symbols.md](api/symbols.md)       |
+| Quotes     | Internal v1 (PR2) | [docs/api/quotes.md](api/quotes.md)         |
+| Indicators | Internal v1       | [docs/api/indicators.md](api/indicators.md) |
 
 When adding an API, create one document under `docs/api/` and add one row here.
 

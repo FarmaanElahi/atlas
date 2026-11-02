@@ -3,8 +3,16 @@ import { describe, expect, it, vi } from "vitest";
 import type { ChartWidget, Datafeed, SymbolInfo } from "@atlas/types/chart";
 import { SymbolsApi } from "./symbols";
 
-function widget(datafeed: Datafeed) {
-  return { _options: { datafeed } } as unknown as ChartWidget;
+function widget(datafeed: Pick<Datafeed, "resolveSymbol">) {
+  return {
+    _options: {
+      datafeed: {
+        subscribeQuotes: vi.fn(),
+        unsubscribeQuotes: vi.fn(),
+        ...datafeed,
+      },
+    },
+  } as unknown as ChartWidget;
 }
 
 describe("SymbolsApi", () => {
