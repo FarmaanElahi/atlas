@@ -62,4 +62,6 @@ access and `findWidgetBar()` connect the two.
 
 - Widget-bar contract, lifecycle, and rationale:
   [docs/api/widget-bar.md](api/widget-bar.md)
+- Indicator authoring, storage, and injection contract:
+  [docs/indicators.md](indicators.md)
 - Repository instructions and commands: [AGENTS.md](../AGENTS.md)
