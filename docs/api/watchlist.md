@@ -71,7 +71,9 @@ removeSymbol(symbol): Promise<boolean>;
 - Adding appends the host symbol ID; duplicates return `false`.
 - Removing removes the symbol; missing symbols return `false`.
 - Combo active lists reject both operations.
-- The plus button opens a native modal dialog centered over the chart.
+- The plus button opens a fixed-size native modal dialog centered over the chart.
+  It does not resize with search results or empty states, and result scrolling
+  uses hidden scrollbars.
 - Search is autocomplete and debounced in the UI.
 - Each result shows the color ribbon at the left edge, then the host logo, short
   symbol, company name, and exchange.
@@ -80,7 +82,8 @@ removeSymbol(symbol): Promise<boolean>;
 - Focus ensures the symbol exists in the active list, closes the dialog, expands
   sections as needed, and scrolls and focuses that row.
 - Delete removes the symbol from the active list and leaves the dialog open.
-- Adding a result appends it and reloads the page.
+- Adding a result appends it and reloads the list while keeping the dialog open;
+  that row switches to the focus/delete actions.
 - The plus button is disabled with a read-only explanation when the active list
   is a combo.
 

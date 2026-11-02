@@ -21,9 +21,9 @@
   let focusing = $state<string | null>(null);
   let removing = $state<string | null>(null);
   let removedSymbols = $state<string[]>([]);
+  let addedSymbols = $state<string[]>([]);
   let failedLogos = $state<string[]>([]);
   let error = $state("");
-  let searched = $state(false);
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
   let searchGeneration = 0;
 
@@ -49,7 +49,6 @@
     if (!value) {
       results = [];
       error = "";
-      searched = false;
       searching = false;
       return;
     }
@@ -75,7 +74,6 @@
     const generation = ++searchGeneration;
     searching = true;
     error = "";
-    searched = true;
 
     try {
       const next = await symbols.search(value);
@@ -107,8 +105,9 @@
         return;
       }
 
+      removedSymbols = removedSymbols.filter((item) => item !== symbol);
+      addedSymbols = [...addedSymbols, symbol];
       onAdded();
-      closeDialog();
     } catch (reason) {
       error = reason instanceof Error ? reason.message : "Could not add the symbol.";
     } finally {
@@ -147,6 +146,7 @@
       }
 
       removedSymbols = [...removedSymbols, symbol];
+      addedSymbols = addedSymbols.filter((item) => item !== symbol);
       onAdded();
     } catch (reason) {
       error = reason instanceof Error ? reason.message : "Could not remove the symbol.";
@@ -178,7 +178,8 @@
 
   function isExisting(result: SearchSymbolResultItem): boolean {
     const symbol = resultKey(result);
-    return existingSymbols.includes(symbol) && !removedSymbols.includes(symbol);
+    const exists = existingSymbols.includes(symbol) || addedSymbols.includes(symbol);
+    return exists && !removedSymbols.includes(symbol);
   }
 
   function markLogoFailed(result: SearchSymbolResultItem): void {
@@ -216,131 +217,165 @@
     </div>
 
     <form
-      class="atlas-watchlist__search"
+      class="atlas-watchlist__dialog-search"
       onsubmit={(event) => {
         event.preventDefault();
         void runSearch();
       }}
     >
+      <svg class="atlas-watchlist__dialog-search-icon" viewBox="0 0 16 16" aria-hidden="true">
+        <circle cx="6.5" cy="6.5" r="4.5" fill="none" stroke="currentColor" stroke-width="1.2"
+        ></circle>
+        <path
+          d="m10 10 3.5 3.5"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.2"
+          stroke-linecap="round"
+        ></path>
+      </svg>
       <input
-        class="atlas-input"
         bind:this={input}
         value={query}
         oninput={onInput}
         type="search"
-        placeholder="Search symbols"
+        placeholder="Search"
         aria-label="Search symbols"
         autocomplete="off"
       />
     </form>
 
+    <div class="atlas-watchlist__dialog-columns">
+      <span>Symbol</span>
+      <span>Description</span>
+    </div>
+
     {#if error}
-      <div class="atlas-watchlist__panel-error">{error}</div>
-    {:else if searching}
-      <div class="atlas-watchlist__panel-state">Searching…</div>
-    {:else if searched && results.length === 0}
-      <div class="atlas-watchlist__panel-state">No matching symbols.</div>
-    {/if}
+      <div class="atlas-watchlist__dialog-message">{error}</div>
+    {:else}
+      <div class="atlas-watchlist__dialog-results">
+        {#if searching && results.length === 0}
+          <div class="atlas-watchlist__dialog-message">Searching…</div>
+        {:else if results.length}
+          {#each results.slice(0, 30) as result (resultKey(result))}
+            <div class="atlas-watchlist__result-row">
+              <div class="atlas-watchlist__result-symbol">
+                <SymbolColorRibbon symbol={resultKey(result)} />
 
-    {#if results.length}
-      <div class="atlas-watchlist__results">
-        {#each results.slice(0, 30) as result (resultKey(result))}
-          <div class="atlas-watchlist__result-row">
-            <div class="atlas-watchlist__result-symbol">
-              <SymbolColorRibbon symbol={resultKey(result)} />
-
-              <span class="atlas-watchlist__result-avatar">
-                {#if logo(result) && !logoFailed(result)}
-                  <img
-                    src={logo(result)}
-                    alt=""
-                    loading="lazy"
-                    onerror={() => markLogoFailed(result)}
-                  />
-                {:else}
-                  <span aria-hidden="true">{initial(result)}</span>
-                {/if}
-              </span>
-
-              <span class="atlas-watchlist__result-text">
-                <span class="atlas-watchlist__result-primary">
-                  <span class="atlas-watchlist__result-ticker">{shortName(result)}</span>
-                  <span class="atlas-watchlist__result-company">{label(result)}</span>
+                <span class="atlas-watchlist__result-avatar">
+                  {#if logo(result) && !logoFailed(result)}
+                    <img
+                      src={logo(result)}
+                      alt=""
+                      loading="lazy"
+                      onerror={() => markLogoFailed(result)}
+                    />
+                  {:else}
+                    <span aria-hidden="true">{initial(result)}</span>
+                  {/if}
                 </span>
-                <span class="atlas-watchlist__result-meta">{result.exchange ?? ""}</span>
-              </span>
-            </div>
 
-            <div class="atlas-watchlist__result-actions">
-              {#if isExisting(result)}
-                <button
-                  class="atlas-watchlist__result-focus"
-                  type="button"
-                  title="Focus in watchlist"
-                  aria-label={`Focus ${label(result)} in watchlist`}
-                  disabled={removing !== null || focusing !== null}
-                  onclick={() => void focus(result)}
-                >
-                  <svg viewBox="0 0 16 16" aria-hidden="true">
-                    <circle
-                      cx="8"
-                      cy="8"
-                      r="2.6"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.2"
-                    ></circle>
-                    <path
-                      d="M8 1.5v3M8 11.5v3M1.5 8h3M11.5 8h3"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.2"
-                      stroke-linecap="round"
-                    ></path>
-                  </svg>
-                </button>
-                <button
-                  class="atlas-watchlist__result-delete"
-                  type="button"
-                  title="Remove from watchlist"
-                  aria-label={`Remove ${label(result)} from watchlist`}
-                  disabled={removing !== null || focusing !== null}
-                  onclick={() => void remove(result)}
-                >
-                  <svg viewBox="0 0 16 16" aria-hidden="true">
-                    <path
-                      d="M3.5 4.5h9M6 4.5V3h4v1.5M5 4.5l.5 8h5l.5-8M7 7v3.5M9 7v3.5"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                    ></path>
-                  </svg>
-                </button>
-              {:else}
-                <button
-                  class="atlas-watchlist__result-add"
-                  type="button"
-                  title="Add to watchlist"
-                  aria-label={`Add ${label(result)} to watchlist`}
-                  disabled={adding !== null || focusing !== null}
-                  onclick={() => void add(result)}
-                >
-                  <svg viewBox="0 0 16 16" aria-hidden="true">
-                    <path
-                      d="M8 3v10M3 8h10"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.5"
-                      stroke-linecap="round"
-                    ></path>
-                  </svg>
-                </button>
-              {/if}
+                <span class="atlas-watchlist__result-text">
+                  <span class="atlas-watchlist__result-ticker">{shortName(result)}</span>
+                  <span class="atlas-watchlist__result-meta">{result.exchange ?? ""}</span>
+                </span>
+              </div>
+
+              <span class="atlas-watchlist__result-description">{label(result)}</span>
+
+              <div class="atlas-watchlist__result-actions">
+                {#if isExisting(result)}
+                  <button
+                    class="atlas-watchlist__result-focus"
+                    type="button"
+                    title="Focus in watchlist"
+                    aria-label={`Focus ${label(result)} in watchlist`}
+                    disabled={removing !== null || focusing !== null}
+                    onclick={() => void focus(result)}
+                  >
+                    <svg viewBox="0 0 16 16" aria-hidden="true">
+                      <circle
+                        cx="8"
+                        cy="8"
+                        r="2.6"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.2"
+                      ></circle>
+                      <path
+                        d="M8 1.5v3M8 11.5v3M1.5 8h3M11.5 8h3"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.2"
+                        stroke-linecap="round"
+                      ></path>
+                    </svg>
+                  </button>
+                  <button
+                    class="atlas-watchlist__result-delete"
+                    type="button"
+                    title="Remove from watchlist"
+                    aria-label={`Remove ${label(result)} from watchlist`}
+                    disabled={removing !== null || focusing !== null}
+                    onclick={() => void remove(result)}
+                  >
+                    <svg viewBox="0 0 16 16" aria-hidden="true">
+                      <path
+                        d="M3.5 4.5h9M6 4.5V3h4v1.5M5 4.5l.5 8h5l.5-8M7 7v3.5M9 7v3.5"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      ></path>
+                    </svg>
+                  </button>
+                {:else}
+                  <button
+                    class="atlas-watchlist__result-add"
+                    type="button"
+                    title="Add to watchlist"
+                    aria-label={`Add ${label(result)} to watchlist`}
+                    disabled={adding !== null || focusing !== null}
+                    onclick={() => void add(result)}
+                  >
+                    <svg viewBox="0 0 16 16" aria-hidden="true">
+                      <path
+                        d="M8 3v10M3 8h10"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        stroke-linecap="round"
+                      ></path>
+                    </svg>
+                  </button>
+                {/if}
+              </div>
             </div>
+          {/each}
+        {:else}
+          <div class="atlas-watchlist__dialog-empty">
+            <svg class="atlas-watchlist__dialog-ghost" viewBox="0 0 120 120" aria-hidden="true">
+              <path
+                d="M28 96V54c0-18 14-32 32-32s32 14 32 32v42l-12-10-12 10-10-8-10 8-12-10-8 10Z"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="3"
+                stroke-linejoin="round"
+              ></path>
+              <circle cx="50" cy="54" r="2.5" fill="currentColor"></circle>
+              <circle cx="70" cy="54" r="2.5" fill="currentColor"></circle>
+              <path
+                d="M33 40 22 30M87 40l11-10"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="3"
+                stroke-linecap="round"
+              ></path>
+            </svg>
+            <span>No symbols match your criteria</span>
           </div>
-        {/each}
+        {/if}
       </div>
     {/if}
   </div>

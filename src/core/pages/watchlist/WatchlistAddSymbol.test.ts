@@ -76,7 +76,8 @@ describe("WatchlistAddSymbol", () => {
     await vi.waitFor(() => {
       expect(addSymbol).toHaveBeenCalledWith("NSEE2885:RELIANCE INDUSTRIES");
       expect(onAdded).toHaveBeenCalledTimes(1);
-      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(onClose).not.toHaveBeenCalled();
+      expect(target?.querySelector(".atlas-watchlist__result-focus")).not.toBeNull();
     });
   });
 
