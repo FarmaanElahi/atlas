@@ -1265,6 +1265,13 @@
   font: 600 13px/1 var(--atlas-font);
   text-align: left;
   cursor: pointer;
+  user-select: none;
+}
+
+/* Price text updates frequently. Keep the row button as the single hit target
+   so text repaints cannot change the hover/cursor target. */
+.atlas-watchlist__row > * {
+  pointer-events: none;
 }
 
 .atlas-symbol-color-ribbon {
