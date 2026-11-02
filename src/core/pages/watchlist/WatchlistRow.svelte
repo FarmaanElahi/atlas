@@ -43,15 +43,7 @@
   );
 
   function logoUrl(info: SymbolInfo | null): string | null {
-    const value = info?.logo_urls;
-    if (Array.isArray(value)) {
-      for (const item of value) {
-        if (typeof item === "string" && item.trim()) return item.trim();
-      }
-      return null;
-    }
-
-    return typeof value === "string" && value.trim() ? value.trim() : null;
+    return info?.logo_urls?.[0] ?? null;
   }
 
   function initial(name: string): string {

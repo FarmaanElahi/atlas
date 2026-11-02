@@ -3,7 +3,7 @@ export interface SymbolInfo {
   name: string;
   ticker?: string;
   description?: string;
-  logo_urls?: string | string[];
+  logo_urls?: string[];
   [key: string]: unknown;
 }
 

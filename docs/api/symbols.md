@@ -40,7 +40,7 @@ chart widget is ready.
   name: string;
   ticker?: string;
   description?: string;
-  logo_urls?: string | string[];
+  logo_urls?: string[];
 }
 ```
 

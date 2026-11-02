@@ -46,7 +46,7 @@ function resolved(symbol: string, ticker = symbol) {
     name: symbol,
     ticker,
     description: "",
-    logo_urls: null,
+    logo_urls: [],
   };
 }
 
