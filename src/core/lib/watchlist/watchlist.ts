@@ -1,9 +1,4 @@
-import type {
-  ColorName,
-  ListSnapshot,
-  ListSummary,
-  WatchlistPageData,
-} from "../../../../types/watchlist";
+import type { ListSnapshot, ListSummary, WatchlistPageData } from "../../../../types/watchlist";
 import { onChartWidget } from "../../patch/tradingview";
 import { deferred, whenChartReady } from "../chart-lifecycle";
 
@@ -58,26 +53,6 @@ export class Watchlist {
     host.setActiveList(id);
   }
 
-  onListChanged(): any {
-    return this.host?.onListChanged?.() ?? null;
-  }
-
-  onActiveListChanged(): any {
-    return this.host?.onActiveListChanged?.() ?? null;
-  }
-
-  onListAdded(): any {
-    return this.host?.onListAdded?.() ?? null;
-  }
-
-  onListRemoved(): any {
-    return this.host?.onListRemoved?.() ?? null;
-  }
-
-  onListRenamed(): any {
-    return this.host?.onListRenamed?.() ?? null;
-  }
-
   private async attach(widget: any): Promise<void> {
     if (this.attaching) return;
     this.attaching = true;
@@ -130,7 +105,6 @@ export class Watchlist {
     const base: ListSummary = summary ?? {
       id: listId,
       title: "Untitled",
-      kind: "host",
     };
 
     return {
@@ -148,32 +122,12 @@ function activeIdOf(host: any): string | null {
 }
 
 function summaryFor(id: string, value: any): ListSummary {
-  const title = normalizeTitle(value?.title);
-  const color = colorForTitle(title);
-
   return {
     id,
-    title: color ?? title,
-    kind: "host",
-    color,
+    title: normalizeTitle(value?.title),
   };
 }
 
 function normalizeTitle(title: unknown): string {
   return typeof title === "string" && title.trim() ? title.trim() : "Untitled";
 }
-
-function colorForTitle(title: string): ColorName | undefined {
-  const normalized = title.trim().toLowerCase();
-  return WATCHLIST_COLORS.find((color) => color.toLowerCase() === normalized);
-}
-
-const WATCHLIST_COLORS: readonly ColorName[] = [
-  "Red",
-  "Blue",
-  "Green",
-  "Yellow",
-  "Purple",
-  "Cyan",
-  "Pink",
-];

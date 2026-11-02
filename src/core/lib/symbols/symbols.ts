@@ -1,7 +1,6 @@
 import type { ResolvedSymbol } from "../../../../types/symbols";
 import { onChartWidget } from "../../patch/tradingview";
 import { deferred, whenChartReady } from "../chart-lifecycle";
-import { UnsupportedError } from "../unsupported-error";
 
 export class Symbols {
   private readonly ready: Promise<void>;
@@ -37,11 +36,6 @@ export class Symbols {
       const hit = byKey.get(keys[index] ?? "");
       return hit ? { ...hit, symbol } : this.fallback(symbol);
     });
-  }
-
-  search(query: string): Promise<never>;
-  async search(): Promise<never> {
-    throw new UnsupportedError("Symbol search is not implemented until PR4.");
   }
 
   private async resolveBatch(

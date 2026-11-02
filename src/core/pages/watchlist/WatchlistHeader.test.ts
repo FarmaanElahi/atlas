@@ -23,8 +23,8 @@ afterEach(() => {
 
 describe("WatchlistHeader", () => {
   const lists = {
-    a: { id: "a", title: "A", kind: "host" as const },
-    b: { id: "b", title: "B", kind: "host" as const },
+    a: { id: "a", title: "A" },
+    b: { id: "b", title: "B" },
   };
 
   it("selects a list from the menu", () => {

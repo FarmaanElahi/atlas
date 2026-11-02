@@ -32,13 +32,6 @@ system and points to them.
 
 When adding an API, create one document under `docs/api/` and add one row here.
 
-## Code layout
-
-- `src/core/lib/` — non-UI classes and host adapters.
-- `src/core/components/` — host-facing UI infrastructure.
-- `src/core/pages/` — Svelte pages mounted in the widget bar.
-- `src/main/` — MAIN-world boot.
-
 ## Runtime shape
 
 ```text
@@ -49,7 +42,7 @@ Broker page
 │  ├─ WidgetBar API (window.atlasWidgetBar)
 │  ├─ Watchlist API (window.atlasWatchlist)
 │  ├─ Symbols API (window.atlasSymbols)
-│  └─ findWidgetBar / findWatchlist / findSymbols discovery
+│  └─ findWidgetBar discovery
 │
 └─ chart iframe — same-origin
    └─ host widget bar
@@ -58,7 +51,7 @@ Broker page
 ```
 
 The top-level page owns the APIs. The chart iframe owns the DOM. Same-origin
-access and `findWidgetBar()` / `findWatchlist()` / `findSymbols()` connect the two.
+access and `findWidgetBar()` connect the two.
 
 ## Shared constraints
 

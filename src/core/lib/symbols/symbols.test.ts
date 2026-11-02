@@ -11,7 +11,6 @@ vi.mock("../../patch/tradingview", () => ({
   },
 }));
 
-import { UnsupportedError } from "../unsupported-error";
 import { Symbols } from "./symbols";
 
 function trigger(widget: any): void {
@@ -259,11 +258,5 @@ describe("Symbols", () => {
 
     expect(result.resolved).toBe(false);
     expect(result.name).toBe("NSE:RELIANCE");
-  });
-
-  it("keeps search unsupported until PR4", async () => {
-    const symbols = new Symbols();
-
-    await expect(symbols.search("REL")).rejects.toBeInstanceOf(UnsupportedError);
   });
 });

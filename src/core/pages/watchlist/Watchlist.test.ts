@@ -9,13 +9,13 @@ let component: Component | undefined;
 let target: HTMLDivElement | undefined;
 
 function snapshot(id: string, title: string, symbols: string[]): ListSnapshot {
-  return { id, title, kind: "host", symbols };
+  return { id, title, symbols };
 }
 
 function createApi(aSymbols = ["###Section", "A"]) {
   const lists: Record<string, ListSummary> = {
-    a: { id: "a", title: "A", kind: "host" },
-    b: { id: "b", title: "B", kind: "host" },
+    a: { id: "a", title: "A" },
+    b: { id: "b", title: "B" },
   };
   const snapshots: Record<string, ListSnapshot> = {
     a: snapshot("a", "A", aSymbols),

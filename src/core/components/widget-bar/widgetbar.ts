@@ -1,6 +1,5 @@
 import { onChartWidget } from "../../patch/tradingview";
 import { pages } from "../../pages";
-import { whenChartReady } from "../../lib/chart-lifecycle";
 import { installFindWidgetBar } from "./find-widget-bar";
 import type { WidgetBarApi, WidgetDefinition } from "../../../../types/widgetbar";
 
@@ -73,8 +72,11 @@ export class WidgetBar implements WidgetBarApi {
     if (this.layout) return;
 
     // The widgetbar API is private; the layout appears after the chart is ready.
-    await whenChartReady(widget);
-    const widgetbar = await widget.widgetbar();
+    const widgetbar = await new Promise<any>((resolve) => {
+      const start = () => resolve(widget.widgetbar());
+      if (widget.onChartReady) widget.onChartReady(start);
+      else start();
+    });
 
     const layout = widgetbar?._widgetbar?.layout;
     if (!layout) return;

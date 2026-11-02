@@ -10,7 +10,5 @@ declare global {
     atlasWatchlist?: Watchlist;
     atlasSymbols?: Symbols;
     findWidgetBar?: () => WidgetBarApi | null;
-    findWatchlist?: () => Watchlist | null;
-    findSymbols?: () => Symbols | null;
   }
 }

@@ -22,20 +22,12 @@ function createHost() {
     },
     red: { id: "red", title: "red", symbols: ["NSE:TCS"] },
   };
-  const subscription = { subscribe: vi.fn(), unsubscribe: vi.fn() };
-
   return {
-    subscription,
     lists,
     getAllLists: vi.fn(() => lists),
     getActiveListId: vi.fn(() => "default"),
     getList: vi.fn((id: string) => lists[id]?.symbols ?? null),
     setActiveList: vi.fn(),
-    onListChanged: vi.fn(() => subscription),
-    onActiveListChanged: vi.fn(() => subscription),
-    onListAdded: vi.fn(() => subscription),
-    onListRemoved: vi.fn(() => subscription),
-    onListRenamed: vi.fn(() => subscription),
   };
 }
 
@@ -60,7 +52,7 @@ describe("Watchlist", () => {
     expect((await watchlist.getAllLists()).default?.title).toBe("Watchlist");
   });
 
-  it("reads host lists through one collection and marks colored lists", async () => {
+  it("reads host lists through one collection", async () => {
     const host = createHost();
     const watchlist = new Watchlist();
     trigger({ watchList: async () => host });
@@ -69,24 +61,19 @@ describe("Watchlist", () => {
 
     expect(Object.keys(lists)).toEqual(["default", "red"]);
     expect(lists.default?.title).toBe("Watchlist");
-    expect(lists.default?.kind).toBe("host");
-    expect(lists.default?.color).toBeUndefined();
-    expect(lists.red?.title).toBe("Red");
-    expect(lists.red?.color).toBe("Red");
+    expect(lists.red?.title).toBe("red");
   });
 
-  it("reads symbols for a host list, colored or not", async () => {
+  it("reads symbols for a host list", async () => {
     const host = createHost();
     const watchlist = new Watchlist();
     trigger({ watchList: async () => host });
 
     const normal = await watchlist.getList("default");
-    const colored = await watchlist.getList("red");
+    const red = await watchlist.getList("red");
 
     expect(normal?.symbols).toEqual(["NSE:RELIANCE", "###Index", "NSE:NIFTY 50"]);
-    expect(normal?.color).toBeUndefined();
-    expect(colored?.symbols).toEqual(["NSE:TCS"]);
-    expect(colored?.color).toBe("Red");
+    expect(red?.symbols).toEqual(["NSE:TCS"]);
   });
 
   it("uses the host active list when no id is passed", async () => {
@@ -164,16 +151,5 @@ describe("Watchlist", () => {
     trigger({ watchList: async () => host });
 
     expect(await watchlist.getList("missing")).toBeNull();
-  });
-
-  it("exposes the native event subscriptions", async () => {
-    const host = createHost();
-    const watchlist = new Watchlist();
-    trigger({ watchList: async () => host });
-    await watchlist.getAllLists();
-
-    expect(watchlist.onListChanged()).toBe(host.subscription);
-    expect(watchlist.onActiveListChanged()).toBe(host.subscription);
-    expect(watchlist.onListRenamed()).toBe(host.subscription);
   });
 });

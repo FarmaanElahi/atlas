@@ -91,25 +91,8 @@
     return next;
   }
 
-  function pruneCollapsed(
-    nextLists: Record<string, ListSummary>,
-    nextActiveId: string | null,
-  ): void {
-    for (const id of [...collapsedByList.keys()]) {
-      if (!(id in nextLists) && id !== nextActiveId) collapsedByList.delete(id);
-    }
-  }
-
   function syncResolved(list: ListSnapshot | null, previousId: string | null): void {
-    if (!list || list.id !== previousId) {
-      resolvedBySymbol.clear();
-      return;
-    }
-
-    const symbols = new Set(list.symbols);
-    for (const symbol of [...resolvedBySymbol.keys()]) {
-      if (!symbols.has(symbol)) resolvedBySymbol.delete(symbol);
-    }
+    if (!list || list.id !== previousId) resolvedBySymbol.clear();
   }
 
   async function resolveRows(list: ListSnapshot, gen: number): Promise<void> {
@@ -156,7 +139,6 @@
   function applyPage(data: WatchlistPageData, gen: number): void {
     const previousId = snapshot?.id ?? null;
 
-    pruneCollapsed(data.lists, data.activeId);
     lists = data.lists;
     activeId = data.activeId;
     snapshot = data.snapshot;
