@@ -46,7 +46,7 @@ describe("WatchlistHeader", () => {
     expect(onSelect).toHaveBeenCalledWith("b");
   });
 
-  it("moves focus through the menu with ArrowDown", async () => {
+  it("moves focus through the menu with arrow, Home, and End keys", async () => {
     const root = render({
       title: "A",
       lists,
@@ -64,9 +64,20 @@ describe("WatchlistHeader", () => {
     expect(root.ownerDocument.activeElement).toBe(items[0]);
 
     const menu = root.querySelector<HTMLElement>(".atlas-watchlist__menu");
-    menu?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    const press = (key: string) =>
+      menu?.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
 
+    press("ArrowDown");
     expect(root.ownerDocument.activeElement).toBe(items[1]);
+
+    press("ArrowUp");
+    expect(root.ownerDocument.activeElement).toBe(items[0]);
+
+    press("End");
+    expect(root.ownerDocument.activeElement).toBe(items[1]);
+
+    press("Home");
+    expect(root.ownerDocument.activeElement).toBe(items[0]);
   });
 
   it("closes the menu on Escape", () => {

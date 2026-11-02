@@ -83,6 +83,22 @@ describe("Symbols", () => {
     expect(resolveSymbol).toHaveBeenCalledTimes(2);
   });
 
+  it("deduplicates different raw keys that trim to the same host key", async () => {
+    const resolveSymbol = vi.fn((symbol: string, onResolve: (info: any) => void) => {
+      onResolve({ name: symbol, ticker: symbol, description: "" });
+    });
+
+    const symbols = new Symbols();
+    trigger({ _options: { datafeed: { resolveSymbol } } });
+
+    const results = await symbols.resolveMany(["A", "A ", " A"]);
+
+    expect(results.map((result) => result.symbol)).toEqual(["A", "A ", " A"]);
+    expect(results.every((result) => result.resolved)).toBe(true);
+    expect(resolveSymbol).toHaveBeenCalledTimes(1);
+    expect(resolveSymbol).toHaveBeenCalledWith("A", expect.any(Function), expect.any(Function));
+  });
+
   it("preserves the exact input key while resolving the trimmed key", async () => {
     const resolveSymbol = vi.fn((symbol: string, onResolve: (info: any) => void) => {
       onResolve({ name: "GERMAN", ticker: "NSEE766:GERMAN", description: "" });
@@ -138,6 +154,36 @@ describe("Symbols", () => {
     expect((await symbols.resolve("A")).logoUrl).toBe("https://logo");
   });
 
+  it("reads an array logo_urls value", async () => {
+    const resolveSymbol = vi.fn((_symbol: string, onResolve: (info: any) => void) => {
+      onResolve({
+        name: "A",
+        ticker: "A",
+        description: "",
+        logo_urls: ["https://logo", "https://fallback"],
+      });
+    });
+
+    const symbols = new Symbols();
+    trigger({ _options: { datafeed: { resolveSymbol } } });
+
+    expect((await symbols.resolve("A")).logoUrl).toBe("https://logo");
+  });
+
+  it("settles a synchronous resolveSymbol throw as a plain symbol", async () => {
+    const resolveSymbol = vi.fn(() => {
+      throw new Error("bad symbol");
+    });
+
+    const symbols = new Symbols();
+    trigger({ _options: { datafeed: { resolveSymbol } } });
+
+    const result = await symbols.resolve("BROKEN");
+
+    expect(result.resolved).toBe(false);
+    expect(result.name).toBe("BROKEN");
+  });
+
   it("still resolves when chartReady rejects", async () => {
     const resolveSymbol = vi.fn((_symbol: string, onResolve: (info: any) => void) => {
       onResolve({ name: "A", ticker: "A", description: "" });
@@ -190,6 +236,17 @@ describe("Symbols", () => {
 
     const symbols = new Symbols();
     trigger({ options: { datafeed: { resolveSymbol } } });
+
+    expect((await symbols.resolve("A")).resolved).toBe(true);
+  });
+
+  it("reads a datafeed exposed directly on the widget", async () => {
+    const resolveSymbol = vi.fn((_symbol: string, onResolve: (info: any) => void) => {
+      onResolve({ name: "A", ticker: "A", description: "" });
+    });
+
+    const symbols = new Symbols();
+    trigger({ datafeed: { resolveSymbol } });
 
     expect((await symbols.resolve("A")).resolved).toBe(true);
   });

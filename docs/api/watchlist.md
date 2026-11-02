@@ -1,135 +1,136 @@
 # Watchlist API
 
-Status: **internal v1 (PR1)**
+Status: **internal v1 (PR1), host reads only**
 
-Code: `src/core/lib/watchlist/watchlist.ts`, `src/core/lib/find-api.ts`, `src/core/lib/unsupported-error.ts`, `types/watchlist.d.ts`.
+Code: `src/core/lib/watchlist/watchlist.ts`, `src/core/lib/find-api.ts`, `types/watchlist.d.ts`.
 
 Related: [Widget bar API](widget-bar.md), [Symbols API](symbols.md), [Atlas architecture](../architecture.md), [Glossary](../../GLOSSARY.md).
 
 ## Purpose
 
-The Watchlist API is the global data surface for the Atlas Watchlist. It proxies the host chart's native watchlist (`IWatchListApi`) and owns the Atlas-only layers: combo lists, favorite pins, and colored-list tagging.
+The Watchlist API is the global read surface for the Atlas Watchlist. It proxies
+the host chart's native watchlist (`IWatchListApi`) and exposes host lists to the
+page. It does not own list contents, ids, or active-list state.
 
-A host list and a combo list are both **lists**. Reads use one path and do not branch on the type. The page UI is a consumer.
+PR1 is read-only. Writes, combo definitions, favorites, and color mutations are
+PR3/PR4 work and are not part of this class yet. The page is a consumer of the
+read API.
 
-The API is a `Watchlist` class instance at `window.atlasWatchlist` — the same pattern as `window.atlasWidgetBar`. There is no separate interface or facade. Same-origin frames discover it with `findWatchlist()`, mirroring `findWidgetBar()`.
+The API is a `Watchlist` class instance at `window.atlasWatchlist` — the same
+pattern as `window.atlasWidgetBar`. There is no separate interface or facade.
+Same-origin frames discover it with `findWatchlist()`, mirroring
+`findWidgetBar()`.
 
-Data methods are async. Host calls are synchronous under the hood; Atlas storage and combo computation are async. Event methods return host subscriptions.
+Data methods are async because they wait for the host chart to attach. Host calls
+are synchronous under the hood. Event methods return host subscriptions.
 
 ## Host assumptions
 
 - The host chart exposes `widget.watchList()` and `IWatchListApi`.
-- Host lists use the native format: a flat `string[]` of host symbol IDs, where a `###` prefix marks a section divider.
-- The host owns ordinary and colored list contents, names, order, and persistence.
-- Atlas owns combo definitions, favorite pins, and color handling.
-- If the host API is missing, the Watchlist API stays inert. This is not a supported v1 host.
+- Host lists use the native format: a flat `string[]` of host symbol IDs, where a
+  `###` prefix marks a section divider.
+- The host owns list contents, names, order, ids, and persistence.
+- If the host API is missing, the Watchlist API stays inert. This is not a
+  supported v1 host.
 
 ## List reads
 
-| Method              | Behavior                                                                                                                                                                                        |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `getAllLists()`     | Every list, host and combo, as a map keyed by list ID string: `{ id, title, kind, color?, memberListIds? }`.                                                                                    |
-| `getList(id?)`      | A `ListSnapshot`, or `null` if the list does not exist. Omit `id` for the active list. A host list snapshot's `symbols` is its native `string[]`; a combo computes the flat deduplicated union. |
-| `getPageData()`     | `{ lists, activeId, snapshot }` for the page in one host pass.                                                                                                                                  |
-| `getActiveListId()` | The host's active list ID as a string, or `null`. It may be a host system list that is not in `getAllLists()`.                                                                                  |
-| `setActiveList(id)` | Switch the active list. A host list also updates the host active list; a combo is Atlas-only and leaves the host active list unchanged.                                                         |
+| Method              | Behavior                                                                                                                                        |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `getAllLists()`     | Every host list as a map keyed by list ID string: `{ id, title, kind: "host", color? }`.                                                        |
+| `getList(id?)`      | A `ListSnapshot`, or `null` if the list does not exist. Omit `id` for the host active list. `symbols` is the host's native `string[]`.          |
+| `getPageData()`     | `{ lists, activeId, snapshot }` for the page in one host pass: one `getAllLists`, one `getActiveListId`, and one `getList` for the active list. |
+| `getActiveListId()` | The host's active list ID as a string, or `null`. It may be a host system list that is not in `getAllLists()`.                                  |
+| `setActiveList(id)` | Set the host's active list. The caller re-reads `getPageData()` to confirm the host accepted the switch.                                        |
 
-A combo list appears in `getAllLists()` like any other list. There is no separate `getCombos()` collection and no `getComboSymbols()`: filter `getAllLists()` by `kind` when you need only combos, and call `getList(id)` for symbols.
+A colored list is a host list with `color` set. It is not a separate `kind` and
+has no separate collection or read method. Ordinary host lists omit `color`.
 
-A colored list is a host list with `color` set. It is not a separate `kind` and has no separate collection or read method. Ordinary host lists omit `color`.
-
-`getList` checks `kind`. A host list — colored or not — returns a snapshot whose `symbols` is its stored native array. A combo walks its member lists, unions their symbols, and drops duplicate raw host symbol IDs before resolution. The combo result is flat: no sections, no grouping. If the active host list is outside the custom list map but the host can still return its symbols, the snapshot title is `Untitled`; if the host cannot return it, `getList` is `null`.
+`getList` returns a snapshot whose `symbols` is the host's stored native array.
+If the active host list is outside the custom list map but the host can still
+return its symbols, the snapshot title is `Untitled`; if the host cannot return
+it, `getList` is `null`.
 
 ```ts
 // getAllLists() summary
-{ id, title, kind: "host" | "combo", color?: ColorName, memberListIds?: string[] }
+{ id, title, kind: "host", color?: ColorName }
 
 // getList() snapshot
-{ id, title, kind, color?: ColorName, symbols: string[], memberListIds?: string[] }
+{ id, title, kind: "host", color?: ColorName, symbols: string[] }
 ```
 
-The active list drives the rows: `getList()` with no ID reads the active list, whether it is an ordinary host list, a colored list, or a combo. Switching the active list is the only thing the UI needs to do to change the symbols.
-
-## Host mutations
-
-These methods apply to host lists only. Passing a combo ID throws.
-
-| Method                                  | Notes                                                                                                                                                                                                                 |
-| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `updateList(id, symbols)`               | Raw native format                                                                                                                                                                                                     |
-| `createList(title?, symbols?, listId?)` | Creates a host list; the host supports a custom `listId`. The provisional snapshot is returned immediately; the API reconciles a host re-key in the background, so the provisional id remains usable through the API. |
-| `renameList(id, title)`                 |                                                                                                                                                                                                                       |
-| `deleteList(id)`                        |                                                                                                                                                                                                                       |
-| `saveList(list)`                        |                                                                                                                                                                                                                       |
-
-PR1 implements all of them; the UI stays read-only until editing lands. Combo definitions use the methods below, not these.
-
-## Combo definitions
-
-A combo list is an Atlas-only saved view. It holds no symbols of its own; it is an ordered set of member list IDs. It is read through `getList(id)` like any other list. No nested combos.
-
-| Method                              | Status                                   |
-| ----------------------------------- | ---------------------------------------- |
-| `getCombo(id)`                      | Returns the stored definition, or `null` |
-| `createCombo(title, memberListIds)` | Unsupported until PR3                    |
-| `updateCombo(id, patch)`            | Unsupported until PR3                    |
-| `deleteCombo(id)`                   | Unsupported until PR3                    |
-
-`getCombo(id)` returns the definition `{ id, title, memberListIds }`, not symbols. Combo definitions live in `chrome.storage.sync` in PR3. A combo view is read-only: no add, remove, or reorder of symbols. Color tagging is allowed because it edits a colored list, not the combo.
-
-## Favorites
-
-A favorite is a pinned reference to a list or combo, shown in the vertical favorites rail on the left, below the watchlist switcher. The rail shows favorites only and is hidden when there are no favorites.
-
-| Method              | Status                |
-| ------------------- | --------------------- |
-| `getFavorites()`    | Unsupported until PR3 |
-| `setFavorites(ids)` | Unsupported until PR3 |
-
-Favorites are list/combo IDs and live in `chrome.storage.sync` in PR3. The rail resolves their titles through `getAllLists()`.
+The active list drives the rows: `getList()` with no ID reads the host active
+list. Switching the active list is the only thing the PR1 UI needs to do to
+change the symbols.
 
 ## Colored lists
 
-A colored list is a normal host watchlist whose title is one of the reserved color names. It holds symbols and acts as the color tag for them. Detection is by title; reads and writes use the list ID. A symbol can belong to at most one colored list. Combos cannot be colored lists.
+A colored list is a normal host watchlist whose title is one of the reserved
+color names. It holds symbols and acts as the color tag for them. Detection is
+by title. A symbol can belong to at most one colored list.
 
-A colored list is read like any host list: it appears in `getAllLists()` as `kind: "host"` with `color` set, and `getList(id)` returns its symbols. There is no separate colored-list collection or read method. The color is derived from the title, not stored as a separate list kind.
+A colored list is read like any host list: it appears in `getAllLists()` as
+`kind: "host"` with `color` set, and `getList(id)` returns its symbols. There is
+no separate colored-list collection or read method. The color is derived from
+the title, not stored as a separate list kind.
 
-The v1 palette is `Red`, `Blue`, `Green`, `Yellow`, `Purple`, `Cyan`, `Pink`. Names are canonicalized to that capitalization and matched case-insensitively after trimming. The palette is fixed in code for v1; a stored, user-editable palette is a later change.
-
-| Method                          | Status                |
-| ------------------------------- | --------------------- |
-| `getSymbolColor(symbol)`        | Unsupported until PR3 |
-| `setSymbolColor(symbol, color)` | Unsupported until PR3 |
-
-`getSymbolColor` is a symbol-level lookup; it does not read a list. `setSymbolColor` moves the symbol to the named colored list, removing it from the previous colored list first.
-
-If the host UI leaves a symbol in more than one color-named list, Atlas uses the first color in palette order and ignores the extra memberships. Atlas does not remove them on read.
+The v1 palette is `Red`, `Blue`, `Green`, `Yellow`, `Purple`, `Cyan`, `Pink`.
+Names are canonicalized to that capitalization and matched case-insensitively
+after trimming. The palette is fixed in code for v1.
 
 ## Events
 
-The API proxies the native granular events: `onListChanged`, `onActiveListChanged`, `onListAdded`, `onListRemoved`, and `onListRenamed`. There is no generic `subscribe`; consumers subscribe to the exact event they need.
+The API proxies the native granular events: `onListChanged`,
+`onActiveListChanged`, `onListAdded`, `onListRemoved`, and `onListRenamed`. There
+is no generic `subscribe`; consumers subscribe to the exact event they need.
 
-The PR1 page does not subscribe to host events. It refreshes when the switcher menu opens and when the user switches lists. Live event-driven refresh is a later UI concern; the API is ready for it.
+The PR1 page does not subscribe to host events. It refreshes when the switcher
+menu opens and when the user switches lists. Live event-driven refresh is a
+later UI concern; the API is ready for it.
 
 ## Symbol resolution
 
-Every row is resolved through the global Symbols API (`window.atlasSymbols`), which wraps the host datafeed's `resolveSymbol`. The display name is `symbolInfo.name`; the logo comes from the resolved symbol's `logo_urls`; the quote key is `symbolInfo.ticker` (falling back to `symbolInfo.name` when the host omits it). List and combo dedup use raw host symbol IDs, before resolution. The host datafeed caches resolutions; the Symbols API keeps no second cache.
+Every row is resolved through the global Symbols API (`window.atlasSymbols`),
+which wraps the host datafeed's `resolveSymbol`. The display name is
+`symbolInfo.name`; the logo comes from the resolved symbol's `logo_urls`; the
+quote key is `symbolInfo.ticker` (falling back to `symbolInfo.name` when the host
+omits it). Dedup uses raw host symbol IDs, before resolution. The host datafeed
+caches resolutions; the Symbols API keeps no second cache.
 
-A failed resolution keeps the raw host symbol as plain text, with no logo and no quote. It is still one row; it is not dropped or turned into an error state.
-
-The Symbols API is shared by the Watchlist, Quotes (PR2), and Search (PR4).
+A failed resolution keeps the raw host symbol as plain text, with no logo and no
+quote. It is still one row; it is not dropped or turned into an error state.
 
 ## Errors
 
-- Unsupported Atlas methods throw `UnsupportedError` until PR3.
-- Passing a combo ID to a host mutation throws.
-- Reads wait for host attachment. If the host is unsupported, reads return `null` or empty and writes are no-ops, matching the widget bar's inert behavior.
+- Reads wait for host attachment. If the host is unsupported, reads return
+  `null` or empty, matching the widget bar's inert behavior.
+- The page renders a `no-active` state when lists exist but the host active list
+  cannot be resolved.
+- The page renders an `error` state when a read fails or the host does not
+  confirm a list switch.
+
+## Planned surface (not in PR1)
+
+These are design contracts for later PRs. They are not methods on the PR1
+class and must not be treated as implemented behavior.
+
+- **PR4 host mutations**: `updateList`, `createList`, `renameList`,
+  `deleteList`, and `saveList`. `createList` is deferred because the host can
+  re-key a provisional id asynchronously; PR4 owns that flow.
+- **PR3 combo definitions**: `getCombo`, `createCombo`, `updateCombo`, and
+  `deleteCombo`. A combo is an Atlas-owned list of member list ids, read through
+  the same list snapshot shape once implemented.
+- **PR3 favorites**: `getFavorites` and `setFavorites`, backed by
+  `chrome.storage.sync`.
+- **PR3 symbol colors**: `getSymbolColor` and `setSymbolColor`, backed by the
+  colored host lists.
 
 ## Delivery
 
-- **PR1**: native list proxy, Symbols API, and the symbol-only page: watchlist switcher and Symbol column. The favorites rail lands in PR3.
+- **PR1**: host list proxy, Symbols API, and the symbol-only page: watchlist
+  switcher and Symbol column.
 - **PR2**: Quotes API and quote columns.
-- **PR3**: combo lists, favorites, colored lists, and the favorites rail content.
+- **PR3**: combo lists, favorites, colored-list editing, and the favorites rail.
 - **PR4**: add-symbol and settings.
 
 ## Non-goals for PR1
@@ -138,6 +139,8 @@ The Symbols API is shared by the Watchlist, Quotes (PR2), and Search (PR4).
 - Quotes columns (PR2).
 - Add-symbol and settings UI (PR4).
 - Editing list contents from the Atlas UI.
-- Separate combo or colored-list read collections (`getCombos`/`getComboSymbols`/`getListColor`).
+- Separate combo or colored-list read collections
+  (`getCombos`/`getComboSymbols`/`getListColor`).
 - An all-lists rail; the rail is favorites only.
 - A local fallback for hosts without `IWatchListApi`.
+- Atlas-owned list state, aliases, or create-list reconciliation.

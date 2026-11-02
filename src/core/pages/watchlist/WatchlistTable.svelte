@@ -25,19 +25,29 @@
     onToggleSection,
   }: Props = $props();
 
+  // Index keys tolerate duplicate host sections/symbols. PR2 can switch to
+  // stable occurrence keys when quote rows gain local state.
   function rowKey(row: WatchlistRow, index: number): string {
     return row.kind === "section" ? `s:${index}:${row.key}` : `r:${index}:${row.symbol}`;
   }
 
-  function isSelected(row: WatchlistRow, active: string | null): boolean {
-    if (row.kind !== "symbol" || !active) return false;
+  function selectedRowIndex(list: WatchlistRow[], active: string | null): number {
+    if (!active) return -1;
 
     const current = active.trim();
-    if (row.symbol === active || row.symbol.trim() === current) return true;
+    const raw = list.findIndex(
+      (row) => row.kind === "symbol" && (row.symbol === active || row.symbol.trim() === current),
+    );
+    if (raw >= 0) return raw;
 
-    const ticker = row.resolved?.ticker;
-    return !!ticker && (ticker === active || ticker.trim() === current);
+    return list.findIndex((row) => {
+      if (row.kind !== "symbol") return false;
+      const ticker = row.resolved?.ticker;
+      return !!ticker && (ticker === active || ticker.trim() === current);
+    });
   }
+
+  let selectedIndex = $derived(selectedRowIndex(rows, activeSymbol));
 
   function navigate(event: KeyboardEvent): void {
     if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
@@ -82,30 +92,28 @@
   {:else}
     <div class="atlas-watchlist__columns"><span>Symbol</span></div>
 
-    <div class="atlas-watchlist__rows">
+    <div class="atlas-watchlist__rows" id="atlas-watchlist-rows">
       {#if rows.length === 0}
         <div class="atlas-watchlist__state">This watchlist is empty.</div>
       {:else}
         {#each rows as row, index (rowKey(row, index))}
-          {#if !row.hidden}
-            {#if row.kind === "section"}
-              <WatchlistSection
-                sectionKey={row.key}
-                title={row.title}
-                collapsed={row.collapsed}
-                onToggle={onToggleSection}
-              />
-            {:else}
-              <WatchlistRowView
-                symbol={row.symbol}
-                resolved={row.resolved}
-                selected={isSelected(row, activeSymbol)}
-                logoFailed={!!logoFailures[row.symbol]}
-                onSelect={onSelectSymbol}
-                {onLogoError}
-                onNavigate={navigate}
-              />
-            {/if}
+          {#if row.kind === "section"}
+            <WatchlistSection
+              sectionKey={row.key}
+              title={row.title}
+              collapsed={row.collapsed}
+              onToggle={onToggleSection}
+            />
+          {:else if !row.hidden}
+            <WatchlistRowView
+              symbol={row.symbol}
+              resolved={row.resolved}
+              selected={index === selectedIndex}
+              logoFailed={!!logoFailures[row.symbol]}
+              onSelect={onSelectSymbol}
+              {onLogoError}
+              onNavigate={navigate}
+            />
           {/if}
         {/each}
       {/if}

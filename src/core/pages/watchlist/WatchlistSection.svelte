@@ -14,6 +14,7 @@
   class:is-collapsed={collapsed}
   type="button"
   aria-expanded={!collapsed}
+  aria-controls="atlas-watchlist-rows"
   onclick={() => onToggle(sectionKey)}
 >
   <svg class="atlas-watchlist__chevron" viewBox="0 0 12 12" aria-hidden="true">

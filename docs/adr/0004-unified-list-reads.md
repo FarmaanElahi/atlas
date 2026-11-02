@@ -1,6 +1,6 @@
 # ADR 0004: Read combo and colored lists through the same list path as host lists
 
-- Status: Accepted
+- Status: Accepted for PR3 (PR1 implements host lists only)
 - Date: 2026-11-02
 
 ## Context

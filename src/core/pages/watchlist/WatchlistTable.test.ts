@@ -98,6 +98,9 @@ describe("WatchlistTable", () => {
     });
 
     expect(root.querySelectorAll(".atlas-watchlist__row.is-selected")).toHaveLength(1);
+    expect(
+      root.querySelector(".atlas-watchlist__row.is-selected")?.getAttribute("aria-current"),
+    ).toBe("true");
   });
 
   it("shows the no-active state", () => {

@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
   import type { ResolvedSymbol } from "../../../../types/symbols";
-  import type { ListSnapshot, ListSummary } from "../../../../types/watchlist";
+  import type { ListSnapshot, ListSummary, WatchlistPageData } from "../../../../types/watchlist";
   import type { Watchlist } from "../../lib/watchlist/watchlist";
   import WatchlistHeader from "./WatchlistHeader.svelte";
   import WatchlistTable from "./WatchlistTable.svelte";
@@ -12,16 +12,30 @@
   let lists = $state<Record<string, ListSummary>>({});
   let activeId = $state<string | null>(null);
   let snapshot = $state<ListSnapshot | null>(null);
-  let rows = $state<WatchlistRow[]>([]);
-  let status = $state<WatchlistStatus>("loading");
+  let loading = $state(true);
   let error = $state("");
   let menuOpen = $state(false);
   let failedLogos = $state<Record<string, boolean>>({});
   let activeSymbol = $state<string | null>(null);
+  const resolvedBySymbol = new SvelteMap<string, ResolvedSymbol>();
 
   const collapsedByList = new SvelteMap<string, SvelteSet<string>>();
+  const emptyCollapsed = new SvelteSet<string>();
   let generation = 0;
   let chartCleanup: (() => void) | null = null;
+
+  let rows = $derived(buildRows(snapshot, resolvedBySymbol, collapsedFor(snapshot?.id ?? null)));
+  let status: WatchlistStatus = $derived(
+    error
+      ? "error"
+      : loading
+        ? "loading"
+        : Object.keys(lists).length
+          ? snapshot
+            ? "ready"
+            : "no-active"
+          : "empty",
+  );
 
   function api(): Watchlist | null {
     return window.atlasWatchlist ?? null;
@@ -30,6 +44,10 @@
   function titleFor(id: string | null): string {
     if (!id) return "Watchlist";
     return lists[id]?.title ?? snapshot?.title ?? "Watchlist";
+  }
+
+  function collapsedFor(listId: string | null): SvelteSet<string> {
+    return (listId ? collapsedByList.get(listId) : undefined) ?? emptyCollapsed;
   }
 
   function collapseSet(listId: string): SvelteSet<string> {
@@ -42,16 +60,17 @@
   }
 
   function buildRows(
-    listId: string,
-    symbols: string[],
-    resolvedBySymbol?: Map<string, ResolvedSymbol>,
+    list: ListSnapshot | null,
+    resolved: SvelteMap<string, ResolvedSymbol>,
+    collapsed: SvelteSet<string>,
   ): WatchlistRow[] {
+    if (!list) return [];
+
     const next: WatchlistRow[] = [];
-    const collapsed = collapseSet(listId);
     let hidden = false;
     let sectionIndex = 0;
 
-    for (const item of symbols) {
+    for (const item of list.symbols) {
       if (item.startsWith("###")) {
         const title = item.slice(3).trim() || "Section";
         const key = `${sectionIndex}:${title}`;
@@ -64,7 +83,7 @@
       next.push({
         kind: "symbol",
         symbol: item,
-        resolved: resolvedBySymbol?.get(item) ?? null,
+        resolved: resolved.get(item) ?? null,
         hidden,
       });
     }
@@ -72,41 +91,51 @@
     return next;
   }
 
-  async function resolveRows(): Promise<void> {
+  function pruneCollapsed(
+    nextLists: Record<string, ListSummary>,
+    nextActiveId: string | null,
+  ): void {
+    for (const id of [...collapsedByList.keys()]) {
+      if (!(id in nextLists) && id !== nextActiveId) collapsedByList.delete(id);
+    }
+  }
+
+  function syncResolved(list: ListSnapshot | null, previousId: string | null): void {
+    if (!list || list.id !== previousId) {
+      resolvedBySymbol.clear();
+      return;
+    }
+
+    const symbols = new Set(list.symbols);
+    for (const symbol of [...resolvedBySymbol.keys()]) {
+      if (!symbols.has(symbol)) resolvedBySymbol.delete(symbol);
+    }
+  }
+
+  async function resolveRows(list: ListSnapshot, gen: number): Promise<void> {
     const symbolsApi = window.atlasSymbols;
     if (!symbolsApi) return;
 
-    const gen = generation;
-    const pending: string[] = [];
-    for (const row of rows) {
-      if (row.kind === "symbol" && row.resolved === null) pending.push(row.symbol);
-    }
+    const pending = [
+      ...new Set(
+        list.symbols.filter((symbol) => !symbol.startsWith("###") && !resolvedBySymbol.has(symbol)),
+      ),
+    ];
     if (!pending.length) return;
 
     const resolved = await symbolsApi.resolveMany(pending);
-    if (gen !== generation) return;
+    if (gen !== generation || snapshot?.id !== list.id) return;
 
-    const bySymbol = new Map(resolved.map((item) => [item.symbol, item]));
-    rows = rows.map((row) =>
-      row.kind === "symbol" && row.resolved === null
-        ? { ...row, resolved: bySymbol.get(row.symbol) ?? null }
-        : row,
-    );
+    for (const item of resolved) resolvedBySymbol.set(item.symbol, item);
   }
 
   function toggleSection(key: string): void {
-    if (!snapshot) return;
+    const listId = snapshot?.id;
+    if (!listId) return;
 
-    const collapsed = collapseSet(snapshot.id);
+    const collapsed = collapseSet(listId);
     if (collapsed.has(key)) collapsed.delete(key);
     else collapsed.add(key);
-
-    const resolvedBySymbol = new SvelteMap<string, ResolvedSymbol>();
-    for (const row of rows) {
-      if (row.kind === "symbol" && row.resolved) resolvedBySymbol.set(row.symbol, row.resolved);
-    }
-
-    rows = buildRows(snapshot.id, snapshot.symbols, resolvedBySymbol);
   }
 
   function markLogoFailed(symbol: string): void {
@@ -124,56 +153,46 @@
     }
   }
 
-  function applySnapshot(list: ListSnapshot | null): void {
-    snapshot = list;
+  function applyPage(data: WatchlistPageData, gen: number): void {
+    const previousId = snapshot?.id ?? null;
 
-    if (!list) {
-      rows = [];
-      status = Object.keys(lists).length ? "no-active" : "empty";
-      return;
-    }
-
-    rows = buildRows(list.id, list.symbols);
+    pruneCollapsed(data.lists, data.activeId);
+    lists = data.lists;
+    activeId = data.activeId;
+    snapshot = data.snapshot;
     activeSymbol = readChartSymbol();
-    status = "ready";
-    void resolveRows();
+    loading = false;
+    syncResolved(data.snapshot, previousId);
+
+    if (data.snapshot) void resolveRows(data.snapshot, gen);
   }
 
-  async function loadPage(): Promise<void> {
+  async function loadPage(expectedId?: string): Promise<void> {
     const watchlist = api();
     if (!watchlist) {
-      status = "error";
+      loading = false;
       error = "Watchlist API is not available.";
       return;
     }
 
     const gen = ++generation;
+    if (!snapshot) loading = true;
+
     try {
       const data = await watchlist.getPageData();
       if (gen !== generation) return;
 
-      lists = data.lists;
-      activeId = data.activeId;
-      applySnapshot(data.snapshot);
+      if (expectedId && data.activeId !== expectedId) {
+        loading = false;
+        error = "The host did not switch watchlists.";
+        return;
+      }
+
+      error = "";
+      applyPage(data, gen);
     } catch (reason) {
       if (gen !== generation) return;
-      status = "error";
-      error = reason instanceof Error ? reason.message : "Could not load the watchlist.";
-    }
-  }
-
-  async function loadActive(): Promise<void> {
-    const watchlist = api();
-    if (!watchlist) return;
-
-    const gen = ++generation;
-    try {
-      const list = activeId ? await watchlist.getList(activeId) : null;
-      if (gen !== generation) return;
-      applySnapshot(list);
-    } catch (reason) {
-      if (gen !== generation) return;
-      status = "error";
+      loading = false;
       error = reason instanceof Error ? reason.message : "Could not load the watchlist.";
     }
   }
@@ -185,36 +204,29 @@
     if (opening) void loadPage();
   }
 
-  function closeMenu(): void {
+  function closeMenu(restoreFocus = false): void {
     menuOpen = false;
+    if (restoreFocus) {
+      root.querySelector<HTMLButtonElement>(".atlas-watchlist__switcher-button")?.focus();
+    }
   }
 
   async function switchList(id: string): Promise<void> {
     const watchlist = api();
-    if (!watchlist || id === activeId) {
+    if (!watchlist) return;
+
+    if (id === activeId) {
       menuOpen = false;
       return;
     }
 
     menuOpen = false;
-    const previous = activeId;
 
     try {
       await watchlist.setActiveList(id);
-      const confirmed = await watchlist.getActiveListId();
-
-      if (confirmed !== id) {
-        activeId = previous;
-        status = "error";
-        error = "The host did not switch watchlists.";
-        return;
-      }
-
-      activeId = id;
-      await loadActive();
+      await loadPage(id);
     } catch (reason) {
-      activeId = previous;
-      status = "error";
+      loading = false;
       error = reason instanceof Error ? reason.message : "Could not switch watchlists.";
     }
   }
@@ -238,11 +250,11 @@
       if (!menuOpen) return;
       const target = event.target as Node | null;
       if (target && switcher?.contains(target)) return;
-      menuOpen = false;
+      closeMenu();
     };
 
     const onKeydown = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") menuOpen = false;
+      if (event.key === "Escape" && menuOpen) closeMenu(true);
     };
 
     document.addEventListener("pointerdown", onPointerDown);

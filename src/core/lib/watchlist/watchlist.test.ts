@@ -11,7 +11,6 @@ vi.mock("../../patch/tradingview", () => ({
   },
 }));
 
-import { UnsupportedError } from "../unsupported-error";
 import { Watchlist } from "./watchlist";
 
 function createHost() {
@@ -32,14 +31,6 @@ function createHost() {
     getActiveListId: vi.fn(() => "default"),
     getList: vi.fn((id: string) => lists[id]?.symbols ?? null),
     setActiveList: vi.fn(),
-    updateList: vi.fn(),
-    createList: vi.fn((title: string, listSymbols: string[]) => {
-      lists.created = { id: "created", title, symbols: listSymbols };
-      return lists.created;
-    }),
-    renameList: vi.fn(),
-    deleteList: vi.fn(),
-    saveList: vi.fn(() => true),
     onListChanged: vi.fn(() => subscription),
     onActiveListChanged: vi.fn(() => subscription),
     onListAdded: vi.fn(() => subscription),
@@ -98,7 +89,7 @@ describe("Watchlist", () => {
     expect(colored?.color).toBe("Red");
   });
 
-  it("uses the active host list when no id is passed", async () => {
+  it("uses the host active list when no id is passed", async () => {
     const host = createHost();
     const watchlist = new Watchlist();
     trigger({ watchList: async () => host });
@@ -156,180 +147,14 @@ describe("Watchlist", () => {
     expect(lists["123"]?.title).toBe("Numeric");
   });
 
-  it("dedupes combo symbols by raw key before resolution", async () => {
-    const host = createHost();
-    host.lists.default?.symbols.push("NSE:TCS");
-    const watchlist = new Watchlist();
-    trigger({ watchList: async () => host });
-    (watchlist as any).combos.set("combo", {
-      id: "combo",
-      title: "Combo",
-      memberListIds: ["default", "red"],
-    });
-
-    const combo = await watchlist.getList("combo");
-
-    expect(combo?.symbols).toEqual(["NSE:RELIANCE", "NSE:NIFTY 50", "NSE:TCS"]);
-    expect(combo?.kind).toBe("combo");
-
-    await watchlist.setActiveList("combo");
-    expect(await watchlist.getActiveListId()).toBe("combo");
-  });
-
-  it("rejects combo mutations before touching the host", async () => {
-    const host = createHost();
-    const watchlist = new Watchlist();
-    trigger({ watchList: async () => host });
-    (watchlist as any).combos.set("combo", {
-      id: "combo",
-      title: "Combo",
-      memberListIds: ["default"],
-    });
-
-    await expect(watchlist.updateList("combo", [])).rejects.toBeInstanceOf(UnsupportedError);
-    expect(host.updateList).not.toHaveBeenCalled();
-  });
-
-  it("switches the host active list and proxies host mutations", async () => {
+  it("switches the host active list", async () => {
     const host = createHost();
     const watchlist = new Watchlist();
     trigger({ watchList: async () => host });
 
     await watchlist.setActiveList("red");
-    await watchlist.updateList("default", ["NSE:INFY"]);
-    await watchlist.renameList("default", "My list");
-    await watchlist.deleteList("red");
 
     expect(host.setActiveList).toHaveBeenCalledWith("red");
-    expect(host.updateList).toHaveBeenCalledWith("default", ["NSE:INFY"]);
-    expect(host.renameList).toHaveBeenCalledWith("default", "My list");
-    expect(host.deleteList).toHaveBeenCalledWith("red");
-  });
-
-  it("wraps created host lists in the list snapshot shape", async () => {
-    const host = createHost();
-    const watchlist = new Watchlist();
-    trigger({ watchList: async () => host });
-
-    const created = await watchlist.createList("Red", ["NSE:TCS"]);
-
-    expect(created).toEqual({
-      id: "created",
-      title: "Red",
-      kind: "host",
-      color: "Red",
-      symbols: ["NSE:TCS"],
-    });
-    expect(host.createList).toHaveBeenCalledWith("Red", ["NSE:TCS"], undefined);
-  });
-
-  it("reconciles a visible provisional id after the host re-keys", async () => {
-    const host = createHost();
-    const listeners: Array<() => void> = [];
-    const subscription = {
-      subscribe: vi.fn((_context: unknown, callback: () => void) => {
-        listeners.push(callback);
-      }),
-      unsubscribe: vi.fn(),
-    };
-    host.onListAdded.mockReturnValue(subscription);
-    host.createList.mockImplementation((title: string, listSymbols: string[]) => {
-      host.lists.temp = { id: "temp", title, symbols: listSymbols };
-      return host.lists.temp;
-    });
-
-    const watchlist = new Watchlist();
-    trigger({ watchList: async () => host });
-
-    const created = await watchlist.createList("New", ["NSE:TCS"]);
-    expect(created?.id).toBe("temp");
-
-    delete host.lists.temp;
-    host.lists.persisted = { id: "persisted", title: "New", symbols: ["NSE:TCS"] };
-    listeners[0]?.();
-    await Promise.resolve();
-    await Promise.resolve();
-
-    const fetched = await watchlist.getList("temp");
-    expect(fetched?.id).toBe("temp");
-    expect(fetched?.symbols).toEqual(["NSE:TCS"]);
-    expect(host.getList).toHaveBeenCalledWith("persisted");
-  });
-
-  it("ignores an unrelated list addition before the created list is re-keyed", async () => {
-    const host = createHost();
-    const listeners: Array<() => void> = [];
-    const subscription = {
-      subscribe: vi.fn((_context: unknown, callback: () => void) => {
-        listeners.push(callback);
-      }),
-      unsubscribe: vi.fn(),
-    };
-    host.onListAdded.mockReturnValue(subscription);
-    host.createList.mockImplementation((title: string, listSymbols: string[]) => {
-      host.lists.temp = { id: "temp", title, symbols: listSymbols };
-      return host.lists.temp;
-    });
-
-    const watchlist = new Watchlist();
-    trigger({ watchList: async () => host });
-
-    const created = await watchlist.createList("New", ["NSE:TCS"]);
-    expect(created?.id).toBe("temp");
-
-    host.lists.other = { id: "other", title: "Other", symbols: ["NSE:INFY"] };
-    listeners[0]?.();
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(host.getList).not.toHaveBeenCalledWith("other");
-
-    delete host.lists.temp;
-    host.lists.persisted = { id: "persisted", title: "New", symbols: ["NSE:TCS"] };
-    listeners[0]?.();
-    await Promise.resolve();
-    await Promise.resolve();
-
-    expect((await watchlist.getList("temp"))?.symbols).toEqual(["NSE:TCS"]);
-    expect(host.getList).toHaveBeenCalledWith("persisted");
-  });
-
-  it("keeps the caller title and symbols when the host returns neither", async () => {
-    const host = createHost();
-    host.createList.mockReturnValue({ id: "temp" } as any);
-    const watchlist = new Watchlist();
-    trigger({ watchList: async () => host });
-
-    const created = await watchlist.createList("New", ["NSE:TCS"]);
-
-    expect(created?.title).toBe("New");
-    expect(created?.symbols).toEqual(["NSE:TCS"]);
-  });
-
-  it("does not subscribe when createList throws", async () => {
-    const host = createHost();
-    const subscribe = vi.fn();
-    host.onListAdded.mockReturnValue({ subscribe, unsubscribe: vi.fn() });
-    host.createList.mockImplementation(() => {
-      throw new Error("create failed");
-    });
-
-    const watchlist = new Watchlist();
-    trigger({ watchList: async () => host });
-
-    await expect(watchlist.createList("New", ["NSE:TCS"])).rejects.toThrow("create failed");
-    expect(subscribe).not.toHaveBeenCalled();
-  });
-
-  it("returns immediately when the host never emits a list-added event", async () => {
-    const host = createHost();
-    const subscription = { subscribe: vi.fn(), unsubscribe: vi.fn() };
-    host.onListAdded.mockReturnValue(subscription);
-    host.createList.mockReturnValue({ id: "temp", title: "New", symbols: ["NSE:TCS"] });
-
-    const watchlist = new Watchlist();
-    trigger({ watchList: async () => host });
-
-    expect((await watchlist.createList("New", ["NSE:TCS"]))?.id).toBe("temp");
   });
 
   it("returns null for a missing id when the host returns an empty array", async () => {
@@ -339,18 +164,6 @@ describe("Watchlist", () => {
     trigger({ watchList: async () => host });
 
     expect(await watchlist.getList("missing")).toBeNull();
-  });
-
-  it("keeps Atlas layers unsupported until PR3", async () => {
-    const host = createHost();
-    const watchlist = new Watchlist();
-    trigger({ watchList: async () => host });
-
-    await expect(watchlist.getFavorites()).rejects.toBeInstanceOf(UnsupportedError);
-    await expect(watchlist.setSymbolColor("NSE:TCS", "Red")).rejects.toBeInstanceOf(
-      UnsupportedError,
-    );
-    expect(await watchlist.getCombo("missing")).toBeNull();
   });
 
   it("exposes the native event subscriptions", async () => {

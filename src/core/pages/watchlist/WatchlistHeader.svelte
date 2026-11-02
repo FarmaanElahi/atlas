@@ -10,7 +10,7 @@
     disabled: boolean;
     onToggle: () => void;
     onSelect: (id: string) => void;
-    onClose: () => void;
+    onClose: (restoreFocus?: boolean) => void;
   }
 
   let { title, lists, activeId, menuOpen, disabled, onToggle, onSelect, onClose }: Props = $props();
@@ -21,19 +21,29 @@
   $effect(() => {
     if (!menuOpen) return;
 
+    let cancelled = false;
     void tick().then(() => {
+      if (cancelled || !menuOpen) return;
       const active = menu?.querySelector<HTMLButtonElement>('[aria-current="true"]');
       const first = menu?.querySelector<HTMLButtonElement>(".atlas-watchlist__menu-item");
       (active ?? first)?.focus();
     });
+
+    return () => {
+      cancelled = true;
+    };
   });
 
   function onMenuKeydown(event: KeyboardEvent): void {
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
-      onClose();
-      trigger?.focus();
+      onClose(true);
+      return;
+    }
+
+    if (event.key === "Tab") {
+      onClose(true);
       return;
     }
 
