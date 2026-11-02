@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { SymbolInfo } from "@atlas/types/chart";
+  import type { QuoteData, SymbolInfo } from "@atlas/types/chart";
 
   interface Props {
     symbol: string;
@@ -11,6 +11,7 @@
   let { symbol, activeSymbol, onSelect, onNavigate }: Props = $props();
 
   let resolved = $state<SymbolInfo | null>(null);
+  let quote = $state<QuoteData | null>(null);
   let logoFailed = $state(false);
 
   $effect(() => {
@@ -36,7 +37,24 @@
     };
   });
 
+  $effect(() => {
+    const ticker = resolved?.ticker ?? resolved?.name;
+    quote = null;
+    if (!ticker) return;
+
+    const quotesApi = window.atlasQuotes;
+    if (!quotesApi) return;
+
+    return quotesApi.subscribe(ticker, (next) => {
+      quote = next.s === "ok" ? next : null;
+    });
+  });
+
   let logo = $derived(logoUrl(resolved));
+  let last = $derived(formatPrice(quote?.v?.lp));
+  let change = $derived(formatPrice(quote?.v?.ch));
+  let changePercent = $derived(formatPercent(quote?.v?.chp));
+  let tone = $derived(toneOf(quote?.v?.chp ?? quote?.v?.ch));
   let selected = $derived(
     !!activeSymbol &&
       (symbol === activeSymbol ||
@@ -49,6 +67,24 @@
 
   function logoUrl(info: SymbolInfo | null): string | null {
     return info?.logo_urls?.[0] ?? null;
+  }
+
+  function formatPrice(value: number | undefined): string {
+    if (typeof value !== "number") return "—";
+    return value.toLocaleString("en-IN", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+  }
+
+  function formatPercent(value: number | undefined): string {
+    if (typeof value !== "number") return "—";
+    return `${value.toFixed(2)}%`;
+  }
+
+  function toneOf(value: number | undefined): "is-positive" | "is-negative" | null {
+    if (typeof value !== "number" || value === 0) return null;
+    return value > 0 ? "is-positive" : "is-negative";
   }
 
   function initial(name: string): string {
@@ -67,18 +103,41 @@
   onclick={() => onSelect(symbol)}
   onkeydown={onNavigate}
 >
-  {#if logo && !logoFailed}
-    <img
-      class="atlas-watchlist__logo"
-      src={logo}
-      alt=""
-      loading="lazy"
-      onerror={() => (logoFailed = true)}
-    />
-  {:else}
-    <span class="atlas-watchlist__monogram" aria-hidden="true">
-      {initial(resolved?.name ?? symbol)}
-    </span>
-  {/if}
-  <span class="atlas-watchlist__name">{resolved?.name ?? symbol}</span>
+  <span class="atlas-watchlist__symbol-cell">
+    {#if logo && !logoFailed}
+      <img
+        class="atlas-watchlist__logo"
+        src={logo}
+        alt=""
+        loading="lazy"
+        onerror={() => (logoFailed = true)}
+      />
+    {:else}
+      <span class="atlas-watchlist__monogram" aria-hidden="true">
+        {initial(resolved?.name ?? symbol)}
+      </span>
+    {/if}
+    <span class="atlas-watchlist__name">{resolved?.name ?? symbol}</span>
+  </span>
+  <span
+    class="atlas-watchlist__quote"
+    class:is-positive={tone === "is-positive"}
+    class:is-negative={tone === "is-negative"}
+  >
+    {last}
+  </span>
+  <span
+    class="atlas-watchlist__quote"
+    class:is-positive={tone === "is-positive"}
+    class:is-negative={tone === "is-negative"}
+  >
+    {change}
+  </span>
+  <span
+    class="atlas-watchlist__quote"
+    class:is-positive={tone === "is-positive"}
+    class:is-negative={tone === "is-negative"}
+  >
+    {changePercent}
+  </span>
 </button>

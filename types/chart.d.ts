@@ -7,12 +7,43 @@ export interface SymbolInfo {
   [key: string]: unknown;
 }
 
+export interface QuoteValues {
+  ch?: number;
+  chp?: number;
+  short_name?: string;
+  exchange?: string;
+  description?: string;
+  lp?: number;
+  ask?: number;
+  bid?: number;
+  open_price?: number;
+  high_price?: number;
+  low_price?: number;
+  prev_close_price?: number;
+  volume?: number;
+  [key: string]: unknown;
+}
+
+export interface QuoteData {
+  s: "ok" | "error";
+  n: string;
+  v?: QuoteValues;
+  errmsg?: string;
+}
+
 export interface Datafeed {
   resolveSymbol(
     symbol: string,
     onResolve: (info: SymbolInfo) => void,
     onError: (reason?: string) => void,
   ): void;
+  subscribeQuotes(
+    symbols: string[],
+    fastSymbols: string[],
+    listener: (quotes: QuoteData[]) => void,
+    listenerGUID: string,
+  ): void;
+  unsubscribeQuotes(listenerGUID: string): void;
 }
 
 /** The host's native watchlist manager, returned by `widget.watchList()`. */

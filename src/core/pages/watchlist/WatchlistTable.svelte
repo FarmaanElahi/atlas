@@ -61,7 +61,12 @@
   {:else if status === "no-active"}
     <div class="atlas-watchlist__state">No active watchlist.</div>
   {:else}
-    <div class="atlas-watchlist__columns"><span>Symbol</span></div>
+    <div class="atlas-watchlist__columns">
+      <span>Symbol</span>
+      <span class="is-right">Last</span>
+      <span class="is-right">Chg</span>
+      <span class="is-right">Chg%</span>
+    </div>
 
     <div class="atlas-watchlist__rows" id="atlas-watchlist-rows">
       {#if rows.length === 0}

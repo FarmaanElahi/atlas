@@ -1,6 +1,7 @@
 import { mount, tick, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ChartWidget } from "@atlas/types/chart";
+import type { ChartWidget, QuoteData } from "@atlas/types/chart";
+import type { QuotesApi } from "@atlas/core/lib/quotes/quotes";
 import type { SymbolsApi } from "@atlas/core/lib/symbols/symbols";
 import type { WatchList } from "@atlas/core/lib/watchlist/watchlist";
 import Watchlist from "./Watchlist.svelte";
@@ -58,6 +59,7 @@ async function render(
     chartSymbol?: string | null;
     aSymbols?: string[];
     resolve?: ReturnType<typeof vi.fn>;
+    quotes?: Pick<QuotesApi, "subscribe">;
   } = {},
 ): Promise<HTMLDivElement> {
   const { api } = createApi(options.aSymbols);
@@ -66,6 +68,7 @@ async function render(
   window.atlasSymbols = {
     resolve: options.resolve ?? vi.fn(async (symbol: string) => resolved(symbol)),
   } as unknown as SymbolsApi;
+  window.atlasQuotes = options.quotes as unknown as QuotesApi;
   window.__atlas_tv = { activeChart: () => chart } as unknown as ChartWidget;
 
   target = document.createElement("div");
@@ -93,6 +96,7 @@ afterEach(() => {
   target = undefined;
   delete window.atlasWatchlist;
   delete window.atlasSymbols;
+  delete window.atlasQuotes;
   delete window.__atlas_tv;
 });
 
@@ -237,6 +241,60 @@ describe("Watchlist page", () => {
     await tick();
 
     expect(root.querySelector(".atlas-watchlist__menu")).toBeNull();
+  });
+
+  it("shows the quote columns in the header", async () => {
+    const root = await render();
+    await vi.waitFor(() => {
+      expect(root.querySelector(".atlas-watchlist__columns")?.textContent).toContain("Last");
+    });
+
+    expect(root.querySelector(".atlas-watchlist__columns")?.textContent).toContain("Chg");
+    expect(root.querySelector(".atlas-watchlist__columns")?.textContent).toContain("Chg%");
+  });
+
+  it("subscribes after resolution and unsubscribes when the row unmounts", async () => {
+    const unsubscribe = vi.fn();
+    const subscribe = vi.fn(() => unsubscribe);
+    const resolve = vi.fn(async (symbol: string) => ({
+      ...resolved(symbol),
+      ticker: `T:${symbol}`,
+    }));
+
+    await render({ aSymbols: ["A"], resolve, quotes: { subscribe } });
+    await vi.waitFor(() => {
+      expect(subscribe).toHaveBeenCalledWith("T:A", expect.any(Function));
+    });
+
+    if (component) unmount(component);
+    component = undefined;
+
+    expect(unsubscribe).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders last, change, and change percent from the row subscription", async () => {
+    let emit: ((quote: QuoteData) => void) | undefined;
+    const subscribe = vi.fn((_ticker: string, listener: (quote: QuoteData) => void) => {
+      emit = listener;
+      return vi.fn();
+    });
+    const resolve = vi.fn(async (symbol: string) => ({
+      ...resolved(symbol),
+      ticker: `T:${symbol}`,
+    }));
+
+    const root = await render({ aSymbols: ["A"], resolve, quotes: { subscribe } });
+    await vi.waitFor(() => {
+      expect(subscribe).toHaveBeenCalled();
+    });
+
+    emit?.({ s: "ok", n: "T:A", v: { lp: 123.45, ch: -1.2, chp: -0.96 } });
+    await tick();
+
+    const row = root.querySelector(".atlas-watchlist__row");
+    expect(row?.textContent).toContain("123.45");
+    expect(row?.textContent).toContain("-1.20");
+    expect(row?.textContent).toContain("-0.96%");
   });
 
   it("ignores a stale page-load rejection after switching lists", async () => {
