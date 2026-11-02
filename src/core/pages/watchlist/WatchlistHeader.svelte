@@ -88,18 +88,14 @@
     >
       <span class="atlas-watchlist__switcher-title">{title}</span>
       <svg
-        class="atlas-watchlist__chevron"
+        class="atlas-watchlist__chevron atlas-watchlist__switcher-chevron"
         class:is-open={menuOpen}
-        viewBox="0 0 12 12"
+        viewBox="0 0 16 8"
         aria-hidden="true"
       >
         <path
-          d="M3 4.5 6 7.5 9 4.5"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.5"
-          stroke-linecap="round"
-          stroke-linejoin="round"
+          d="M0 1.475l7.396 6.04.596.485.593-.49L16 1.39 14.807 0 7.393 6.122 8.58 6.12 1.186.08z"
+          fill="currentColor"
         ></path>
       </svg>
     </button>
