@@ -17,7 +17,8 @@ Code:
 - `src/core/pages/earnings/EarningsHeader.svelte` — refresh and overflow menu
 
 Related: [Platform Symbols API](platform-symbols.md),
-[Atlas architecture](../architecture.md), [Storage API](storage.md).
+[Background bridge](background-bridge.md), [Atlas architecture](../architecture.md),
+[Storage API](storage.md).
 
 ## Purpose
 
@@ -175,24 +176,19 @@ than the v1 earnings CSS.
 - A cold-load failure shows an error and `Try again`. A refresh failure with
   existing events keeps the rows visible; there is no stale badge.
 
-## Background flow
+## Transport
 
-```text
-window.atlasEarnings
-  → PageBridgeClient (atlas:earnings:request)
-  → content script
-  → chrome.runtime.sendMessage (atlas:background:request)
-  → service worker: earnings/request
-  → cache read / NSE fetch / normalize
-  → chrome.storage.local
-  → content script storage relay (atlas:earnings:changed)
-  → EarningsApi subscribers
-```
+Earnings uses the shared [Background bridge](background-bridge.md):
 
-The service worker registers `earnings/request` on the shared background
-router. The shared bridge mechanics are defined once in
-`src/core/lib/bridge/page-bridge.ts` and used by Storage and Earnings; the
-storage wire names stay `atlas:storage:*`.
+- Page requests use the `atlas:earnings:*` channel.
+- The content script forwards them to the service worker as the
+  `earnings/request` action.
+- The worker owns the cache, NSE requests, and the alarm.
+- Alarm cache writes reach open pages through the content-script storage relay
+  and the `atlas:earnings:changed` event.
+
+The bridge contract, error envelope, timeouts, and the steps for adding another
+consumer are documented separately. They are not Earnings-specific.
 
 ## Failure behavior
 
