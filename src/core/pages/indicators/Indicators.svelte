@@ -7,7 +7,7 @@
   import { tags } from "@lezer/highlight";
   import { onMount, tick } from "svelte";
 
-  import { indicatorStore, type IndicatorScript } from "../../indicator/store";
+  import { indicatorStore, type IndicatorScript } from "../../lib/indicator/store";
   import { PINE_JS_ICON } from "../icons";
 
   interface EditorScript extends IndicatorScript {

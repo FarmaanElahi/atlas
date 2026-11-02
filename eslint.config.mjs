@@ -52,8 +52,8 @@ export default tseslint.config(
     files: [
       "src/core/patch/tradingview.ts",
       "src/core/components/widget-bar/widgetbar.ts",
-      "src/core/indicator/compile.ts",
-      "src/core/indicator/inject.ts",
+      "src/core/lib/indicator/compile.ts",
+      "src/core/lib/indicator/inject.ts",
       "types/**/*.d.ts",
     ],
     rules: {
