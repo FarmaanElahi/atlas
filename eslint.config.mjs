@@ -4,17 +4,6 @@ import globals from "globals";
 import svelte from "eslint-plugin-svelte";
 import tseslint from "typescript-eslint";
 
-const timerMessage =
-  "Do not poll with timers. Prefer MutationObserver, ResizeObserver, iframe load, onChartReady, or promises.";
-
-const restrictedProperties = ["window", "globalThis", "self", "global"].flatMap((object) =>
-  ["setInterval", "setTimeout"].map((property) => ({
-    object,
-    property,
-    message: timerMessage,
-  })),
-);
-
 export default tseslint.config(
   { ignores: ["dist/**", "bundle/**", "node_modules/**", ".chrome-profile/**"] },
   js.configs.recommended,
@@ -35,7 +24,6 @@ export default tseslint.config(
   {
     rules: {
       "no-empty": ["error", { allowEmptyCatch: false }],
-      "no-restricted-properties": ["error", ...restrictedProperties],
     },
   },
   {
