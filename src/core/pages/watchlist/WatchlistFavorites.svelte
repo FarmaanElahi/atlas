@@ -1,5 +1,4 @@
 <script lang="ts">
-  import ColorRibbon from "@atlas/core/components/color-ribbon/ColorRibbon.svelte";
   import type { WatchList } from "@atlas/core/lib/watchlist/watchlist";
 
   interface Props {
@@ -16,7 +15,7 @@
   );
 
   function initial(title: string): string {
-    return (Array.from(title.trim())[0] ?? "?").toUpperCase();
+    return Array.from(title.trim())[0] ?? "?";
   }
 </script>
 
@@ -28,18 +27,12 @@
         class:is-active={list.id === activeId}
         type="button"
         title={list.title}
+        aria-label={list.title}
         onclick={() => onSelect(list.id)}
       >
-        <span class="atlas-watchlist__favorite-icon" class:has-color={!!list.color}>
-          {#if list.color}
-            <ColorRibbon color={list.color} />
-          {:else}
-            <span class="atlas-watchlist__favorite-initial" aria-hidden="true">
-              {initial(list.title)}
-            </span>
-          {/if}
+        <span class="atlas-watchlist__favorite-initial" aria-hidden="true">
+          {initial(list.title)}
         </span>
-        <span class="atlas-watchlist__favorite-title">{list.title}</span>
       </button>
     {/each}
   </div>

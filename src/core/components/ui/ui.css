@@ -421,9 +421,9 @@
   display: flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 3px 8px;
+  gap: 8px;
+  min-height: 40px;
+  padding: 4px 8px;
   overflow-x: auto;
   border-bottom: 1px solid var(--atlas-border);
 }
@@ -431,15 +431,15 @@
 .atlas-watchlist__favorite {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 28px;
-  flex: 0 0 auto;
-  padding: 0 8px 0 3px;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  background: var(--atlas-panel);
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  padding: 0;
+  border: 1px solid var(--atlas-border);
+  border-radius: 50%;
+  background: var(--atlas-bg);
   color: var(--atlas-fg);
-  font: 500 12px/1 var(--atlas-font);
   cursor: pointer;
 }
 
@@ -449,36 +449,17 @@
 
 .atlas-watchlist__favorite.is-active {
   border-color: var(--atlas-accent);
+  background: color-mix(in srgb, var(--atlas-accent) 12%, transparent);
   color: var(--atlas-accent);
 }
 
-.atlas-watchlist__favorite-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  flex: 0 0 22px;
-  overflow: hidden;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--atlas-fg) 88%, transparent);
-  color: var(--atlas-bg);
-}
-
-.atlas-watchlist__favorite-icon.has-color .atlas-color-ribbon {
-  width: 14px;
-  height: 12px;
-}
-
-.atlas-watchlist__favorite-title {
-  max-width: 100px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.atlas-watchlist__favorite:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--atlas-accent) 60%, transparent);
+  outline-offset: 1px;
 }
 
 .atlas-watchlist__favorite-initial {
-  font: 700 10px/1 var(--atlas-font);
+  font: 600 13px/1 var(--atlas-font);
 }
 
 .atlas-watchlist__body {

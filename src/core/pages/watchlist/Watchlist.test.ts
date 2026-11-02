@@ -264,7 +264,9 @@ describe("Watchlist page", () => {
     await vi.waitFor(() => {
       expect(root.querySelectorAll(".atlas-watchlist__favorite")).toHaveLength(1);
     });
-    expect(root.querySelector(".atlas-watchlist__favorite .atlas-color-ribbon")).not.toBeNull();
+    const favorite = root.querySelector(".atlas-watchlist__favorite");
+    expect(favorite?.textContent.trim()).toBe("B");
+    expect(favorite?.querySelector(".atlas-watchlist__favorite-title")).toBeNull();
 
     root.querySelector<HTMLButtonElement>(".atlas-watchlist__favorite")?.click();
     await vi.waitFor(() => {

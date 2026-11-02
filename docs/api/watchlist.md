@@ -107,9 +107,10 @@ A favorite is a pinned list or combo ID, not a symbol. Favorites are deduplicate
 and stored in `chrome.storage.sync`. Missing or deleted lists remain stored until
 the caller removes them.
 
-The page shows favorites in a horizontal rail below the switcher. Each dropdown
-row has a star toggle; colored favorite lists show their color ribbon in the
-rail.
+The page shows favorites in a horizontal rail below the switcher. Each favorite
+is a round chip containing only the first grapheme of the list title; there is no
+text label. The chip background follows the Atlas theme. Each dropdown row has a
+star toggle.
 
 ## Colored lists
 
