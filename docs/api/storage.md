@@ -11,7 +11,8 @@ Code:
 - `src/content/bridge/page-bridge.ts` — shared content-script transport handler
 - `public/manifest.json` — `storage` permission
 
-Related: [Atlas architecture](../architecture.md).
+Related: [Background bridge](background-bridge.md),
+[Atlas architecture](../architecture.md).
 
 ## Purpose
 
@@ -31,7 +32,8 @@ MAIN-world scripts cannot use extension APIs: `chrome.storage` is undefined in
 that world. The isolated content script can use `chrome.storage.sync` after the
 extension declares the `storage` permission.
 
-The two worlds communicate through `window.postMessage`:
+The two worlds communicate through the shared page bridge (see
+[Background bridge](background-bridge.md)). The storage channel is:
 
 ```text
 window.atlasStorage
@@ -49,9 +51,9 @@ chrome.storage.onChanged
 
 Storage itself does not use the service worker. It continues to call
 `chrome.storage.sync` directly from the content script. The page transport
-mechanics are shared with the Earnings bridge; each feature keeps its own wire
-names. There is no host-page bridge to the extension; `postMessage` stays inside
-the same top-level window.
+mechanics are shared with other features; each feature keeps its own wire names.
+There is no host-page bridge to the extension; `postMessage` stays inside the
+same top-level window.
 
 ## Contract
 

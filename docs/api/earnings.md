@@ -1,6 +1,6 @@
 # Earnings API
 
-Status: **internal v1 (PR1)**
+Status: **internal v1** (API in PR1, page in PR2)
 
 Code:
 
@@ -10,9 +10,15 @@ Code:
 - `src/background/earnings/index.ts` — NSE fetch, cache, and alarm
 - `src/content/earnings/earnings-bridge.ts` — content-script bridge
 - `src/content/background/runtime-client.ts` — content → service-worker transport
+- `src/core/pages/earnings/Earnings.svelte` — page state, sections, filter, chart sync
+- `src/core/pages/earnings/EarningsTable.svelte` — table and keyboard navigation
+- `src/core/pages/earnings/EarningsRow.svelte` — lazy symbol resolution, quote, status
+- `src/core/pages/earnings/EarningsSection.svelte` — date section header
+- `src/core/pages/earnings/EarningsHeader.svelte` — refresh and overflow menu
 
 Related: [Platform Symbols API](platform-symbols.md),
-[Atlas architecture](../architecture.md), [Storage API](storage.md).
+[Background bridge](background-bridge.md), [Atlas architecture](../architecture.md),
+[Storage API](storage.md).
 
 ## Purpose
 
@@ -141,24 +147,48 @@ Newspaper notices, investor presentations, press releases, and call updates are
 ignored. They restate results; they are not the filing. If a company files
 several outcomes, the first one is used.
 
-## Background flow
+## Page behavior
 
-```text
-window.atlasEarnings
-  → PageBridgeClient (atlas:earnings:request)
-  → content script
-  → chrome.runtime.sendMessage (atlas:background:request)
-  → service worker: earnings/request
-  → cache read / NSE fetch / normalize
-  → chrome.storage.local
-  → content script storage relay (atlas:earnings:changed)
-  → EarningsApi subscribers
-```
+The page is titled **Earnings** and uses the Watchlist table/list patterns rather
+than the v1 earnings CSS.
 
-The service worker registers `earnings/request` on the shared background
-router. The shared bridge mechanics are defined once in
-`src/core/lib/bridge/page-bridge.ts` and used by Storage and Earnings; the
-storage wire names stay `atlas:storage:*`.
+- The filter matches the trading symbol or company name. A matching forward
+  section is temporarily expanded, even if it was collapsed.
+- Sections are grouped by IST date. Today, Yesterday, and Tomorrow are expanded
+  by default; forward dates are collapsed. Collapse state is session-only.
+- The header overflow menu expands or collapses every visible section and shows
+  the source (`NSE filings`) and last update time.
+- Columns are Symbol, Chg%, and Status. The symbol cell shows the logo or
+  monogram and the trading symbol; the company name and filing note are in the
+  row tooltip. Announced rows show a check mark and the filing time in IST;
+  pending rows show `Scheduled`.
+- Quotes and host-symbol resolution start only for rows near the viewport. This
+  keeps a 1,000-row calendar from issuing one host search per row at once.
+  Collapsed sections and filtered-out rows hold no subscriptions.
+- Clicking a row translates the platform symbol to a host symbol and switches
+  the linked chart. The selected row follows the chart through
+  `atlasPlatformSymbols.toPlatform`. A failed lookup shows a short toast and
+  leaves the chart where it was.
+- Arrow keys, Home, and End move through the rendered rows and follow the chart
+  selection. The navigation helper is shared with the Watchlist.
+- The page hides Chg% at very narrow widget-bar widths and uses the compact
+  status column before that.
+- A cold-load failure shows an error and `Try again`. A refresh failure with
+  existing events keeps the rows visible; there is no stale badge.
+
+## Transport
+
+Earnings uses the shared [Background bridge](background-bridge.md):
+
+- Page requests use the `atlas:earnings:*` channel.
+- The content script forwards them to the service worker as the
+  `earnings/request` action.
+- The worker owns the cache, NSE requests, and the alarm.
+- Alarm cache writes reach open pages through the content-script storage relay
+  and the `atlas:earnings:changed` event.
+
+The bridge contract, error envelope, timeouts, and the steps for adding another
+consumer are documented separately. They are not Earnings-specific.
 
 ## Failure behavior
 
@@ -178,7 +208,6 @@ storage wire names stay `atlas:storage:*`.
 - Estimates, predicted dates, or inferred times. NSE publishes the meeting
   date and, after filing, the actual time.
 - Watchlist earnings markers.
-- The Earnings page UI. PR2 builds it from the watchlist table/list patterns.
 - A general background event bus. The bridge carries typed requests and
   feature-owned change notifications.
 

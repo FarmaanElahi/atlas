@@ -24,16 +24,17 @@ Four invariants:
 Each API has its own contract document. This document only maps the system and
 points to them.
 
-| API              | Status            | Document                                                |
-| ---------------- | ----------------- | ------------------------------------------------------- |
-| Widget bar       | Internal v1       | [docs/api/widget-bar.md](api/widget-bar.md)             |
-| Watchlist        | Internal v1       | [docs/api/watchlist.md](api/watchlist.md)               |
-| Symbols          | Internal v1       | [docs/api/symbols.md](api/symbols.md)                   |
-| Platform Symbols | Internal v1       | [docs/api/platform-symbols.md](api/platform-symbols.md) |
-| Quotes           | Internal v1 (PR2) | [docs/api/quotes.md](api/quotes.md)                     |
-| Storage          | Internal v1       | [docs/api/storage.md](api/storage.md)                   |
-| Earnings         | Internal v1 (PR1) | [docs/api/earnings.md](api/earnings.md)                 |
-| Indicators       | Internal v1       | [docs/api/indicators.md](api/indicators.md)             |
+| API               | Status            | Document                                                  |
+| ----------------- | ----------------- | --------------------------------------------------------- |
+| Widget bar        | Internal v1       | [docs/api/widget-bar.md](api/widget-bar.md)               |
+| Watchlist         | Internal v1       | [docs/api/watchlist.md](api/watchlist.md)                 |
+| Symbols           | Internal v1       | [docs/api/symbols.md](api/symbols.md)                     |
+| Platform Symbols  | Internal v1       | [docs/api/platform-symbols.md](api/platform-symbols.md)   |
+| Quotes            | Internal v1 (PR2) | [docs/api/quotes.md](api/quotes.md)                       |
+| Storage           | Internal v1       | [docs/api/storage.md](api/storage.md)                     |
+| Background bridge | Internal v1       | [docs/api/background-bridge.md](api/background-bridge.md) |
+| Earnings          | Internal v1       | [docs/api/earnings.md](api/earnings.md)                   |
+| Indicators        | Internal v1       | [docs/api/indicators.md](api/indicators.md)               |
 
 When adding an API, create one document under `docs/api/` and add one row here.
 
@@ -82,7 +83,9 @@ access and `findWidgetBar()` connect the two.
   go through the isolated content-script bridge.
 - Cross-origin HTTP belongs to the extension service worker. The page and
   content script never fetch NSE directly.
-- Host coordination is event-driven; no polling timers.
+- Host coordination is event-driven; no polling timers. One-shot timers are
+  limited to named timeout, debounce, or transient-UI duties, never as a race
+  workaround.
 - Host-boundary values may use `any`; business checks stay separate.
 - UI styles are injected into the chart iframe, not the top-level document.
 
@@ -96,7 +99,9 @@ access and `findWidgetBar()` connect the two.
   [docs/api/symbols.md](api/symbols.md)
 - Platform symbol translation:
   [docs/api/platform-symbols.md](api/platform-symbols.md)
-- Earnings calendar contract, cache, and background flow:
+- Shared page/background bridge:
+  [docs/api/background-bridge.md](api/background-bridge.md)
+- Earnings calendar contract and cache:
   [docs/api/earnings.md](api/earnings.md)
 - Indicator authoring, storage, and injection contract:
   [docs/api/indicators.md](api/indicators.md)
