@@ -40,6 +40,8 @@ export interface SearchSymbolResultItem {
   type?: string;
   name?: string;
   logo_urls?: string[];
+  Ticker_t?: string;
+  Sym_t?: string;
   [key: string]: unknown;
 }
 

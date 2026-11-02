@@ -168,6 +168,10 @@
     return result.name ?? result.full_name ?? result.symbol;
   }
 
+  function shortName(result: SearchSymbolResultItem): string {
+    return result.Ticker_t ?? result.Sym_t ?? result.symbol.replace(/-[A-Z]+$/, "");
+  }
+
   function logo(result: SearchSymbolResultItem): string | null {
     return result.logo_urls?.[0] ?? null;
   }
@@ -243,6 +247,8 @@
         {#each results.slice(0, 30) as result (resultKey(result))}
           <div class="atlas-watchlist__result-row">
             <div class="atlas-watchlist__result-symbol">
+              <SymbolColorRibbon symbol={resultKey(result)} />
+
               <span class="atlas-watchlist__result-avatar">
                 {#if logo(result) && !logoFailed(result)}
                   <img
@@ -256,11 +262,9 @@
                 {/if}
               </span>
 
-              <SymbolColorRibbon symbol={resultKey(result)} />
-
               <span class="atlas-watchlist__result-text">
                 <span class="atlas-watchlist__result-primary">
-                  <span class="atlas-watchlist__result-ticker">{result.symbol}</span>
+                  <span class="atlas-watchlist__result-ticker">{shortName(result)}</span>
                   <span class="atlas-watchlist__result-company">{label(result)}</span>
                 </span>
                 <span class="atlas-watchlist__result-meta">{result.exchange ?? ""}</span>

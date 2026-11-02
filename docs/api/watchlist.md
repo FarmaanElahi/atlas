@@ -73,8 +73,8 @@ removeSymbol(symbol): Promise<boolean>;
 - Combo active lists reject both operations.
 - The plus button opens a native modal dialog centered over the chart.
 - Search is autocomplete and debounced in the UI.
-- Each result shows the host logo, symbol color ribbon, trading symbol, company
-  name, and exchange.
+- Each result shows the color ribbon at the left edge, then the host logo, short
+  symbol, company name, and exchange.
 - A result not in the active list shows a plus action. A result already in the
   active list shows a crosshair focus action and a delete action.
 - Focus ensures the symbol exists in the active list, closes the dialog, expands
