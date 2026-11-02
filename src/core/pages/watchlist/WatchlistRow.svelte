@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SymbolColorRibbon from "@atlas/core/components/color-ribbon/SymbolColorRibbon.svelte";
   import type { QuoteData, SymbolInfo } from "@atlas/types/chart";
 
   interface Props {
@@ -93,51 +94,55 @@
   }
 </script>
 
-<button
-  class="atlas-watchlist__row"
-  class:is-selected={selected}
-  type="button"
-  data-symbol={symbol}
-  aria-current={selected ? "true" : undefined}
-  title={resolved?.description || symbol}
-  onclick={() => onSelect(symbol)}
-  onkeydown={onNavigate}
->
-  <span class="atlas-watchlist__symbol-cell">
-    {#if logo && !logoFailed}
-      <img
-        class="atlas-watchlist__logo"
-        src={logo}
-        alt=""
-        loading="lazy"
-        onerror={() => (logoFailed = true)}
-      />
-    {:else}
-      <span class="atlas-watchlist__monogram" aria-hidden="true">
-        {initial(resolved?.name ?? symbol)}
-      </span>
-    {/if}
-    <span class="atlas-watchlist__name">{resolved?.name ?? symbol}</span>
-  </span>
-  <span
-    class="atlas-watchlist__quote"
-    class:is-positive={tone === "is-positive"}
-    class:is-negative={tone === "is-negative"}
+<div class="atlas-watchlist__row-wrap">
+  <SymbolColorRibbon {symbol} />
+
+  <button
+    class="atlas-watchlist__row"
+    class:is-selected={selected}
+    type="button"
+    data-symbol={symbol}
+    aria-current={selected ? "true" : undefined}
+    title={resolved?.description || symbol}
+    onclick={() => onSelect(symbol)}
+    onkeydown={onNavigate}
   >
-    {last}
-  </span>
-  <span
-    class="atlas-watchlist__quote"
-    class:is-positive={tone === "is-positive"}
-    class:is-negative={tone === "is-negative"}
-  >
-    {change}
-  </span>
-  <span
-    class="atlas-watchlist__quote"
-    class:is-positive={tone === "is-positive"}
-    class:is-negative={tone === "is-negative"}
-  >
-    {changePercent}
-  </span>
-</button>
+    <span class="atlas-watchlist__symbol-cell">
+      {#if logo && !logoFailed}
+        <img
+          class="atlas-watchlist__logo"
+          src={logo}
+          alt=""
+          loading="lazy"
+          onerror={() => (logoFailed = true)}
+        />
+      {:else}
+        <span class="atlas-watchlist__monogram" aria-hidden="true">
+          {initial(resolved?.name ?? symbol)}
+        </span>
+      {/if}
+      <span class="atlas-watchlist__name">{resolved?.name ?? symbol}</span>
+    </span>
+    <span
+      class="atlas-watchlist__quote"
+      class:is-positive={tone === "is-positive"}
+      class:is-negative={tone === "is-negative"}
+    >
+      {last}
+    </span>
+    <span
+      class="atlas-watchlist__quote"
+      class:is-positive={tone === "is-positive"}
+      class:is-negative={tone === "is-negative"}
+    >
+      {change}
+    </span>
+    <span
+      class="atlas-watchlist__quote"
+      class:is-positive={tone === "is-positive"}
+      class:is-negative={tone === "is-negative"}
+    >
+      {changePercent}
+    </span>
+  </button>
+</div>

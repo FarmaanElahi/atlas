@@ -15,6 +15,7 @@ import {
 
 const COMBOS_KEY = watchlistStorageKey("combos");
 const FAVORITES_KEY = watchlistStorageKey("favorites");
+const LAST_COLOR_KEY = watchlistStorageKey("lastColor");
 
 function createStorage(initial: Record<string, unknown> = {}) {
   const values = new Map(Object.entries(initial));
@@ -299,6 +300,16 @@ describe("Watchlist", () => {
 
     await watchlist.setFavorites(["c1", "c1", "red"]);
     expect(values.get(FAVORITES_KEY)).toEqual(["c1", "red"]);
+  });
+
+  it("stores the last used color preference", async () => {
+    const { watchlist, values } = createWatchlist({ [LAST_COLOR_KEY]: "Blue" });
+
+    await expect(watchlist.getLastColor()).resolves.toBe("Blue");
+
+    await watchlist.setLastColor("Cyan");
+    expect(values.get(LAST_COLOR_KEY)).toBe("Cyan");
+    await expect(watchlist.getLastColor()).resolves.toBe("Cyan");
   });
 
   it("notifies favorites and combo subscribers of storage changes", async () => {

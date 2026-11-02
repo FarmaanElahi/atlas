@@ -6,14 +6,27 @@
     title: string;
     lists: Awaited<ReturnType<WatchList["getAllLists"]>>;
     activeId: string | null;
+    favorites: string[];
     menuOpen: boolean;
     disabled: boolean;
     onToggle: () => void;
     onSelect: (id: string) => void;
+    onToggleFavorite: (id: string) => void;
     onClose: (restoreFocus?: boolean) => void;
   }
 
-  let { title, lists, activeId, menuOpen, disabled, onToggle, onSelect, onClose }: Props = $props();
+  let {
+    title,
+    lists,
+    activeId,
+    favorites,
+    menuOpen,
+    disabled,
+    onToggle,
+    onSelect,
+    onToggleFavorite,
+    onClose,
+  }: Props = $props();
 
   let trigger: HTMLButtonElement;
   let menu = $state<HTMLDivElement>();
@@ -115,28 +128,56 @@
         onkeydown={onMenuKeydown}
       >
         {#each Object.entries(lists) as [id, list] (id)}
-          <button
-            class="atlas-watchlist__menu-item"
-            class:is-active={id === activeId}
-            type="button"
-            role="menuitem"
-            aria-current={id === activeId ? "true" : undefined}
-            onclick={() => selectList(id)}
-          >
-            <span class="atlas-watchlist__menu-title">{list.title ?? id}</span>
-            {#if id === activeId}
-              <svg class="atlas-watchlist__check" viewBox="0 0 12 12" aria-hidden="true">
+          {@const favorite = favorites.includes(id)}
+          <div class="atlas-watchlist__menu-row" class:is-active={id === activeId} role="none">
+            <button
+              class="atlas-watchlist__menu-item"
+              class:is-active={id === activeId}
+              type="button"
+              role="menuitem"
+              aria-current={id === activeId ? "true" : undefined}
+              onclick={() => selectList(id)}
+            >
+              <span class="atlas-watchlist__menu-title">{list.title ?? id}</span>
+              {#if id === activeId}
+                <svg class="atlas-watchlist__check" viewBox="0 0 12 12" aria-hidden="true">
+                  <path
+                    d="M2.5 6.5 5 9l4.5-6"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  ></path>
+                </svg>
+              {/if}
+            </button>
+            <button
+              class="atlas-watchlist__favorite-toggle"
+              class:is-favorite={favorite}
+              type="button"
+              tabindex="-1"
+              aria-label={favorite
+                ? `Remove ${list.title ?? id} from favorites`
+                : `Add ${list.title ?? id} to favorites`}
+              aria-pressed={favorite}
+              title={favorite ? "Remove from favorites" : "Add to favorites"}
+              onclick={(event) => {
+                event.stopPropagation();
+                onToggleFavorite(id);
+              }}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path
-                  d="M2.5 6.5 5 9l4.5-6"
-                  fill="none"
+                  d="M12 3.2l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8L12 3.2Z"
+                  fill={favorite ? "currentColor" : "none"}
                   stroke="currentColor"
                   stroke-width="1.5"
-                  stroke-linecap="round"
                   stroke-linejoin="round"
                 ></path>
               </svg>
-            {/if}
-          </button>
+            </button>
+          </div>
         {/each}
       </div>
     {/if}

@@ -107,6 +107,10 @@ A favorite is a pinned list or combo ID, not a symbol. Favorites are deduplicate
 and stored in `chrome.storage.sync`. Missing or deleted lists remain stored until
 the caller removes them.
 
+The page shows favorites in a horizontal rail below the switcher. Each dropdown
+row has a star toggle; colored favorite lists show their color ribbon in the
+rail.
+
 ## Colored lists
 
 A colored list is a normal host list whose title is one of the reserved color
@@ -116,6 +120,8 @@ case-insensitive after trimming. No color map is stored.
 ```ts
 getSymbolColor(symbol): Promise<ColorName | null>;
 setSymbolColor(symbol, color): Promise<void>;
+getLastColor(): Promise<ColorName | null>;
+setLastColor(color): Promise<void>;
 ```
 
 - `getSymbolColor` scans host lists in palette order and returns the first color
@@ -123,8 +129,22 @@ setSymbolColor(symbol, color): Promise<void>;
 - `setSymbolColor(symbol, color)` removes the symbol from every other colored
   list and adds it to the target. A missing color-named host list is created.
 - `setSymbolColor(symbol, null)` removes the symbol from all colored lists.
+- `getLastColor` / `setLastColor` persist the last color chosen in the UI. The
+  value is host-scoped and stored in sync storage.
 - The one-color rule is enforced by Atlas. Host-side memberships outside the API
   are not removed on read.
+
+### Color ribbon UI
+
+Each watchlist row has a reusable color ribbon before the symbol:
+
+- An uncolored ribbon applies the last-used color on click. If no last color is
+  stored, it opens the seven-color palette.
+- A colored ribbon clears the color on click.
+- Right-click opens the explicit palette, allowing the last-used color to be
+  changed.
+- The ribbon re-reads its symbol when host list events fire, so additions,
+  removals, renames, and list changes update it without polling.
 
 ## Events
 
@@ -150,6 +170,7 @@ Watchlist preferences are namespaced per host:
 ```text
 atlas.watchlist.v1.<host>.combos
 atlas.watchlist.v1.<host>.favorites
+atlas.watchlist.v1.<host>.lastColor
 ```
 
 The values are small JSON objects/arrays. Host list contents are never stored.
@@ -166,6 +187,7 @@ The values are small JSON objects/arrays. Host list contents are never stored.
 - **PR1**: Watchlist read API, Symbols API, and the base symbol-only UI.
 - **PR2**: Quotes API and base quote columns.
 - **PR3**: Host list writes, combo definitions, favorites, colored-list APIs,
-  host/storage event subscriptions.
+  host/storage event subscriptions, favorites rail, star toggles, and color
+  ribbon UI.
 - **PR4**: Add-symbol and settings APIs.
 - **PR5**: Watchlist UI matching and interaction polish.

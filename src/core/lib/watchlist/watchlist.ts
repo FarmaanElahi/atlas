@@ -34,7 +34,7 @@ export interface ListSummary {
 
 export type WatchlistStorage = Pick<StorageApi, "get" | "set" | "subscribe">;
 
-export function watchlistStorageKey(kind: "combos" | "favorites"): string {
+export function watchlistStorageKey(kind: "combos" | "favorites" | "lastColor"): string {
   return `${STORAGE_PREFIX}.${window.location.host}.${kind}`;
 }
 
@@ -179,6 +179,16 @@ export class WatchList {
 
   async setFavorites(ids: string[]): Promise<void> {
     await this.storage.set(watchlistStorageKey("favorites"), normalizeIds(ids));
+  }
+
+  async getLastColor(): Promise<ColorName | null> {
+    const value = await this.storage.get<unknown>(watchlistStorageKey("lastColor"));
+    return COLOR_NAMES.find((color) => color === value) ?? null;
+  }
+
+  async setLastColor(color: ColorName): Promise<void> {
+    if (!COLOR_NAMES.includes(color)) throw new Error(`Unknown color: ${color}`);
+    await this.storage.set(watchlistStorageKey("lastColor"), color);
   }
 
   onCombosChanged(listener: (combos: Record<string, ComboDefinition>) => void): () => void {

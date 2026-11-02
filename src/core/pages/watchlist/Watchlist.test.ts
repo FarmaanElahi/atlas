@@ -11,16 +11,17 @@ type Component = ReturnType<typeof mount>;
 let component: Component | undefined;
 let target: HTMLDivElement | undefined;
 
-function createApi(aSymbols = ["###Section", "A"]) {
+function createApi(aSymbols = ["###Section", "A"], initialFavorites: string[] = []) {
   const lists = {
     a: { id: "a", title: "A" },
-    b: { id: "b", title: "B" },
+    b: { id: "b", title: "B", color: "Blue" },
   };
   const snapshots: Record<string, string[]> = {
     a: aSymbols,
     b: ["###B Section", "B"],
   };
   let active = "a";
+  let favorites = [...initialFavorites];
 
   const api = {
     getAllLists: vi.fn(async () => lists),
@@ -29,6 +30,19 @@ function createApi(aSymbols = ["###Section", "A"]) {
       active = id;
     }),
     getList: vi.fn(async (id: string) => snapshots[id] ?? null),
+    getFavorites: vi.fn(async () => favorites),
+    setFavorites: vi.fn(async (ids: string[]) => {
+      favorites = [...ids];
+    }),
+    onFavoritesChanged: vi.fn(() => () => {}),
+    getSymbolColor: vi.fn(async () => null),
+    setSymbolColor: vi.fn(async () => {}),
+    getLastColor: vi.fn(async () => null),
+    setLastColor: vi.fn(async () => {}),
+    onListChanged: vi.fn(() => () => {}),
+    onListAdded: vi.fn(() => () => {}),
+    onListRemoved: vi.fn(() => () => {}),
+    onListRenamed: vi.fn(() => () => {}),
   };
 
   return { api, snapshots };
@@ -58,11 +72,12 @@ async function render(
   options: {
     chartSymbol?: string | null;
     aSymbols?: string[];
+    favorites?: string[];
     resolve?: ReturnType<typeof vi.fn>;
     quotes?: Pick<QuotesApi, "subscribe">;
   } = {},
 ): Promise<HTMLDivElement> {
-  const { api } = createApi(options.aSymbols);
+  const { api } = createApi(options.aSymbols, options.favorites);
   const chart = createChart(options.chartSymbol ?? null);
   window.atlasWatchlist = api as unknown as WatchList;
   window.atlasSymbols = {
@@ -241,6 +256,35 @@ describe("Watchlist page", () => {
     await tick();
 
     expect(root.querySelector(".atlas-watchlist__menu")).toBeNull();
+  });
+
+  it("shows favorited lists in the top rail", async () => {
+    const root = await render({ favorites: ["b"] });
+
+    await vi.waitFor(() => {
+      expect(root.querySelectorAll(".atlas-watchlist__favorite")).toHaveLength(1);
+    });
+    expect(root.querySelector(".atlas-watchlist__favorite .atlas-color-ribbon")).not.toBeNull();
+
+    root.querySelector<HTMLButtonElement>(".atlas-watchlist__favorite")?.click();
+    await vi.waitFor(() => {
+      expect(root.querySelector(".atlas-watchlist__switcher-title")?.textContent).toBe("B");
+    });
+  });
+
+  it("adds a favorite from the switcher menu", async () => {
+    const root = await render();
+    await openMenu(root);
+
+    root.querySelector<HTMLButtonElement>(".atlas-watchlist__favorite-toggle")?.click();
+
+    await vi.waitFor(() => {
+      expect(
+        (window.atlasWatchlist as unknown as { setFavorites: ReturnType<typeof vi.fn> })
+          .setFavorites,
+      ).toHaveBeenCalledWith(["a"]);
+      expect(root.querySelectorAll(".atlas-watchlist__favorite")).toHaveLength(1);
+    });
   });
 
   it("shows the quote columns in the header", async () => {
