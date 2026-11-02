@@ -57,6 +57,7 @@ describe("WatchlistTable", () => {
       onSort: vi.fn(),
       onRestoreSort: vi.fn(),
       onAddSymbol: vi.fn(),
+      onDeleteSection: vi.fn(),
       onToggleSection: vi.fn(),
       ...overrides,
     };
@@ -151,6 +152,27 @@ describe("WatchlistTable", () => {
 
     root.querySelector<HTMLButtonElement>('[aria-label="Restore watchlist order"]')?.click();
     expect(onRestoreSort).toHaveBeenCalledTimes(1);
+  });
+
+  it("deletes a section from its hover action or Delete key", () => {
+    const onDeleteSection = vi.fn();
+    const sectionRows: WatchlistRow[] = [
+      { kind: "section", key: "0:First", title: "First", collapsed: false },
+      { kind: "symbol", key: "0:A", symbol: "A", hidden: false },
+    ];
+    const root = render(props({ rows: sectionRows, onDeleteSection }));
+
+    const section = root.querySelector<HTMLButtonElement>(".atlas-watchlist__section");
+    section?.focus();
+    section?.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true }));
+    expect(onDeleteSection).toHaveBeenCalledWith("0:First");
+
+    root
+      .querySelector<HTMLButtonElement>(
+        ".atlas-watchlist__section-wrap .atlas-watchlist__row-delete",
+      )
+      ?.click();
+    expect(onDeleteSection).toHaveBeenLastCalledWith("0:First");
   });
 
   it("opens add-symbol from the empty state", () => {

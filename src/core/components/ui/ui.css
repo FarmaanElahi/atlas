@@ -254,6 +254,22 @@
   overflow: hidden;
 }
 
+[data-atlas-theme="dark"] .atlas-page.atlas-watchlist {
+  --atlas-fg: #b8b8b8;
+  --atlas-muted: #8c8c8c;
+  --atlas-ribbon-empty: #464646;
+  --atlas-up: #22ab94;
+  --atlas-down: #f23645;
+}
+
+[data-atlas-theme="light"] .atlas-page.atlas-watchlist {
+  --atlas-fg: #000000;
+  --atlas-muted: #707070;
+  --atlas-ribbon-empty: #dbdbdb;
+  --atlas-up: #22ab94;
+  --atlas-down: #f23645;
+}
+
 .atlas-watchlist__header {
   position: relative;
   display: flex;
@@ -290,7 +306,7 @@
   border: 0;
   border-radius: 4px;
   background: transparent;
-  color: var(--atlas-muted);
+  color: var(--atlas-fg);
   cursor: pointer;
 }
 
@@ -1368,7 +1384,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--atlas-fg);
+  color: var(--atlas-accent);
   font: 600 11px/1 var(--atlas-font);
   pointer-events: none;
 }
@@ -1547,7 +1563,7 @@
   border: 0;
   border-radius: 4px;
   background: var(--atlas-watchlist-row-hover);
-  color: var(--atlas-muted);
+  color: var(--atlas-fg);
   opacity: 0;
   pointer-events: none;
   cursor: pointer;
@@ -1792,25 +1808,35 @@
   white-space: nowrap;
 }
 
+.atlas-watchlist__section-wrap {
+  position: relative;
+}
+
 .atlas-watchlist__section {
   display: flex;
   align-items: center;
   gap: 4px;
   width: 100%;
   height: 28px;
-  padding: 0 8px 0 6px;
+  padding: 0 30px 0 6px;
   border: 0;
   background: transparent;
   color: var(--atlas-muted);
-  font: 600 11px/1 var(--atlas-font);
+  font: 300 11px/1 var(--atlas-font);
   letter-spacing: 0.04em;
   text-align: left;
   text-transform: uppercase;
   cursor: pointer;
 }
 
-.atlas-watchlist__section:hover {
-  background: var(--atlas-hover);
+.atlas-watchlist__section > span,
+.atlas-watchlist__section > .atlas-watchlist__chevron {
+  opacity: 0.7;
+}
+
+.atlas-watchlist__section:hover,
+.atlas-watchlist__section-wrap:hover .atlas-watchlist__section {
+  background: var(--atlas-watchlist-row-hover);
   color: var(--atlas-fg);
 }
 
@@ -1821,6 +1847,11 @@
 
 .atlas-watchlist__section.is-collapsed .atlas-watchlist__chevron {
   transform: rotate(-90deg);
+}
+
+.atlas-watchlist__section-wrap:hover .atlas-watchlist__row-delete {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .atlas-watchlist__state {

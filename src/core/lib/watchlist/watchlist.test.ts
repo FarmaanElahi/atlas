@@ -482,13 +482,14 @@ describe("Watchlist", () => {
     await expect(watchlist.getSymbolColor("NSE:TCS")).resolves.toBe("Red");
 
     await watchlist.setSymbolColor("NSE:TCS", "Green");
-    const green = Object.values(lists).find((list) => list.title === "Green");
+    const greenId = Object.values(lists).find((list) => list.title === "Green")?.id;
     expect(lists.red?.symbols).toEqual([]);
-    expect(green?.symbols).toEqual(["NSE:TCS"]);
+    expect(greenId).toBeDefined();
+    expect(lists[greenId!]?.symbols).toEqual(["NSE:TCS"]);
     await expect(watchlist.getSymbolColor("NSE:TCS")).resolves.toBe("Green");
 
     await watchlist.setSymbolColor("NSE:TCS", null);
-    expect(green?.symbols).toEqual([]);
+    expect(lists[greenId!]?.symbols).toEqual([]);
     await expect(watchlist.getSymbolColor("NSE:TCS")).resolves.toBeNull();
   });
 

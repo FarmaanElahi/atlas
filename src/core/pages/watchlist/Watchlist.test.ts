@@ -290,6 +290,37 @@ describe("Watchlist page", () => {
     ).toEqual(["A", "B"]);
   });
 
+  it("renders empty sections without removing them", async () => {
+    const root = await render({
+      aSymbols: ["###Empty first", "###Second", "A", "###Empty last"],
+    });
+    await vi.waitFor(() => {
+      expect(root.querySelectorAll(".atlas-watchlist__section")).toHaveLength(3);
+      expect(root.querySelectorAll(".atlas-watchlist__row")).toHaveLength(1);
+    });
+    expect(root.textContent).toContain("Empty first");
+    expect(root.textContent).toContain("Empty last");
+  });
+
+  it("deletes a section by deleting its marker only", async () => {
+    const root = await render({ aSymbols: ["###First", "A", "###Second", "B"] });
+    await vi.waitFor(() => {
+      expect(root.querySelectorAll(".atlas-watchlist__section")).toHaveLength(2);
+    });
+
+    root.querySelector<HTMLButtonElement>(".atlas-watchlist__section")?.focus();
+    root
+      .querySelector<HTMLButtonElement>(".atlas-watchlist__section")
+      ?.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true }));
+
+    await vi.waitFor(() => {
+      expect(
+        (window.atlasWatchlist as unknown as { updateList: ReturnType<typeof vi.fn> }).updateList,
+      ).toHaveBeenLastCalledWith("a", ["A", "###Second", "B"]);
+      expect(root.querySelectorAll(".atlas-watchlist__section")).toHaveLength(1);
+    });
+  });
+
   it("keeps section collapse state scoped to its list", async () => {
     const root = await render();
     await vi.waitFor(() => {

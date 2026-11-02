@@ -102,7 +102,11 @@ Host lists may contain flat section dividers. A list entry beginning with `###`
 is a section header, not a symbol. A collapsed section hides every following
 symbol up to the next section header; expanding it shows those symbols again.
 Sections are never nested, the first section starts expanded, and collapse state
-is session-only and scoped per list.
+is session-only and scoped per list. Atlas does not strip empty section markers;
+an empty section remains rendered until it is explicitly deleted. The host may
+normalize empty sections when it writes a list. Hovering a section reveals a
+delete action; pressing Delete while the section is focused does the same.
+Deleting a section removes only its `###` marker and leaves its symbols in place.
 
 ## Host list writes
 

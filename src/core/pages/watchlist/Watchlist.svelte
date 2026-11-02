@@ -147,6 +147,55 @@
     else collapsed.add(key);
   }
 
+  async function deleteSection(key: string): Promise<void> {
+    const watchlist = api();
+    const listId = activeId;
+    if (!watchlist || !listId || activeSummary?.kind !== "host") return;
+
+    const separator = key.indexOf(":");
+    const sectionIndex = Number(key.slice(0, separator));
+    if (!Number.isInteger(sectionIndex) || sectionIndex < 0) return;
+
+    try {
+      const current = (await watchlist.getList(listId)) ?? [];
+      let seen = 0;
+      let removed = false;
+      const next: string[] = [];
+
+      for (const item of current) {
+        if (item.startsWith("###")) {
+          if (seen === sectionIndex) {
+            seen += 1;
+            removed = true;
+            continue;
+          }
+          seen += 1;
+        }
+        next.push(item);
+      }
+
+      if (!removed) return;
+
+      await watchlist.updateList(listId, next);
+      symbols = next;
+      syncActiveListSymbols();
+
+      // Keep collapse state attached to the same section after indices shift.
+      const collapsed = collapseSet(listId);
+      for (const item of [...collapsed]) {
+        const split = item.indexOf(":");
+        const index = Number(item.slice(0, split));
+        if (index === sectionIndex) collapsed.delete(item);
+        else if (index > sectionIndex) {
+          collapsed.delete(item);
+          collapsed.add(`${index - 1}${item.slice(split)}`);
+        }
+      }
+    } catch (error) {
+      console.warn("[atlas:watchlist] Could not delete section", error);
+    }
+  }
+
   function readChartSymbol(): string | null {
     try {
       const chart = window.__atlas_tv?.activeChart?.();
@@ -945,6 +994,7 @@
       onSort={cycleSort}
       onRestoreSort={restoreSortOrder}
       onAddSymbol={openAddSymbol}
+      onDeleteSection={deleteSection}
       onToggleSection={toggleSection}
     />
   </div>

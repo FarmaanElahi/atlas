@@ -34,6 +34,7 @@
     onSort: (key: WatchlistSortKey) => void;
     onRestoreSort: () => void;
     onAddSymbol: () => void;
+    onDeleteSection: (key: string) => void;
     onToggleSection: (key: string) => void;
   }
 
@@ -56,6 +57,7 @@
     onSort,
     onRestoreSort,
     onAddSymbol,
+    onDeleteSection,
     onToggleSection,
   }: Props = $props();
 
@@ -403,6 +405,7 @@
               title={row.title}
               collapsed={row.collapsed}
               onToggle={onToggleSection}
+              onDelete={onDeleteSection}
             />
           {:else if !row.hidden}
             <WatchlistRowView
