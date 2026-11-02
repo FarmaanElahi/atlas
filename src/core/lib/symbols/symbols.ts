@@ -13,8 +13,4 @@ export class SymbolsApi {
       this.datafeed.resolveSymbol(symbol, resolve, reject);
     });
   }
-
-  async resolveMany(symbols: string[]) {
-    return Promise.all(symbols.map((symbol) => this.resolve(symbol)));
-  }
 }

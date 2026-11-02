@@ -41,7 +41,7 @@ describe("SymbolsApi", () => {
 
     const symbols = new SymbolsApi({ _options: { datafeed: { resolveSymbol } } } as any);
 
-    const results = await symbols.resolveMany(["A", "A", "B"]);
+    const results = await Promise.all(["A", "A", "B"].map((symbol) => symbols.resolve(symbol)));
 
     expect(results.map((result) => result.name)).toEqual(["A", "A", "B"]);
     expect(resolveSymbol).toHaveBeenCalledTimes(3);
@@ -55,17 +55,10 @@ describe("SymbolsApi", () => {
     const symbols = new SymbolsApi({ _options: { datafeed: { resolveSymbol } } } as any);
 
     const input = "NSEE766:GERMAN ";
-    const [result] = await symbols.resolveMany([input]);
+    const result = await symbols.resolve(input);
 
-    expect(result?.name).toBe("GERMAN");
+    expect(result.name).toBe("GERMAN");
     expect(resolveSymbol).toHaveBeenCalledWith(input, expect.any(Function), expect.any(Function));
-  });
-
-  it("returns an empty result for an empty input", async () => {
-    const resolveSymbol = vi.fn();
-    const symbols = new SymbolsApi({ _options: { datafeed: { resolveSymbol } } } as any);
-
-    expect(await symbols.resolveMany([])).toEqual([]);
   });
 
   it("rejects when resolveSymbol throws synchronously", async () => {
@@ -102,7 +95,7 @@ describe("SymbolsApi", () => {
 
     const symbols = new SymbolsApi({ _options: { datafeed: { resolveSymbol } } } as any);
 
-    const results = await symbols.resolveMany(["A", "B", "C"]);
+    const results = await Promise.all(["A", "B", "C"].map((symbol) => symbols.resolve(symbol)));
 
     expect(results.map((result) => result.name)).toEqual(["A", "B", "C"]);
     expect(flushes).toEqual([["A", "B", "C"]]);
