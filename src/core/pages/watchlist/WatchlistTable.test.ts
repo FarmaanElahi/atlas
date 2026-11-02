@@ -117,7 +117,9 @@ describe("WatchlistTable", () => {
     resizer?.dispatchEvent(
       new MouseEvent("pointerdown", { bubbles: true, cancelable: true, clientX: 100 }),
     );
+    document.dispatchEvent(new MouseEvent("pointermove", { bubbles: true, clientX: 105 }));
     document.dispatchEvent(new MouseEvent("pointermove", { bubbles: true, clientX: 110 }));
+    expect(onColumnWidthsChange).not.toHaveBeenCalled();
     document.dispatchEvent(new MouseEvent("pointerup", { bubbles: true }));
 
     expect(onColumnWidthsChange).toHaveBeenCalledWith({

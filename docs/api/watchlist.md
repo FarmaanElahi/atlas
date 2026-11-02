@@ -276,7 +276,9 @@ watchlist for the host, not to an individual list.
 `columnWidths` stores the five data-column weight values. The table grid uses
 those values as `fr` tracks, so a resize adjusts the boundary between two
 adjacent columns and the result scales with the panel. Dragging a column
-boundary writes the new widths through `updateSettings`; they persist across
+boundary updates the table immediately but writes the new widths through
+`updateSettings` only after a 400ms debounce from the last pointer release.
+Pointer movement and scrolling never write to storage. They persist across
 reloads. Hidden columns keep their stored widths for when they return.
 
 Turnover is computed in the UI because the host quote API has no turnover field:
