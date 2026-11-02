@@ -33,6 +33,7 @@
 
   let rows = $derived(buildRows(symbols, collapsedFor(activeId)));
   let addSymbolDisabled = $derived(activeId ? lists[activeId]?.kind === "combo" : true);
+  let canDeleteSymbols = $derived(!!activeId && lists[activeId]?.kind !== "combo");
   let status: WatchlistStatus = $derived(
     error
       ? "error"
@@ -185,6 +186,18 @@
 
   function removeSymbolFromPage(symbol: string): void {
     symbols = symbols.filter((item) => item !== symbol);
+  }
+
+  async function deleteSymbol(symbol: string): Promise<void> {
+    const watchlist = api();
+    if (!watchlist) return;
+
+    try {
+      const removed = await watchlist.removeSymbol(symbol);
+      if (removed) removeSymbolFromPage(symbol);
+    } catch (error) {
+      console.warn("[atlas:watchlist] Could not delete symbol", error);
+    }
   }
 
   async function focusSymbol(symbol: string): Promise<void> {
@@ -389,6 +402,8 @@
       {activeSymbol}
       showLogos={settings.showLogos}
       showQuotes={settings.showQuotes}
+      {canDeleteSymbols}
+      onDeleteSymbol={deleteSymbol}
       onSelectSymbol={selectSymbol}
       onToggleSection={toggleSection}
     />

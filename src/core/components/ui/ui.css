@@ -866,7 +866,7 @@
 
 .atlas-watchlist__columns {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 58px 52px 50px;
+  grid-template-columns: minmax(0, 1fr) 58px 52px 50px 24px;
   flex: 0 0 auto;
   align-items: center;
   gap: 6px;
@@ -884,7 +884,7 @@
 
 .atlas-watchlist__columns.is-no-quotes,
 .atlas-watchlist__row.is-no-quotes {
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 24px;
 }
 
 .atlas-watchlist__rows {
@@ -919,9 +919,46 @@
   position: relative;
 }
 
+.atlas-watchlist__row-delete {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--atlas-muted);
+  opacity: 0;
+  pointer-events: none;
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.atlas-watchlist__row-wrap:hover .atlas-watchlist__row-delete,
+.atlas-watchlist__row-wrap:focus-within .atlas-watchlist__row-delete {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.atlas-watchlist__row-delete:hover {
+  background: var(--atlas-hover);
+  color: var(--atlas-down);
+}
+
+.atlas-watchlist__row-delete svg {
+  width: 14px;
+  height: 14px;
+}
+
 .atlas-watchlist__row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 58px 52px 50px;
+  grid-template-columns: minmax(0, 1fr) 58px 52px 50px 24px;
   align-items: center;
   gap: 6px;
   width: 100%;

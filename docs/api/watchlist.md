@@ -143,6 +143,13 @@ is a round chip containing only the first grapheme of the list title; there is n
 text label. The chip background follows the Atlas theme. Each dropdown row has a
 star toggle.
 
+## Symbol row deletion
+
+Hovering a symbol row reveals a trash action. Pressing Delete while that row is
+focused removes the symbol as well. Deletion is available for host lists,
+including colored lists, but not for read-only combos. Rows update in place; the
+list is not reloaded.
+
 ## Colored lists
 
 A colored list is a normal host list whose title is one of the reserved color

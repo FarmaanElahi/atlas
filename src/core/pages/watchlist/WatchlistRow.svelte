@@ -7,11 +7,22 @@
     activeSymbol: string | null;
     showLogos: boolean;
     showQuotes: boolean;
+    canDelete: boolean;
+    onDelete: (symbol: string) => void;
     onSelect: (symbol: string) => void;
     onNavigate: (event: KeyboardEvent) => void;
   }
 
-  let { symbol, activeSymbol, showLogos, showQuotes, onSelect, onNavigate }: Props = $props();
+  let {
+    symbol,
+    activeSymbol,
+    showLogos,
+    showQuotes,
+    canDelete,
+    onDelete,
+    onSelect,
+    onNavigate,
+  }: Props = $props();
 
   let resolved = $state<SymbolInfo | null>(null);
   let quote = $state<QuoteData | null>(null);
@@ -94,6 +105,17 @@
     const first = Array.from(name.trim())[0] ?? "?";
     return first.toUpperCase();
   }
+
+  function onKeydown(event: KeyboardEvent): void {
+    if (event.key !== "Delete" || !canDelete) {
+      onNavigate(event);
+      return;
+    }
+
+    event.preventDefault();
+    event.stopPropagation();
+    onDelete(symbol);
+  }
 </script>
 
 <div class="atlas-watchlist__row-wrap">
@@ -108,7 +130,7 @@
     aria-current={selected ? "true" : undefined}
     title={resolved?.description || symbol}
     onclick={() => onSelect(symbol)}
-    onkeydown={onNavigate}
+    onkeydown={onKeydown}
   >
     <span class="atlas-watchlist__symbol-cell">
       {#if showLogos}
@@ -128,26 +150,53 @@
       {/if}
       <span class="atlas-watchlist__name">{resolved?.name ?? symbol}</span>
     </span>
-    <span
-      class="atlas-watchlist__quote"
-      class:is-positive={tone === "is-positive"}
-      class:is-negative={tone === "is-negative"}
-    >
-      {last}
-    </span>
-    <span
-      class="atlas-watchlist__quote"
-      class:is-positive={tone === "is-positive"}
-      class:is-negative={tone === "is-negative"}
-    >
-      {change}
-    </span>
-    <span
-      class="atlas-watchlist__quote"
-      class:is-positive={tone === "is-positive"}
-      class:is-negative={tone === "is-negative"}
-    >
-      {changePercent}
-    </span>
+    {#if showQuotes}
+      <span
+        class="atlas-watchlist__quote"
+        class:is-positive={tone === "is-positive"}
+        class:is-negative={tone === "is-negative"}
+      >
+        {last}
+      </span>
+      <span
+        class="atlas-watchlist__quote"
+        class:is-positive={tone === "is-positive"}
+        class:is-negative={tone === "is-negative"}
+      >
+        {change}
+      </span>
+      <span
+        class="atlas-watchlist__quote"
+        class:is-positive={tone === "is-positive"}
+        class:is-negative={tone === "is-negative"}
+      >
+        {changePercent}
+      </span>
+    {/if}
   </button>
+
+  {#if canDelete}
+    <button
+      class="atlas-watchlist__row-delete"
+      type="button"
+      title="Delete symbol"
+      aria-label={`Delete ${resolved?.name ?? symbol}`}
+      onclick={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        onDelete(symbol);
+      }}
+    >
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path
+          d="M3.5 4.5h9M6 4.5V3h4v1.5M5 4.5l.5 8h5l.5-8M7 7v3.5M9 7v3.5"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        ></path>
+      </svg>
+    </button>
+  {/if}
 </div>

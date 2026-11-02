@@ -10,6 +10,8 @@
     activeSymbol: string | null;
     showLogos: boolean;
     showQuotes: boolean;
+    canDeleteSymbols: boolean;
+    onDeleteSymbol: (symbol: string) => void;
     onSelectSymbol: (symbol: string) => void;
     onToggleSection: (key: string) => void;
   }
@@ -21,6 +23,8 @@
     activeSymbol,
     showLogos,
     showQuotes,
+    canDeleteSymbols,
+    onDeleteSymbol,
     onSelectSymbol,
     onToggleSection,
   }: Props = $props();
@@ -77,6 +81,7 @@
         <span class="is-right">Chg</span>
         <span class="is-right">Chg%</span>
       {/if}
+      <span aria-hidden="true"></span>
     </div>
 
     <div class="atlas-watchlist__rows" id="atlas-watchlist-rows">
@@ -97,6 +102,8 @@
               {activeSymbol}
               {showLogos}
               {showQuotes}
+              canDelete={canDeleteSymbols}
+              onDelete={onDeleteSymbol}
               onSelect={onSelectSymbol}
               onNavigate={navigate}
             />
