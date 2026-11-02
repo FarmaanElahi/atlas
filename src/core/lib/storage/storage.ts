@@ -1,16 +1,12 @@
+import { PageBridgeClient } from "../bridge/page-bridge";
 import {
   isStorageChanged,
-  isStorageResponse,
+  STORAGE_CHANGED,
   STORAGE_REQUEST,
+  STORAGE_RESPONSE,
   type StorageChanges,
   type StorageOperation,
-  type StorageRequest,
 } from "./protocol";
-
-interface PendingRequest {
-  resolve: (value: unknown) => void;
-  reject: (reason: Error) => void;
-}
 
 /**
  * Main-world client for the chrome.storage.sync bridge.
@@ -19,12 +15,25 @@ interface PendingRequest {
  * isolated content script through window.postMessage.
  */
 export class StorageApi {
-  private readonly pending = new Map<string, PendingRequest>();
+  private readonly bridge = new PageBridgeClient({
+    requestType: STORAGE_REQUEST,
+    responseType: STORAGE_RESPONSE,
+    idPrefix: "atlas-storage",
+  });
   private readonly listeners = new Set<(changes: StorageChanges) => void>();
-  private sequence = 0;
 
   constructor() {
-    window.addEventListener("message", this.onMessage);
+    this.bridge.subscribe(STORAGE_CHANGED, (event) => {
+      if (!isStorageChanged(event)) return;
+
+      for (const listener of this.listeners) {
+        try {
+          listener(event.changes);
+        } catch (error) {
+          console.warn("[atlas:storage] change listener failed", error);
+        }
+      }
+    });
   }
 
   subscribe(listener: (changes: StorageChanges) => void): () => void {
@@ -35,64 +44,25 @@ export class StorageApi {
   }
 
   async get<T>(key: string): Promise<T | null> {
-    return (await this.send("get", key)) as T | null;
+    return this.bridge.request<T | null>({ op: "get", key } satisfies StoragePayload);
   }
 
   async set<T>(key: string, value: T): Promise<void> {
-    await this.send("set", key, value);
+    await this.bridge.request({ op: "set", key, value } satisfies StoragePayload);
   }
 
   async remove(key: string): Promise<void> {
-    await this.send("remove", key);
+    await this.bridge.request({ op: "remove", key } satisfies StoragePayload);
   }
 
-  private send(op: StorageOperation, key: string, value?: unknown): Promise<unknown> {
-    const id = `atlas-storage-${++this.sequence}`;
-    const request: StorageRequest = {
-      type: STORAGE_REQUEST,
-      id,
-      op,
-      key,
-      value,
-    };
-
-    return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
-
-      try {
-        window.postMessage(request, window.location.origin);
-      } catch (error) {
-        this.pending.delete(id);
-        reject(error instanceof Error ? error : new Error(String(error)));
-      }
-    });
+  dispose(): void {
+    this.bridge.dispose();
+    this.listeners.clear();
   }
+}
 
-  private readonly onMessage = (event: MessageEvent) => {
-    if (event.source && event.source !== window) return;
-
-    if (isStorageChanged(event.data)) {
-      for (const listener of this.listeners) {
-        try {
-          listener(event.data.changes);
-        } catch (error) {
-          console.warn("[atlas:storage] change listener failed", error);
-        }
-      }
-      return;
-    }
-
-    if (!isStorageResponse(event.data)) return;
-    const response = event.data;
-
-    const pending = this.pending.get(response.id);
-    if (!pending) return;
-
-    this.pending.delete(response.id);
-    if (response.ok) {
-      pending.resolve(response.value);
-    } else {
-      pending.reject(new Error(response.error));
-    }
-  };
+interface StoragePayload extends Record<string, unknown> {
+  op: StorageOperation;
+  key: string;
+  value?: unknown;
 }

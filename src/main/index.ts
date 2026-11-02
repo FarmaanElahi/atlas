@@ -1,7 +1,9 @@
 import { installFindWidgetBarDiscovery } from "@atlas/core/components/widget-bar/find-widget-bar";
 import { WidgetBar } from "@atlas/core/components/widget-bar/widgetbar";
+import { EarningsApi } from "@atlas/core/lib/earnings/earnings";
 import { installIndicatorInjection } from "@atlas/core/lib/indicator/inject";
 import { installIndicatorLabels } from "@atlas/core/lib/indicator/label-source";
+import { PlatformSymbolsApi } from "@atlas/core/lib/platform-symbols/platform-symbols";
 import { QuotesApi } from "@atlas/core/lib/quotes/quotes";
 import { StorageApi } from "@atlas/core/lib/storage/storage";
 import { SymbolsApi } from "@atlas/core/lib/symbols/symbols";
@@ -14,10 +16,14 @@ installTradingViewCapture();
 
 const storageApi = new StorageApi();
 window.atlasStorage = storageApi;
+window.atlasEarnings = new EarningsApi();
 
 onChartWidget((widget) => {
   window.atlasWatchlist = new WatchList(widget, storageApi);
-  window.atlasSymbols = new SymbolsApi(widget);
+
+  const symbols = new SymbolsApi(widget);
+  window.atlasSymbols = symbols;
+  window.atlasPlatformSymbols = new PlatformSymbolsApi(symbols);
   window.atlasQuotes = new QuotesApi(widget);
 
   const widgetBar = new WidgetBar();

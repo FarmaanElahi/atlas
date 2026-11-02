@@ -4,7 +4,11 @@
   "version": "0.1.0",
   "description": "Chart-side toolkit for broker TradingView charts.",
   "minimum_chrome_version": "119",
-  "permissions": ["storage"],
+  "permissions": ["storage", "alarms"],
+  "host_permissions": ["*://www.nseindia.com/*", "*://nseindia.com/*"],
+  "background": {
+    "service_worker": "background.js"
+  },
   "content_scripts": [
     {
       "matches": ["*://tv.dhan.co/*"],

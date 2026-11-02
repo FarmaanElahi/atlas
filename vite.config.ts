@@ -72,6 +72,37 @@ function mainWorld(dev: boolean, outDir: string): Plugin {
   };
 }
 
+function backgroundWorld(dev: boolean, outDir: string): Plugin {
+  return {
+    name: "background-world",
+    buildStart() {
+      watchDir(this, path.resolve("src/background"));
+      watchDir(this, path.resolve("src/core"));
+    },
+    async closeBundle() {
+      await build({
+        configFile: false,
+        mode: dev ? "development" : "production",
+        publicDir: false,
+        plugins: [svelte(), ...(dev ? [] : [escapeNonAscii()])],
+        resolve: { alias: atlasAliases },
+        build: {
+          outDir,
+          emptyOutDir: false,
+          minify: !dev,
+          sourcemap: dev,
+          lib: {
+            entry: "src/background/index.ts",
+            name: "AtlasBackground",
+            formats: ["iife"],
+            fileName: () => "background.js",
+          },
+        },
+      });
+    },
+  };
+}
+
 function manifestName(dev: boolean, outDir: string): Plugin {
   return {
     name: "manifest-name",
@@ -91,6 +122,7 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [
       mainWorld(dev, outDir),
+      backgroundWorld(dev, outDir),
       manifestName(dev, outDir),
       ...(dev ? [] : [escapeNonAscii()]),
     ],

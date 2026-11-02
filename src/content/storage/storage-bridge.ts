@@ -1,6 +1,8 @@
+import { installPageBridgeHandler, postPageEvent } from "../bridge/page-bridge";
 import {
   isStorageRequest,
   STORAGE_CHANGED,
+  STORAGE_REQUEST,
   STORAGE_RESPONSE,
   type StorageChanges,
   type StorageRequest,
@@ -48,27 +50,28 @@ export async function handleStorageRequest(request: StorageRequest): Promise<Sto
  * window.postMessage.
  */
 export function installStorageBridge(): () => void {
-  const onMessage = (event: MessageEvent) => {
-    if (event.source && event.source !== window) return;
+  const cleanupBridge = installPageBridgeHandler({
+    requestType: STORAGE_REQUEST,
+    responseType: STORAGE_RESPONSE,
+    async handle(request) {
+      if (!isStorageRequest(request)) throw new Error("Invalid storage request");
 
-    if (!isStorageRequest(event.data)) return;
-
-    void handleStorageRequest(event.data).then((response) => {
-      window.postMessage(response, window.location.origin);
-    });
-  };
+      const response = await handleStorageRequest(request);
+      if (!response.ok) throw new Error(response.error);
+      return response.value;
+    },
+  });
 
   const onStorageChanged = (changes: StorageChanges, areaName: string) => {
     if (areaName !== "sync") return;
 
-    window.postMessage({ type: STORAGE_CHANGED, changes }, window.location.origin);
+    postPageEvent(STORAGE_CHANGED, { changes });
   };
 
-  window.addEventListener("message", onMessage);
   chrome.storage.onChanged.addListener(onStorageChanged);
 
   return () => {
-    window.removeEventListener("message", onMessage);
+    cleanupBridge();
     chrome.storage.onChanged.removeListener(onStorageChanged);
   };
 }

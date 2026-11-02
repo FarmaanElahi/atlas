@@ -24,14 +24,16 @@ Four invariants:
 Each API has its own contract document. This document only maps the system and
 points to them.
 
-| API        | Status            | Document                                    |
-| ---------- | ----------------- | ------------------------------------------- |
-| Widget bar | Internal v1       | [docs/api/widget-bar.md](api/widget-bar.md) |
-| Watchlist  | Internal v1       | [docs/api/watchlist.md](api/watchlist.md)   |
-| Symbols    | Internal v1       | [docs/api/symbols.md](api/symbols.md)       |
-| Quotes     | Internal v1 (PR2) | [docs/api/quotes.md](api/quotes.md)         |
-| Storage    | Internal v1       | [docs/api/storage.md](api/storage.md)       |
-| Indicators | Internal v1       | [docs/api/indicators.md](api/indicators.md) |
+| API              | Status            | Document                                                |
+| ---------------- | ----------------- | ------------------------------------------------------- |
+| Widget bar       | Internal v1       | [docs/api/widget-bar.md](api/widget-bar.md)             |
+| Watchlist        | Internal v1       | [docs/api/watchlist.md](api/watchlist.md)               |
+| Symbols          | Internal v1       | [docs/api/symbols.md](api/symbols.md)                   |
+| Platform Symbols | Internal v1       | [docs/api/platform-symbols.md](api/platform-symbols.md) |
+| Quotes           | Internal v1 (PR2) | [docs/api/quotes.md](api/quotes.md)                     |
+| Storage          | Internal v1       | [docs/api/storage.md](api/storage.md)                   |
+| Earnings         | Internal v1 (PR1) | [docs/api/earnings.md](api/earnings.md)                 |
+| Indicators       | Internal v1       | [docs/api/indicators.md](api/indicators.md)             |
 
 When adding an API, create one document under `docs/api/` and add one row here.
 
@@ -44,19 +46,27 @@ Broker page
 │  ├─ TradingView.widget capture
 │  ├─ WidgetBar API (window.atlasWidgetBar)
 │  ├─ Watchlist API (window.atlasWatchlist)
+│  ├─ Earnings API (window.atlasEarnings)
 │  ├─ Symbols API (window.atlasSymbols)
+│  ├─ Platform Symbols API (window.atlasPlatformSymbols)
 │  ├─ Storage API (window.atlasStorage)
 │  ├─ Indicator getter injection
 │  └─ findWidgetBar discovery
 │
 ├─ content.js — isolated world, document_start
-│  └─ chrome.storage.sync bridge for window.atlasStorage
+│  ├─ page bridge for chrome.storage.sync
+│  └─ earnings bridge → background service worker
+│
+├─ background.js — extension service worker
+│  ├─ background action router
+│  └─ NSE fetch, cache, and refresh alarm
 │
 └─ chart iframe — same-origin
    └─ host widget bar
       ├─ host tabs and pages
       └─ Atlas tabs and page roots
          ├─ Watchlist page
+         ├─ Earnings page
          └─ Indicators editor
 ```
 
@@ -68,8 +78,10 @@ access and `findWidgetBar()` connect the two.
 - MAIN-world code must load at `document_start`, before the host constructs its
   chart.
 - Frames are same-origin only; there is no cross-origin bridge.
-- MAIN-world code has no extension APIs; extension storage goes through the
-  isolated content-script bridge.
+- MAIN-world code has no extension APIs; extension storage and background HTTP
+  go through the isolated content-script bridge.
+- Cross-origin HTTP belongs to the extension service worker. The page and
+  content script never fetch NSE directly.
 - Host coordination is event-driven; no polling timers.
 - Host-boundary values may use `any`; business checks stay separate.
 - UI styles are injected into the chart iframe, not the top-level document.
@@ -82,6 +94,10 @@ access and `findWidgetBar()` connect the two.
   [docs/api/watchlist.md](api/watchlist.md)
 - Symbols contract and host symbol resolution:
   [docs/api/symbols.md](api/symbols.md)
+- Platform symbol translation:
+  [docs/api/platform-symbols.md](api/platform-symbols.md)
+- Earnings calendar contract, cache, and background flow:
+  [docs/api/earnings.md](api/earnings.md)
 - Indicator authoring, storage, and injection contract:
   [docs/api/indicators.md](api/indicators.md)
 - Storage bridge and `chrome.storage.sync` contract:

@@ -1,3 +1,5 @@
+import type { EarningsApi } from "@atlas/core/lib/earnings/earnings";
+import type { PlatformSymbolsApi } from "@atlas/core/lib/platform-symbols/platform-symbols";
 import type { QuotesApi } from "@atlas/core/lib/quotes/quotes";
 import type { StorageApi } from "@atlas/core/lib/storage/storage";
 import type { SymbolsApi } from "@atlas/core/lib/symbols/symbols";
@@ -11,7 +13,9 @@ declare global {
     TradingView?: TradingViewNamespace;
     atlasWidgetBar?: WidgetBar;
     atlasWatchlist?: WatchList;
+    atlasEarnings?: EarningsApi;
     atlasSymbols?: SymbolsApi;
+    atlasPlatformSymbols?: PlatformSymbolsApi;
     atlasQuotes?: QuotesApi;
     atlasStorage?: StorageApi;
     findWidgetBar?: () => WidgetBar | null;
