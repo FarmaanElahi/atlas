@@ -101,8 +101,8 @@ create a bar.
    `window.atlasWidgetBar`.
 3. `bootstrapTradingView()` wraps `TradingView.widget` and publishes the first
    constructed widget that exposes `widgetbar()` at `window.__atlas_tv`.
-4. The constructor receives the captured widget and waits for
-   `widget.onChartReady`.
+4. The capture layer waits once for `widget.chartReady` (falling back to
+   `widget.onChartReady`) and invokes hooks with the ready widget.
 5. It resolves `widgetbar()._widgetbar.layout`.
 6. It installs `findWidgetBar` in the chart iframe.
 7. It creates a host page and Atlas tab for every definition currently in the

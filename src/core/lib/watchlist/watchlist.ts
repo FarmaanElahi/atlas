@@ -1,6 +1,5 @@
 import type { ListSnapshot, ListSummary, WatchlistPageData } from "../../../../types/watchlist";
 import { onChartWidget } from "../../patch/tradingview";
-import { deferred, whenChartReady } from "../chart-lifecycle";
 
 export class Watchlist {
   private readonly ready: Promise<void>;
@@ -9,9 +8,11 @@ export class Watchlist {
   private attaching = false;
 
   constructor() {
-    const ready = deferred();
-    this.ready = ready.promise;
-    this.markReady = ready.resolve;
+    let resolveReady!: () => void;
+    this.ready = new Promise<void>((resolve) => {
+      resolveReady = resolve;
+    });
+    this.markReady = resolveReady;
 
     onChartWidget((widget) => {
       void this.attach(widget);
@@ -59,7 +60,6 @@ export class Watchlist {
 
     try {
       if (typeof widget.watchList !== "function") return;
-      await whenChartReady(widget);
       const result = widget.watchList();
       const host = result && typeof result.then === "function" ? await result : result;
       if (host) this.host = host;

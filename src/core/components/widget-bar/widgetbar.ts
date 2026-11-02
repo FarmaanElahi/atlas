@@ -71,12 +71,8 @@ export class WidgetBar implements WidgetBarApi {
   private async attach(widget: any) {
     if (this.layout) return;
 
-    // The widgetbar API is private; the layout appears after the chart is ready.
-    const widgetbar = await new Promise<any>((resolve) => {
-      const start = () => resolve(widget.widgetbar());
-      if (widget.onChartReady) widget.onChartReady(start);
-      else start();
-    });
+    // The widgetbar API is private; the capture layer delivers a ready widget.
+    const widgetbar = await widget.widgetbar();
 
     const layout = widgetbar?._widgetbar?.layout;
     if (!layout) return;

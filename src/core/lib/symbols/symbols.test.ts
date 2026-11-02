@@ -183,20 +183,6 @@ describe("Symbols", () => {
     expect(result.name).toBe("BROKEN");
   });
 
-  it("still resolves when chartReady rejects", async () => {
-    const resolveSymbol = vi.fn((_symbol: string, onResolve: (info: any) => void) => {
-      onResolve({ name: "A", ticker: "A", description: "" });
-    });
-
-    const symbols = new Symbols();
-    trigger({
-      chartReady: () => Promise.reject(new Error("no chart")),
-      _options: { datafeed: { resolveSymbol } },
-    });
-
-    expect((await symbols.resolve("A")).resolved).toBe(true);
-  });
-
   it("issues one host batch for many results", async () => {
     const flushes: string[][] = [];
     const pending = new Map<string, (info: any) => void>();

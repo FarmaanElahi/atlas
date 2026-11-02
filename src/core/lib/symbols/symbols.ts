@@ -1,6 +1,5 @@
 import type { ResolvedSymbol } from "../../../../types/symbols";
 import { onChartWidget } from "../../patch/tradingview";
-import { deferred, whenChartReady } from "../chart-lifecycle";
 
 export class Symbols {
   private readonly ready: Promise<void>;
@@ -10,9 +9,11 @@ export class Symbols {
   private attaching = false;
 
   constructor() {
-    const ready = deferred();
-    this.ready = ready.promise;
-    this.markReady = ready.resolve;
+    let resolveReady!: () => void;
+    this.ready = new Promise<void>((resolve) => {
+      resolveReady = resolve;
+    });
+    this.markReady = resolveReady;
 
     onChartWidget((widget) => {
       this.widget = widget;
@@ -96,17 +97,13 @@ export class Symbols {
     if (this.attaching) return;
     this.attaching = true;
 
-    const finish = () => {
-      try {
-        this.datafeed = readDatafeed(this.widget) ?? this.datafeed;
-      } catch (error) {
-        console.warn("[atlas:symbols] Could not read the host datafeed", error);
-      } finally {
-        this.markReady();
-      }
-    };
-
-    void whenChartReady(this.widget).then(finish, finish);
+    try {
+      this.datafeed = readDatafeed(this.widget) ?? this.datafeed;
+    } catch (error) {
+      console.warn("[atlas:symbols] Could not read the host datafeed", error);
+    } finally {
+      this.markReady();
+    }
   }
 
   private fallback(symbol: string): ResolvedSymbol {

@@ -40,18 +40,6 @@ describe("Watchlist", () => {
     chartHook.current = null;
   });
 
-  it("falls back to onChartReady when chartReady rejects", async () => {
-    const host = createHost();
-    const watchlist = new Watchlist();
-    trigger({
-      chartReady: () => Promise.reject(new Error("no chart")),
-      onChartReady: (callback: () => void) => callback(),
-      watchList: async () => host,
-    });
-
-    expect((await watchlist.getAllLists()).default?.title).toBe("Watchlist");
-  });
-
   it("reads host lists through one collection", async () => {
     const host = createHost();
     const watchlist = new Watchlist();

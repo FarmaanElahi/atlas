@@ -99,9 +99,6 @@ function createHost(): Host {
   };
 
   const widget = {
-    onChartReady(callback: () => void) {
-      callback();
-    },
     widgetbar() {
       return {
         _widgetbar: { layout },
