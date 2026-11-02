@@ -6,7 +6,7 @@ Code:
 
 - `src/core/lib/storage/storage.ts` — MAIN-world client at `window.atlasStorage`
 - `src/core/lib/storage/protocol.ts` — message contract
-- `src/content/storage-bridge.ts` — isolated-world `chrome.storage.sync` bridge
+- `src/content/storage/storage-bridge.ts` — isolated-world `chrome.storage.sync` bridge
 - `public/manifest.json` — `storage` permission
 
 Related: [Atlas architecture](../architecture.md).

@@ -1,3 +1,3 @@
-import { installStorageBridge } from "./storage-bridge";
+import { installStorageBridge } from "./storage/storage-bridge";
 
 installStorageBridge();
