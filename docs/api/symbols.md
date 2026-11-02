@@ -9,10 +9,9 @@ Related: [Watchlist API](watchlist.md), [Atlas architecture](../architecture.md)
 
 ## Purpose
 
-The Symbols API resolves host symbol IDs to the information the UI needs to
-render them: display name, ticker key, description, and logo. It wraps the host
-datafeed's `resolveSymbol` so the Watchlist, Quotes (PR2), and Search (PR4) use
-one resolution path.
+The Symbols API resolves host symbol IDs by forwarding the host datafeed's
+standard `SymbolInfo` to the consumer. It does not map the result into a custom
+shape. The Watchlist, Quotes (PR2), and Search (PR4) use the same path.
 
 It is a `Symbols` class instance at `window.atlasSymbols`, injected once the
 chart widget is ready.
@@ -29,30 +28,30 @@ chart widget is ready.
 
 ## Contract
 
-| Method                 | Behavior                                                                                                                                                                |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `resolve(symbol)`      | Resolve one host symbol ID. Returns a resolved symbol or a plain fallback; never rejects for a symbol-level failure.                                                    |
-| `resolveMany(symbols)` | Resolve host symbol IDs in input order. Calls `resolveSymbol` for each input; the host owns batching and caching. Each result keeps the exact input string in `symbol`. |
+| Method                 | Behavior                                                                                                                                  |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `resolve(symbol)`      | Resolve one host symbol ID. Returns the host `SymbolInfo`, or `null` on failure.                                                          |
+| `resolveMany(symbols)` | Resolve host symbol IDs in input order. Calls `resolveSymbol` for each input; the host owns batching and caching. Results are `SymbolInfo | null`. |
 
-The resolved symbol is a data shape, not an API interface:
+`SymbolInfo` is the standard TradingView shape. The fields used by PR1 are:
 
 ```ts
 {
-  symbol: string; // exact host symbol ID given to resolve, including surrounding whitespace
-  name: string; // symbolInfo.name, or the raw symbol on failure
-  ticker: string; // symbolInfo.ticker, falling back to name
-  description: string; // symbolInfo.description, or ""
-  logoUrl: string | null;
-  resolved: boolean; // false when the host could not resolve
+  name: string;
+  ticker?: string;
+  description?: string;
+  logo_urls?: string | string[];
 }
 ```
 
+The original object is passed through unchanged; `name`, `ticker`, `description`,
+and `logo_urls` keep their standard meanings.
+
 ## Failure behavior
 
-A symbol-level failure returns
-`{ resolved: false, name: symbol, ticker: symbol, description: "", logoUrl: null }`.
-The Watchlist renders the raw host symbol as plain text, with no logo and no
-quote. It does not drop the row or show an error state.
+A symbol-level failure returns `null`. The Watchlist renders the raw host symbol
+as plain text, with no logo and no quote. It does not drop the row or show an
+error state.
 
 ## Caching
 

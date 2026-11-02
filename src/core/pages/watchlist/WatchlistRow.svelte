@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Symbols } from "../../lib/symbols/symbols";
+  import type { SymbolInfo } from "../../../../types/chart";
 
   interface Props {
     symbol: string;
@@ -10,7 +10,7 @@
 
   let { symbol, activeSymbol, onSelect, onNavigate }: Props = $props();
 
-  let resolved = $state<Awaited<ReturnType<Symbols["resolve"]>> | null>(null);
+  let resolved = $state<SymbolInfo | null>(null);
   let logoFailed = $state(false);
 
   $effect(() => {
@@ -31,13 +31,28 @@
     };
   });
 
+  let logo = $derived(logoUrl(resolved));
   let selected = $derived(
     !!activeSymbol &&
       (symbol === activeSymbol ||
         symbol.trim() === activeSymbol.trim() ||
         resolved?.ticker === activeSymbol ||
-        resolved?.ticker?.trim() === activeSymbol.trim()),
+        resolved?.ticker?.trim() === activeSymbol.trim() ||
+        resolved?.name === activeSymbol ||
+        resolved?.name.trim() === activeSymbol.trim()),
   );
+
+  function logoUrl(info: SymbolInfo | null): string | null {
+    const value = info?.logo_urls;
+    if (Array.isArray(value)) {
+      for (const item of value) {
+        if (typeof item === "string" && item.trim()) return item.trim();
+      }
+      return null;
+    }
+
+    return typeof value === "string" && value.trim() ? value.trim() : null;
+  }
 
   function initial(name: string): string {
     const first = Array.from(name.trim())[0] ?? "?";
@@ -55,10 +70,10 @@
   onclick={() => onSelect(symbol)}
   onkeydown={onNavigate}
 >
-  {#if resolved?.logoUrl && !logoFailed}
+  {#if logo && !logoFailed}
     <img
       class="atlas-watchlist__logo"
-      src={resolved.logoUrl}
+      src={logo}
       alt=""
       loading="lazy"
       onerror={() => (logoFailed = true)}

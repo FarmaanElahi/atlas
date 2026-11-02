@@ -1,5 +1,18 @@
+/** The standard fields returned by the host datafeed's resolveSymbol. */
+export interface SymbolInfo {
+  name: string;
+  ticker?: string;
+  description?: string;
+  logo_urls?: string | string[];
+  [key: string]: unknown;
+}
+
 export interface Datafeed {
-  resolveSymbol(symbol: string, onResolve: (info: any) => void, onError: () => void): void;
+  resolveSymbol(
+    symbol: string,
+    onResolve: (info: SymbolInfo | null) => void,
+    onError: () => void,
+  ): void;
 }
 
 /** The host's native watchlist manager, returned by `widget.watchList()`. */

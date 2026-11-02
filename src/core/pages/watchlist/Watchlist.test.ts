@@ -43,12 +43,10 @@ function createChart(activeSymbol: string | null = null) {
 
 function resolved(symbol: string, ticker = symbol) {
   return {
-    symbol,
     name: symbol,
     ticker,
     description: "",
-    logoUrl: null,
-    resolved: true,
+    logo_urls: null,
   };
 }
 

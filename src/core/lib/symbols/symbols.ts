@@ -1,4 +1,4 @@
-import type { ChartWidget, Datafeed } from "../../../../types/chart";
+import type { ChartWidget, Datafeed, SymbolInfo } from "../../../../types/chart";
 
 /** Host datafeed proxy exposed at `window.atlasSymbols`. */
 export class Symbols {
@@ -9,7 +9,7 @@ export class Symbols {
   }
 
   async resolve(symbol: string) {
-    const info = await new Promise<any>((resolve) => {
+    return new Promise<SymbolInfo | null>((resolve) => {
       try {
         this.datafeed.resolveSymbol(symbol, resolve, () => resolve(null));
       } catch (error) {
@@ -17,57 +17,9 @@ export class Symbols {
         resolve(null);
       }
     });
-
-    return mapSymbol(symbol, info) ?? this.fallback(symbol);
   }
 
   async resolveMany(symbols: string[]) {
     return Promise.all(symbols.map((symbol) => this.resolve(symbol)));
   }
-
-  private fallback(symbol: string) {
-    return {
-      symbol,
-      name: symbol,
-      ticker: symbol,
-      description: "",
-      logoUrl: null,
-      resolved: false,
-    };
-  }
-}
-
-function mapSymbol(symbol: string, info: any) {
-  if (!info || typeof info !== "object") return null;
-
-  const record = info as Record<string, unknown>;
-  const name = stringField(record, "name") ?? symbol;
-  const ticker = stringField(record, "ticker") ?? name;
-  const description = stringField(record, "description") ?? "";
-
-  return {
-    symbol,
-    name,
-    ticker,
-    description,
-    logoUrl: logoUrlFrom(record),
-    resolved: true,
-  };
-}
-
-function stringField(record: Record<string, unknown>, key: string): string | null {
-  const value = record[key];
-  return typeof value === "string" && value.trim() ? value.trim() : null;
-}
-
-function logoUrlFrom(record: Record<string, unknown>): string | null {
-  const value = record.logo_urls;
-  if (Array.isArray(value)) {
-    for (const item of value) {
-      if (typeof item === "string" && item.trim()) return item.trim();
-    }
-    return null;
-  }
-
-  return typeof value === "string" && value.trim() ? value.trim() : null;
 }

@@ -1,49 +1,35 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { Symbols } from "./symbols";
+
 describe("Symbols", () => {
-  it("resolves through the host datafeed", async () => {
-    const resolveSymbol = vi.fn((symbol: string, onResolve: (info: any) => void) => {
-      onResolve({
-        name: "RELIANCE",
-        ticker: "NSEE2885:RELIANCE",
-        description: "Reliance Industries",
-        logo_urls: ["https://logo.example/reliance.svg"],
-      });
+  it("forwards the host symbol info", async () => {
+    const info = {
+      name: "RELIANCE",
+      ticker: "NSEE2885:RELIANCE",
+      description: "Reliance Industries",
+      logo_urls: ["https://logo.example/reliance.svg"],
+    };
+    const resolveSymbol = vi.fn((_symbol: string, onResolve: (value: typeof info) => void) => {
+      onResolve(info);
     });
 
     const symbols = new Symbols({ _options: { datafeed: { resolveSymbol } } } as any);
 
     const result = await symbols.resolve("NSEE2885:RELIANCE");
 
-    expect(result).toEqual({
-      symbol: "NSEE2885:RELIANCE",
-      name: "RELIANCE",
-      ticker: "NSEE2885:RELIANCE",
-      description: "Reliance Industries",
-      logoUrl: "https://logo.example/reliance.svg",
-      resolved: true,
-    });
+    expect(result).toBe(info);
     expect(resolveSymbol).toHaveBeenCalledTimes(1);
   });
 
-  it("falls back to the raw symbol when the host rejects it", async () => {
+  it("returns null when the host rejects", async () => {
     const resolveSymbol = vi.fn((_symbol: string, _onResolve: unknown, onError: () => void) => {
       onError();
     });
 
     const symbols = new Symbols({ _options: { datafeed: { resolveSymbol } } } as any);
 
-    const result = await symbols.resolve("NSEE1134:APOLLO MICRO SYSTEMS");
-
-    expect(result).toEqual({
-      symbol: "NSEE1134:APOLLO MICRO SYSTEMS",
-      name: "NSEE1134:APOLLO MICRO SYSTEMS",
-      ticker: "NSEE1134:APOLLO MICRO SYSTEMS",
-      description: "",
-      logoUrl: null,
-      resolved: false,
-    });
+    expect(await symbols.resolve("NSEE1134:APOLLO MICRO SYSTEMS")).toBeNull();
   });
 
   it("calls the host once per input symbol", async () => {
@@ -55,7 +41,7 @@ describe("Symbols", () => {
 
     const results = await symbols.resolveMany(["A", "A", "B"]);
 
-    expect(results.map((result) => result.symbol)).toEqual(["A", "A", "B"]);
+    expect(results.map((result) => result?.name)).toEqual(["A", "A", "B"]);
     expect(resolveSymbol).toHaveBeenCalledTimes(3);
   });
 
@@ -69,8 +55,6 @@ describe("Symbols", () => {
     const input = "NSEE766:GERMAN ";
     const [result] = await symbols.resolveMany([input]);
 
-    expect(result?.symbol).toBe(input);
-    expect(result?.resolved).toBe(true);
     expect(result?.name).toBe("GERMAN");
     expect(resolveSymbol).toHaveBeenCalledWith(input, expect.any(Function), expect.any(Function));
   });
@@ -83,53 +67,23 @@ describe("Symbols", () => {
   });
 
   it("treats a null success payload as a failed resolution", async () => {
-    const resolveSymbol = vi.fn((_symbol: string, onResolve: (info: any) => void) => {
+    const resolveSymbol = vi.fn((_symbol: string, onResolve: (info: null) => void) => {
       onResolve(null);
     });
 
     const symbols = new Symbols({ _options: { datafeed: { resolveSymbol } } } as any);
 
-    const result = await symbols.resolve("A");
-    expect(result.resolved).toBe(false);
-    expect(result.name).toBe("A");
+    expect(await symbols.resolve("A")).toBeNull();
   });
 
-  it("reads a string logo_urls value", async () => {
-    const resolveSymbol = vi.fn((_symbol: string, onResolve: (info: any) => void) => {
-      onResolve({ name: "A", ticker: "A", description: "", logo_urls: "https://logo" });
-    });
-
-    const symbols = new Symbols({ _options: { datafeed: { resolveSymbol } } } as any);
-
-    expect((await symbols.resolve("A")).logoUrl).toBe("https://logo");
-  });
-
-  it("reads an array logo_urls value", async () => {
-    const resolveSymbol = vi.fn((_symbol: string, onResolve: (info: any) => void) => {
-      onResolve({
-        name: "A",
-        ticker: "A",
-        description: "",
-        logo_urls: ["https://logo", "https://fallback"],
-      });
-    });
-
-    const symbols = new Symbols({ _options: { datafeed: { resolveSymbol } } } as any);
-
-    expect((await symbols.resolve("A")).logoUrl).toBe("https://logo");
-  });
-
-  it("settles a synchronous resolveSymbol throw as a plain symbol", async () => {
+  it("settles a synchronous resolveSymbol throw as a failed resolution", async () => {
     const resolveSymbol = vi.fn(() => {
       throw new Error("bad symbol");
     });
 
     const symbols = new Symbols({ _options: { datafeed: { resolveSymbol } } } as any);
 
-    const result = await symbols.resolve("BROKEN");
-
-    expect(result.resolved).toBe(false);
-    expect(result.name).toBe("BROKEN");
+    expect(await symbols.resolve("BROKEN")).toBeNull();
   });
 
   it("lets the host batch many results", async () => {
@@ -158,7 +112,7 @@ describe("Symbols", () => {
 
     const results = await symbols.resolveMany(["A", "B", "C"]);
 
-    expect(results.map((result) => result.symbol)).toEqual(["A", "B", "C"]);
+    expect(results.map((result) => result?.name)).toEqual(["A", "B", "C"]);
     expect(flushes).toEqual([["A", "B", "C"]]);
   });
 });
