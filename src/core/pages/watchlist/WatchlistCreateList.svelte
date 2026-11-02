@@ -92,7 +92,7 @@
         type="submit"
         disabled={!title.trim() || saving}
       >
-        {saving ? "Creating…" : "Create"}
+        {saving ? "Saving…" : "Save"}
       </button>
     </div>
   </form>

@@ -761,7 +761,7 @@
 
 .atlas-watchlist__dialog.is-compact {
   width: min(440px, calc(100vw - 32px));
-  height: auto;
+  height: fit-content;
   max-height: min(680px, calc(100vh - 32px));
 }
 
@@ -1278,8 +1278,8 @@
   z-index: 3;
   top: 0;
   right: 6px;
-  bottom: 0;
   left: 20px;
+  height: 28px;
   display: grid;
   grid-template-columns: var(--atlas-watchlist-columns);
   gap: 6px;
@@ -1452,18 +1452,18 @@
 .atlas-symbol-color-ribbon {
   position: absolute;
   z-index: 1;
-  top: calc(50% - 10px);
+  top: calc(50% - 9px);
   left: 2px;
-  width: 16px;
-  height: 20px;
+  width: 14px;
+  height: 18px;
 }
 
 .atlas-symbol-color-ribbon__button {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 16px;
-  height: 20px;
+  width: 14px;
+  height: 18px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -1478,8 +1478,8 @@
 
 .atlas-symbol-color-ribbon .atlas-color-ribbon {
   display: block;
-  width: 16px;
-  height: 20px;
+  width: 14px;
+  height: 18px;
 }
 
 .atlas-symbol-color-ribbon.is-empty .atlas-color-ribbon {
