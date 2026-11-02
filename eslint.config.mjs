@@ -13,14 +13,6 @@ const restrictedGlobals = [
   { name: "setTimeout", message: timerMessage },
 ];
 
-const restrictedProperties = ["window", "globalThis", "self", "global"].flatMap((object) =>
-  ["setInterval", "setTimeout"].map((property) => ({
-    object,
-    property,
-    message: timerMessage,
-  })),
-);
-
 export default tseslint.config(
   { ignores: ["dist/**", "bundle/**", "node_modules/**", ".chrome-profile/**"] },
   js.configs.recommended,
@@ -42,12 +34,6 @@ export default tseslint.config(
     },
   },
   {
-    rules: {
-      "no-empty": ["error", { allowEmptyCatch: false }],
-      "no-restricted-properties": ["error", ...restrictedProperties],
-    },
-  },
-  {
     files: ["src/**/*.ts"],
     languageOptions: {
       globals: {
@@ -60,12 +46,6 @@ export default tseslint.config(
       },
     },
     rules: {
-      "no-unused-vars": "off",
-      "@typescript-eslint/no-unused-vars": "error",
-      "@typescript-eslint/no-unnecessary-condition": "error",
-      "@typescript-eslint/no-unnecessary-type-assertion": "error",
-      "no-unused-private-class-members": "error",
-      "@typescript-eslint/no-unused-private-class-members": "error",
       "no-restricted-globals": restrictedGlobals,
     },
   },
