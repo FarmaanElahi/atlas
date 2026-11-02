@@ -1273,13 +1273,15 @@
 }
 
 .atlas-watchlist__columns {
+  position: relative;
+  z-index: 2;
   display: grid;
   grid-template-columns: var(--atlas-watchlist-columns);
   flex: 0 0 auto;
   align-items: center;
   gap: 6px;
   height: 28px;
-  padding: 0 0 0 20px;
+  padding: 0 6px 0 20px;
   border-bottom: 1px solid var(--atlas-border);
   color: var(--atlas-muted);
   font: 500 12px/1 var(--atlas-font);
@@ -1301,7 +1303,7 @@
   top: 0;
   right: -6px;
   bottom: 0;
-  width: 7px;
+  width: 9px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -1309,9 +1311,29 @@
   touch-action: none;
 }
 
+.atlas-watchlist__column-resizer::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  left: 50%;
+  width: 1px;
+  height: calc(100vh - 5px);
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--atlas-muted) 34%, transparent);
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+.atlas-watchlist__column-resizer:hover::before,
+.atlas-watchlist__column-resizer:focus-visible::before {
+  width: 2px;
+  background: var(--atlas-accent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--atlas-accent) 30%, transparent);
+}
+
 .atlas-watchlist__column-resizer:hover,
 .atlas-watchlist__column-resizer:focus-visible {
-  background: color-mix(in srgb, var(--atlas-accent) 45%, transparent);
+  background: color-mix(in srgb, var(--atlas-accent) 12%, transparent);
   outline: none;
 }
 
@@ -1394,8 +1416,8 @@
   align-items: center;
   gap: 6px;
   width: 100%;
-  height: 36px;
-  padding: 0 0 0 20px;
+  height: 32px;
+  padding: 0 6px 0 20px;
   border: 0;
   border-left: 2px solid transparent;
   background: transparent;
@@ -1577,6 +1599,7 @@
 
 .atlas-watchlist__name {
   overflow: hidden;
+  font-weight: 400;
   text-overflow: ellipsis;
   white-space: nowrap;
 }

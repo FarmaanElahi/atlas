@@ -281,6 +281,9 @@ boundary updates the table immediately but writes the new widths through
 Pointer movement and scrolling never write to storage. They persist across
 reloads. Hidden columns keep their stored widths for when they return.
 
+Column boundaries show a full-height guide line through the table. The line
+turns into a thicker accent line when its header grab area is hovered or focused.
+
 Turnover is computed in the UI because the host quote API has no turnover field:
 `HLC3 × volume / 10,000,000`, where `HLC3 = (high + low + last) / 3`. The value is
 shown as a plain number in crores with one decimal. The column header is `T`.
