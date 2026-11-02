@@ -1,11 +1,16 @@
 import { bootstrapTradingView } from "../core/bootstrap";
 import { installFindWidgetBarDiscovery } from "../core/components/widget-bar/find-widget-bar";
 import { WidgetBar } from "../core/components/widget-bar/widgetbar";
+import { onChartWidget } from "../core/patch/tradingview";
 import { Symbols } from "../core/lib/symbols/symbols";
-import { Watchlist } from "../core/lib/watchlist/watchlist";
+import { WatchList } from "../core/lib/watchlist/watchlist";
 
-window.atlasSymbols = new Symbols();
-window.atlasWatchlist = new Watchlist();
+bootstrapTradingView();
+
+onChartWidget((widget) => {
+  window.atlasWatchlist = new WatchList(widget);
+  window.atlasSymbols = new Symbols(widget);
+});
+
 window.atlasWidgetBar = new WidgetBar();
 installFindWidgetBarDiscovery();
-bootstrapTradingView();

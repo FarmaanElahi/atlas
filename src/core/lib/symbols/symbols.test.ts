@@ -1,27 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-
-const chartHook = vi.hoisted(() => ({
-  current: null as ((widget: any) => void) | null,
-}));
-
-vi.mock("../../patch/tradingview", () => ({
-  onChartWidget: (hook: (widget: any) => void) => {
-    chartHook.current = hook;
-    return () => {};
-  },
-}));
+import { describe, expect, it, vi } from "vitest";
 
 import { Symbols } from "./symbols";
-
-function trigger(widget: any): void {
-  chartHook.current?.(widget);
-}
-
 describe("Symbols", () => {
-  beforeEach(() => {
-    chartHook.current = null;
-  });
-
   it("resolves through the host datafeed", async () => {
     const resolveSymbol = vi.fn((symbol: string, onResolve: (info: any) => void) => {
       onResolve({
@@ -32,8 +12,7 @@ describe("Symbols", () => {
       });
     });
 
-    const symbols = new Symbols();
-    trigger({ _options: { datafeed: { resolveSymbol } } });
+    const symbols = new Symbols({ _options: { datafeed: { resolveSymbol } } } as any);
 
     const result = await symbols.resolve("NSEE2885:RELIANCE");
 
@@ -53,8 +32,7 @@ describe("Symbols", () => {
       onError();
     });
 
-    const symbols = new Symbols();
-    trigger({ _options: { datafeed: { resolveSymbol } } });
+    const symbols = new Symbols({ _options: { datafeed: { resolveSymbol } } } as any);
 
     const result = await symbols.resolve("NSEE1134:APOLLO MICRO SYSTEMS");
 
@@ -73,8 +51,7 @@ describe("Symbols", () => {
       onResolve({ name: symbol, ticker: symbol, description: "" });
     });
 
-    const symbols = new Symbols();
-    trigger({ _options: { datafeed: { resolveSymbol } } });
+    const symbols = new Symbols({ _options: { datafeed: { resolveSymbol } } } as any);
 
     const results = await symbols.resolveMany(["A", "A", "B"]);
 
@@ -87,8 +64,7 @@ describe("Symbols", () => {
       onResolve({ name: "GERMAN", ticker: "NSEE766:GERMAN", description: "" });
     });
 
-    const symbols = new Symbols();
-    trigger({ _options: { datafeed: { resolveSymbol } } });
+    const symbols = new Symbols({ _options: { datafeed: { resolveSymbol } } } as any);
 
     const input = "NSEE766:GERMAN ";
     const [result] = await symbols.resolveMany([input]);
@@ -100,8 +76,7 @@ describe("Symbols", () => {
   });
 
   it("returns an empty result for an empty input", async () => {
-    const symbols = new Symbols();
-    trigger({});
+    const symbols = new Symbols({} as any);
 
     expect(await symbols.resolveMany([])).toEqual([]);
     const [blank] = await symbols.resolveMany(["   "]);
@@ -114,8 +89,7 @@ describe("Symbols", () => {
       onResolve(null);
     });
 
-    const symbols = new Symbols();
-    trigger({ _options: { datafeed: { resolveSymbol } } });
+    const symbols = new Symbols({ _options: { datafeed: { resolveSymbol } } } as any);
 
     const result = await symbols.resolve("A");
     expect(result.resolved).toBe(false);
@@ -127,8 +101,7 @@ describe("Symbols", () => {
       onResolve({ name: "A", ticker: "A", description: "", logo_urls: "https://logo" });
     });
 
-    const symbols = new Symbols();
-    trigger({ _options: { datafeed: { resolveSymbol } } });
+    const symbols = new Symbols({ _options: { datafeed: { resolveSymbol } } } as any);
 
     expect((await symbols.resolve("A")).logoUrl).toBe("https://logo");
   });
@@ -143,8 +116,7 @@ describe("Symbols", () => {
       });
     });
 
-    const symbols = new Symbols();
-    trigger({ _options: { datafeed: { resolveSymbol } } });
+    const symbols = new Symbols({ _options: { datafeed: { resolveSymbol } } } as any);
 
     expect((await symbols.resolve("A")).logoUrl).toBe("https://logo");
   });
@@ -154,8 +126,7 @@ describe("Symbols", () => {
       throw new Error("bad symbol");
     });
 
-    const symbols = new Symbols();
-    trigger({ _options: { datafeed: { resolveSymbol } } });
+    const symbols = new Symbols({ _options: { datafeed: { resolveSymbol } } } as any);
 
     const result = await symbols.resolve("BROKEN");
 
@@ -185,8 +156,7 @@ describe("Symbols", () => {
       });
     };
 
-    const symbols = new Symbols();
-    trigger({ _options: { datafeed: { resolveSymbol } } });
+    const symbols = new Symbols({ _options: { datafeed: { resolveSymbol } } } as any);
 
     const results = await symbols.resolveMany(["A", "B", "C"]);
 
@@ -199,8 +169,7 @@ describe("Symbols", () => {
       onResolve({ name: "A", ticker: "A", description: "" });
     });
 
-    const symbols = new Symbols();
-    trigger({ options: { datafeed: { resolveSymbol } } });
+    const symbols = new Symbols({ options: { datafeed: { resolveSymbol } } } as any);
 
     expect((await symbols.resolve("A")).resolved).toBe(true);
   });
@@ -210,15 +179,13 @@ describe("Symbols", () => {
       onResolve({ name: "A", ticker: "A", description: "" });
     });
 
-    const symbols = new Symbols();
-    trigger({ datafeed: { resolveSymbol } });
+    const symbols = new Symbols({ datafeed: { resolveSymbol } } as any);
 
     expect((await symbols.resolve("A")).resolved).toBe(true);
   });
 
   it("falls back when no datafeed is available", async () => {
-    const symbols = new Symbols();
-    trigger({});
+    const symbols = new Symbols({} as any);
 
     const result = await symbols.resolve("NSE:RELIANCE");
 

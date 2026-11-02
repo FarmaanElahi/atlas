@@ -1,20 +1,15 @@
 import type { ChartWidget, Datafeed } from "../../../../types/chart";
-import { onChartWidget } from "../../patch/tradingview";
 
 /** Host datafeed proxy exposed at `window.atlasSymbols`. */
 export class Symbols {
-  private readonly datafeed: Promise<Datafeed | null>;
+  private readonly datafeed: Datafeed | null;
 
-  constructor() {
-    this.datafeed = new Promise((resolve) => {
-      onChartWidget((widget) => {
-        resolve(readDatafeed(widget));
-      });
-    });
+  constructor(widget: ChartWidget) {
+    this.datafeed = readDatafeed(widget);
   }
 
   async resolve(symbol: string) {
-    const datafeed = await this.datafeed;
+    const datafeed = this.datafeed;
     if (!datafeed) return this.fallback(symbol);
 
     const info = await new Promise<any>((resolve) => {

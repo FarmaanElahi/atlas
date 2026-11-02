@@ -1,10 +1,10 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import type { Watchlist } from "../../lib/watchlist/watchlist";
+  import type { WatchList } from "../../lib/watchlist/watchlist";
 
   interface Props {
     title: string;
-    lists: Awaited<ReturnType<Watchlist["getAllLists"]>>;
+    lists: Awaited<ReturnType<WatchList["getAllLists"]>>;
     activeId: string | null;
     menuOpen: boolean;
     disabled: boolean;

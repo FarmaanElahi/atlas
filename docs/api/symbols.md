@@ -14,7 +14,8 @@ render them: display name, ticker key, description, and logo. It wraps the host
 datafeed's `resolveSymbol` so the Watchlist, Quotes (PR2), and Search (PR4) use
 one resolution path.
 
-It is a `Symbols` class instance at `window.atlasSymbols`.
+It is a `Symbols` class instance at `window.atlasSymbols`, injected once the
+chart widget is ready.
 
 ## Host assumptions
 

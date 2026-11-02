@@ -16,7 +16,8 @@ page. It does not own list contents, ids, or active-list state.
 PR1 is read-only. Writes, combo definitions, favorites, and color mutations are
 PR3/PR4 work and are not exposed by this class yet.
 
-The API is a `Watchlist` class instance at `window.atlasWatchlist`.
+The API is a `WatchList` class instance at `window.atlasWatchlist`, injected
+once the chart widget is ready.
 
 ## Host assumptions
 

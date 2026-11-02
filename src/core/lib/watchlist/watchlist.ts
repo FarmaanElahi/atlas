@@ -1,26 +1,11 @@
-import type { HostWatchlist } from "../../../../types/chart";
-import { onChartWidget } from "../../patch/tradingview";
+import type { ChartWidget, HostWatchlist } from "../../../../types/chart";
 
-/** Host-read API exposed at `window.atlasWatchlist`. */
-export class Watchlist {
+/** Host-read API exposed at `window.atlasWatchlist` once the chart is ready. */
+export class WatchList {
   private readonly hostWatchlist: Promise<HostWatchlist | null>;
 
-  constructor() {
-    this.hostWatchlist = new Promise((resolve) => {
-      onChartWidget(async (widget) => {
-        try {
-          if (typeof widget.watchList !== "function") {
-            resolve(null);
-            return;
-          }
-
-          resolve(await widget.watchList());
-        } catch (error) {
-          console.warn("[atlas:watchlist] Host watchlist is unavailable", error);
-          resolve(null);
-        }
-      });
-    });
+  constructor(widget: ChartWidget) {
+    this.hostWatchlist = Promise.resolve(widget.watchList?.() ?? null);
   }
 
   async getAllLists() {
@@ -63,7 +48,7 @@ export class Watchlist {
   private snapshotFor(
     listId: string,
     host: HostWatchlist | null,
-    lists: ReturnType<Watchlist["hostLists"]>,
+    lists: ReturnType<WatchList["hostLists"]>,
   ) {
     const symbols = host?.getList(listId) ?? null;
     const summary = lists[listId];

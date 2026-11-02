@@ -1,15 +1,15 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
-  import type { Watchlist } from "../../lib/watchlist/watchlist";
+  import type { WatchList } from "../../lib/watchlist/watchlist";
   import WatchlistHeader from "./WatchlistHeader.svelte";
   import WatchlistTable from "./WatchlistTable.svelte";
   import type { WatchlistRow, WatchlistStatus } from "./types";
 
   let root: HTMLDivElement;
-  let lists = $state<Awaited<ReturnType<Watchlist["getAllLists"]>>>({});
+  let lists = $state<Awaited<ReturnType<WatchList["getAllLists"]>>>({});
   let activeId = $state<string | null>(null);
-  let snapshot = $state<Awaited<ReturnType<Watchlist["getList"]>>>(null);
+  let snapshot = $state<Awaited<ReturnType<WatchList["getList"]>>>(null);
   let loading = $state(true);
   let error = $state("");
   let menuOpen = $state(false);
@@ -33,7 +33,7 @@
           : "empty",
   );
 
-  function api(): Watchlist | null {
+  function api(): WatchList | null {
     return window.atlasWatchlist ?? null;
   }
 
@@ -56,7 +56,7 @@
   }
 
   function buildRows(
-    list: Awaited<ReturnType<Watchlist["getList"]>>,
+    list: Awaited<ReturnType<WatchList["getList"]>>,
     collapsed: SvelteSet<string>,
   ): WatchlistRow[] {
     if (!list) return [];

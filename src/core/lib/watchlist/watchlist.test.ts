@@ -1,17 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-const chartHook = vi.hoisted(() => ({
-  current: null as ((widget: any) => void) | null,
-}));
-
-vi.mock("../../patch/tradingview", () => ({
-  onChartWidget: (hook: (widget: any) => void) => {
-    chartHook.current = hook;
-    return () => {};
-  },
-}));
-
-import { Watchlist } from "./watchlist";
+import { WatchList } from "./watchlist";
 
 function createHost() {
   const lists: Record<string, { id: string; title: string; symbols: string[] }> = {
@@ -31,19 +20,10 @@ function createHost() {
   };
 }
 
-function trigger(widget: any): void {
-  chartHook.current?.(widget);
-}
-
 describe("Watchlist", () => {
-  beforeEach(() => {
-    chartHook.current = null;
-  });
-
   it("reads host lists through one collection", async () => {
     const host = createHost();
-    const watchlist = new Watchlist();
-    trigger({ watchList: async () => host });
+    const watchlist = new WatchList({ watchList: async () => host } as any);
 
     const lists = await watchlist.getAllLists();
 
@@ -54,8 +34,7 @@ describe("Watchlist", () => {
 
   it("reads symbols for a host list", async () => {
     const host = createHost();
-    const watchlist = new Watchlist();
-    trigger({ watchList: async () => host });
+    const watchlist = new WatchList({ watchList: async () => host } as any);
 
     const normal = await watchlist.getList("default");
     const red = await watchlist.getList("red");
@@ -66,8 +45,7 @@ describe("Watchlist", () => {
 
   it("uses the host active list when no id is passed", async () => {
     const host = createHost();
-    const watchlist = new Watchlist();
-    trigger({ watchList: async () => host });
+    const watchlist = new WatchList({ watchList: async () => host } as any);
 
     expect(await watchlist.getActiveListId()).toBe("default");
     const active = await watchlist.getList();
@@ -78,8 +56,7 @@ describe("Watchlist", () => {
   it("does not substitute the first list when the host active id is outside the map", async () => {
     const host = createHost();
     host.getActiveListId.mockReturnValue("hot");
-    const watchlist = new Watchlist();
-    trigger({ watchList: async () => host });
+    const watchlist = new WatchList({ watchList: async () => host } as any);
 
     const activeId = await watchlist.getActiveListId();
     expect(activeId).toBe("hot");
@@ -88,8 +65,7 @@ describe("Watchlist", () => {
 
   it("returns null for an unknown list", async () => {
     const host = createHost();
-    const watchlist = new Watchlist();
-    trigger({ watchList: async () => host });
+    const watchlist = new WatchList({ watchList: async () => host } as any);
 
     expect(await watchlist.getList("missing")).toBeNull();
   });
@@ -99,8 +75,7 @@ describe("Watchlist", () => {
     host.getAllLists.mockReturnValue({
       123: { id: 123, title: "Numeric", symbols: [] },
     } as any);
-    const watchlist = new Watchlist();
-    trigger({ watchList: async () => host });
+    const watchlist = new WatchList({ watchList: async () => host } as any);
 
     const lists = await watchlist.getAllLists();
     expect(lists["123"]?.id).toBe("123");
@@ -109,8 +84,7 @@ describe("Watchlist", () => {
 
   it("switches the host active list", async () => {
     const host = createHost();
-    const watchlist = new Watchlist();
-    trigger({ watchList: async () => host });
+    const watchlist = new WatchList({ watchList: async () => host } as any);
 
     await watchlist.setActiveList("red");
 
@@ -120,8 +94,7 @@ describe("Watchlist", () => {
   it("returns null for a missing id when the host returns an empty array", async () => {
     const host = createHost();
     host.getList.mockReturnValue([]);
-    const watchlist = new Watchlist();
-    trigger({ watchList: async () => host });
+    const watchlist = new WatchList({ watchList: async () => host } as any);
 
     expect(await watchlist.getList("missing")).toBeNull();
   });
