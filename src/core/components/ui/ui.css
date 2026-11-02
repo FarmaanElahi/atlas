@@ -315,7 +315,7 @@
   gap: 4px;
   max-width: 100%;
   height: 30px;
-  padding: 0 6px;
+  padding: 0 10px;
   border: 0;
   border-radius: 4px;
   background: transparent;
@@ -1255,7 +1255,7 @@
 }
 
 .atlas-watchlist__favorite-initial {
-  font: 600 9px/1 var(--atlas-font);
+  font: 600 10px/1 var(--atlas-font);
 }
 
 .atlas-watchlist__body {
@@ -1297,7 +1297,7 @@
   right: -3px;
   bottom: 0;
   width: 1px;
-  background: color-mix(in srgb, var(--atlas-fg) 22%, transparent);
+  background: transparent;
 }
 
 .atlas-watchlist__grid-line.is-active {
