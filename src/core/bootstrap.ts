@@ -4,14 +4,12 @@ import { onChartWidget, installTradingViewCapture } from "./patch/tradingview";
 import { Symbols } from "./lib/symbols/symbols";
 import { WatchList } from "./lib/watchlist/watchlist";
 
-export function bootstrapTradingView() {
-  installTradingViewCapture();
+installTradingViewCapture();
 
-  onChartWidget((widget) => {
-    window.atlasWatchlist = new WatchList(widget);
-    window.atlasSymbols = new Symbols(widget);
-  });
+onChartWidget((widget) => {
+  window.atlasWatchlist = new WatchList(widget);
+  window.atlasSymbols = new Symbols(widget);
+});
 
-  window.atlasWidgetBar = new WidgetBar();
-  installFindWidgetBarDiscovery();
-}
+window.atlasWidgetBar = new WidgetBar();
+installFindWidgetBarDiscovery();

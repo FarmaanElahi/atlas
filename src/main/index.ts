@@ -1,3 +1,1 @@
-import { bootstrapTradingView } from "../core/bootstrap";
-
-bootstrapTradingView();
+import "../core/bootstrap";

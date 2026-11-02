@@ -96,9 +96,9 @@ create a bar.
 
 ## Boot and attach
 
-1. `main.js` runs in the MAIN world at `document_start` and calls
-   `bootstrapTradingView()`.
-2. `bootstrapTradingView()` wraps `TradingView.widget` and publishes the first
+1. `main.js` runs in the MAIN world at `document_start` and imports
+   `core/bootstrap`.
+2. Importing the bootstrap wraps `TradingView.widget` and publishes the first
    constructed widget that exposes `widgetbar()` at `window.__atlas_tv`.
 3. It registers a ready hook that injects `window.atlasWatchlist` and
    `window.atlasSymbols`, creates the `WidgetBar` controller, installs
