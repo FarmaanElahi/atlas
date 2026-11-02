@@ -68,7 +68,7 @@ describe("Symbols", () => {
     });
   });
 
-  it("deduplicates host calls for repeated keys", async () => {
+  it("calls the host once per input symbol", async () => {
     const resolveSymbol = vi.fn((symbol: string, onResolve: (info: any) => void) => {
       onResolve({ name: symbol, ticker: symbol, description: "" });
     });
@@ -79,26 +79,10 @@ describe("Symbols", () => {
     const results = await symbols.resolveMany(["A", "A", "B"]);
 
     expect(results.map((result) => result.symbol)).toEqual(["A", "A", "B"]);
-    expect(resolveSymbol).toHaveBeenCalledTimes(2);
+    expect(resolveSymbol).toHaveBeenCalledTimes(3);
   });
 
-  it("deduplicates different raw keys that trim to the same host key", async () => {
-    const resolveSymbol = vi.fn((symbol: string, onResolve: (info: any) => void) => {
-      onResolve({ name: symbol, ticker: symbol, description: "" });
-    });
-
-    const symbols = new Symbols();
-    trigger({ _options: { datafeed: { resolveSymbol } } });
-
-    const results = await symbols.resolveMany(["A", "A ", " A"]);
-
-    expect(results.map((result) => result.symbol)).toEqual(["A", "A ", " A"]);
-    expect(results.every((result) => result.resolved)).toBe(true);
-    expect(resolveSymbol).toHaveBeenCalledTimes(1);
-    expect(resolveSymbol).toHaveBeenCalledWith("A", expect.any(Function), expect.any(Function));
-  });
-
-  it("preserves the exact input key while resolving the trimmed key", async () => {
+  it("passes the exact input key to the host", async () => {
     const resolveSymbol = vi.fn((symbol: string, onResolve: (info: any) => void) => {
       onResolve({ name: "GERMAN", ticker: "NSEE766:GERMAN", description: "" });
     });
@@ -112,11 +96,7 @@ describe("Symbols", () => {
     expect(result?.symbol).toBe(input);
     expect(result?.resolved).toBe(true);
     expect(result?.name).toBe("GERMAN");
-    expect(resolveSymbol).toHaveBeenCalledWith(
-      "NSEE766:GERMAN",
-      expect.any(Function),
-      expect.any(Function),
-    );
+    expect(resolveSymbol).toHaveBeenCalledWith(input, expect.any(Function), expect.any(Function));
   });
 
   it("returns an empty result for an empty input", async () => {
@@ -183,7 +163,7 @@ describe("Symbols", () => {
     expect(result.name).toBe("BROKEN");
   });
 
-  it("issues one host batch for many results", async () => {
+  it("lets the host batch many results", async () => {
     const flushes: string[][] = [];
     const pending = new Map<string, (info: any) => void>();
     let scheduled = false;

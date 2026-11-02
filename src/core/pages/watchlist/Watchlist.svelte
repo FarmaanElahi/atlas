@@ -1,7 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
-  import type { ResolvedSymbol } from "../../../../types/symbols";
   import type {
     ListSnapshot,
     ListSummary,
@@ -19,16 +18,14 @@
   let loading = $state(true);
   let error = $state("");
   let menuOpen = $state(false);
-  let failedLogos = $state<Record<string, boolean>>({});
   let activeSymbol = $state<string | null>(null);
-  const resolvedBySymbol = new SvelteMap<string, ResolvedSymbol>();
 
   const collapsedByList = new SvelteMap<string, SvelteSet<string>>();
   const emptyCollapsed = new SvelteSet<string>();
   let generation = 0;
   let chartCleanup: (() => void) | null = null;
 
-  let rows = $derived(buildRows(snapshot, resolvedBySymbol, collapsedFor(snapshot?.id ?? null)));
+  let rows = $derived(buildRows(snapshot, collapsedFor(snapshot?.id ?? null)));
   let status: WatchlistStatus = $derived(
     error
       ? "error"
@@ -63,11 +60,7 @@
     return set;
   }
 
-  function buildRows(
-    list: ListSnapshot | null,
-    resolved: SvelteMap<string, ResolvedSymbol>,
-    collapsed: SvelteSet<string>,
-  ): WatchlistRow[] {
+  function buildRows(list: ListSnapshot | null, collapsed: SvelteSet<string>): WatchlistRow[] {
     if (!list) return [];
 
     const next: WatchlistRow[] = [];
@@ -84,36 +77,10 @@
         continue;
       }
 
-      next.push({
-        kind: "symbol",
-        symbol: item,
-        resolved: resolved.get(item) ?? null,
-        hidden,
-      });
+      next.push({ kind: "symbol", symbol: item, hidden });
     }
 
     return next;
-  }
-
-  function syncResolved(list: ListSnapshot | null, previousId: string | null): void {
-    if (!list || list.id !== previousId) resolvedBySymbol.clear();
-  }
-
-  async function resolveRows(list: ListSnapshot, gen: number): Promise<void> {
-    const symbolsApi = window.atlasSymbols;
-    if (!symbolsApi) return;
-
-    const pending = [
-      ...new Set(
-        list.symbols.filter((symbol) => !symbol.startsWith("###") && !resolvedBySymbol.has(symbol)),
-      ),
-    ];
-    if (!pending.length) return;
-
-    const resolved = await symbolsApi.resolveMany(pending);
-    if (gen !== generation || snapshot?.id !== list.id) return;
-
-    for (const item of resolved) resolvedBySymbol.set(item.symbol, item);
   }
 
   function toggleSection(key: string): void {
@@ -123,10 +90,6 @@
     const collapsed = collapseSet(listId);
     if (collapsed.has(key)) collapsed.delete(key);
     else collapsed.add(key);
-  }
-
-  function markLogoFailed(symbol: string): void {
-    failedLogos = { ...failedLogos, [symbol]: true };
   }
 
   function readChartSymbol(): string | null {
@@ -140,17 +103,12 @@
     }
   }
 
-  function applyPage(data: WatchlistPageData, gen: number): void {
-    const previousId = snapshot?.id ?? null;
-
+  function applyPage(data: WatchlistPageData): void {
     lists = data.lists;
     activeId = data.activeId;
     snapshot = data.snapshot;
     activeSymbol = readChartSymbol();
     loading = false;
-    syncResolved(data.snapshot, previousId);
-
-    if (data.snapshot) void resolveRows(data.snapshot, gen);
   }
 
   async function loadPage(expectedId?: string): Promise<void> {
@@ -175,7 +133,7 @@
       }
 
       error = "";
-      applyPage(data, gen);
+      applyPage(data);
     } catch (reason) {
       if (gen !== generation) return;
       loading = false;
@@ -296,9 +254,7 @@
       {error}
       {rows}
       {activeSymbol}
-      logoFailures={failedLogos}
       onSelectSymbol={selectSymbol}
-      onLogoError={markLogoFailed}
       onToggleSection={toggleSection}
     />
   </div>

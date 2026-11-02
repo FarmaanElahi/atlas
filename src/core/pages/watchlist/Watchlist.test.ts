@@ -51,30 +51,29 @@ function createChart(activeSymbol: string | null = null) {
   };
 }
 
-function resolvedSymbols(symbols: string[]) {
-  return symbols.map((symbol) => ({
+function resolved(symbol: string, ticker = symbol) {
+  return {
     symbol,
     name: symbol,
-    ticker: symbol,
+    ticker,
     description: "",
     logoUrl: null,
     resolved: true,
-  }));
+  };
 }
 
 async function render(
   options: {
     chartSymbol?: string | null;
     aSymbols?: string[];
-    resolveMany?: ReturnType<typeof vi.fn>;
+    resolve?: ReturnType<typeof vi.fn>;
   } = {},
 ): Promise<HTMLDivElement> {
   const { api } = createApi(options.aSymbols);
   const chart = createChart(options.chartSymbol ?? null);
   window.atlasWatchlist = api;
   window.atlasSymbols = {
-    resolveMany:
-      options.resolveMany ?? vi.fn(async (symbols: string[]) => resolvedSymbols(symbols)),
+    resolve: options.resolve ?? vi.fn(async (symbol: string) => resolved(symbol)),
   } as any;
   window.__atlas_tv = { activeChart: () => chart } as any;
 
@@ -186,29 +185,20 @@ describe("Watchlist page", () => {
     );
   });
 
-  it("selects only the first ticker fallback match", async () => {
-    const resolveMany = vi.fn(async (symbols: string[]) =>
-      symbols.map((symbol) => ({
-        symbol,
-        name: symbol,
-        ticker: "SHARED",
-        description: "",
-        logoUrl: null,
-        resolved: true,
-      })),
-    );
-    const root = await render({
-      chartSymbol: "SHARED",
-      aSymbols: ["B", "C"],
-      resolveMany,
-    });
+  it("lets each row resolve its own symbol", async () => {
+    const resolve = vi.fn(async (symbol: string) => ({
+      ...resolved(symbol),
+      name: `Name ${symbol}`,
+    }));
+    const root = await render({ aSymbols: ["A", "B"], resolve });
     await vi.waitFor(() => {
       expect(root.querySelectorAll(".atlas-watchlist__row")).toHaveLength(2);
+      expect(root.textContent).toContain("Name A");
+      expect(root.textContent).toContain("Name B");
     });
 
-    const selected = [...root.querySelectorAll(".atlas-watchlist__row.is-selected")];
-    expect(selected).toHaveLength(1);
-    expect(selected[0]?.getAttribute("data-symbol")).toBe("B");
+    expect(resolve).toHaveBeenCalledWith("A");
+    expect(resolve).toHaveBeenCalledWith("B");
   });
 
   it("navigates rows with Home, End, and arrow keys", async () => {
@@ -253,22 +243,6 @@ describe("Watchlist page", () => {
     await tick();
 
     expect(root.querySelector(".atlas-watchlist__menu")).toBeNull();
-  });
-
-  it("keeps resolved rows when reopening the menu", async () => {
-    const resolveMany = vi.fn(async (symbols: string[]) => resolvedSymbols(symbols));
-    const root = await render({ resolveMany });
-    await vi.waitFor(() => {
-      expect(resolveMany).toHaveBeenCalledTimes(1);
-    });
-
-    await openMenu(root);
-    await vi.waitFor(() => {
-      expect((window.atlasWatchlist as any)?.getPageData).toHaveBeenCalledTimes(2);
-    });
-    await tick();
-
-    expect(resolveMany).toHaveBeenCalledTimes(1);
   });
 
   it("ignores a stale page-load rejection after switching lists", async () => {

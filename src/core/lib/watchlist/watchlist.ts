@@ -20,7 +20,7 @@ export class Watchlist implements WatchlistApi {
             return;
           }
 
-          resolve((await widget.watchList()) ?? null);
+          resolve(await widget.watchList());
         } catch (error) {
           console.warn("[atlas:watchlist] Host watchlist is unavailable", error);
           resolve(null);

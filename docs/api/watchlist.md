@@ -60,8 +60,8 @@ Every row is resolved through the global Symbols API (`window.atlasSymbols`),
 which wraps the host datafeed's `resolveSymbol`. The display name is
 `symbolInfo.name`; the logo comes from the resolved symbol's `logo_urls`; the
 quote key is `symbolInfo.ticker` (falling back to `symbolInfo.name` when the host
-omits it). Dedup uses raw host symbol IDs, before resolution. The host datafeed
-caches resolutions; the Symbols API keeps no second cache.
+omits it). Each row resolves its own raw host symbol. The host datafeed caches
+and batches resolutions; the Symbols API keeps no second cache.
 
 A failed resolution keeps the raw host symbol as plain text, with no logo and no
 quote. It is still one row; it is not dropped or turned into an error state.

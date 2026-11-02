@@ -1,7 +1,5 @@
-import type { ResolvedSymbol } from "../../../../types/symbols";
+export type WatchlistStatus = "loading" | "ready" | "empty" | "no-active" | "error";
 
 export type WatchlistRow =
   | { kind: "section"; key: string; title: string; collapsed: boolean }
-  | { kind: "symbol"; symbol: string; resolved: ResolvedSymbol | null; hidden?: boolean };
-
-export type WatchlistStatus = "loading" | "ready" | "empty" | "no-active" | "error";
+  | { kind: "symbol"; symbol: string; hidden: boolean };

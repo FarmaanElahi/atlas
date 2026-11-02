@@ -8,46 +8,17 @@
     error: string;
     rows: WatchlistRow[];
     activeSymbol: string | null;
-    logoFailures: Record<string, boolean>;
     onSelectSymbol: (symbol: string) => void;
-    onLogoError: (symbol: string) => void;
     onToggleSection: (key: string) => void;
   }
 
-  let {
-    status,
-    error,
-    rows,
-    activeSymbol,
-    logoFailures,
-    onSelectSymbol,
-    onLogoError,
-    onToggleSection,
-  }: Props = $props();
+  let { status, error, rows, activeSymbol, onSelectSymbol, onToggleSection }: Props = $props();
 
   // Index keys tolerate duplicate host sections/symbols. PR2 can switch to
   // stable occurrence keys when quote rows gain local state.
   function rowKey(row: WatchlistRow, index: number): string {
     return row.kind === "section" ? `s:${index}:${row.key}` : `r:${index}:${row.symbol}`;
   }
-
-  function selectedRowIndex(list: WatchlistRow[], active: string | null): number {
-    if (!active) return -1;
-
-    const current = active.trim();
-    const raw = list.findIndex(
-      (row) => row.kind === "symbol" && (row.symbol === active || row.symbol.trim() === current),
-    );
-    if (raw >= 0) return raw;
-
-    return list.findIndex((row) => {
-      if (row.kind !== "symbol") return false;
-      const ticker = row.resolved?.ticker;
-      return !!ticker && (ticker === active || ticker.trim() === current);
-    });
-  }
-
-  let selectedIndex = $derived(selectedRowIndex(rows, activeSymbol));
 
   function navigate(event: KeyboardEvent): void {
     if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
@@ -107,11 +78,8 @@
           {:else if !row.hidden}
             <WatchlistRowView
               symbol={row.symbol}
-              resolved={row.resolved}
-              selected={index === selectedIndex}
-              logoFailed={!!logoFailures[row.symbol]}
+              {activeSymbol}
               onSelect={onSelectSymbol}
-              {onLogoError}
               onNavigate={navigate}
             />
           {/if}

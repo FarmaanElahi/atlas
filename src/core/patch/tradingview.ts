@@ -1,8 +1,10 @@
+import type { ChartWidget } from "../../../types/chart";
+
 const wrapped = new WeakSet<object>();
 const beforeConstruct = new Set<(options: any) => void>();
-const afterConstruct = new Set<(widget: any) => void>();
+const afterConstruct = new Set<(widget: ChartWidget) => void>();
 let installed = false;
-let readyWidget: Promise<any> | null = null;
+let readyWidget: Promise<ChartWidget> | null = null;
 
 // Hooks run before construction, so they can change the widget options.
 export function onBeforeWidgetConstruct(hook: (options: any) => void) {
@@ -14,7 +16,7 @@ export function onBeforeWidgetConstruct(hook: (options: any) => void) {
 }
 
 // Listeners receive the first chart widget once the chart reports ready.
-export function onChartWidget(hook: (widget: any) => void) {
+export function onChartWidget(hook: (widget: ChartWidget) => void) {
   afterConstruct.add(hook);
   if (window.__atlas_tv) notify(window.__atlas_tv, hook);
 
@@ -23,7 +25,7 @@ export function onChartWidget(hook: (widget: any) => void) {
   };
 }
 
-function notify(widget: any, hook: (widget: any) => void): void {
+function notify(widget: ChartWidget, hook: (widget: ChartWidget) => void): void {
   void whenReady(widget).then((ready) => {
     try {
       hook(ready);
@@ -35,7 +37,7 @@ function notify(widget: any, hook: (widget: any) => void): void {
 
 // The host contract is event-driven: chartReady resolves, or onChartReady calls
 // back. This promise is created once and shared by every consumer.
-function whenReady(widget: any): Promise<any> {
+function whenReady(widget: ChartWidget): Promise<ChartWidget> {
   if (!readyWidget) {
     readyWidget = new Promise((resolve) => {
       const done = () => resolve(widget);
@@ -56,11 +58,8 @@ function whenReady(widget: any): Promise<any> {
 
       if (typeof widget.chartReady === "function") {
         try {
-          const ready = widget.chartReady();
-          if (ready && typeof ready.then === "function") {
-            void ready.then(done, fallback);
-            return;
-          }
+          void widget.chartReady().then(done, fallback);
+          return;
         } catch (error) {
           console.warn("[atlas] chartReady failed; falling back to onChartReady", error);
         }
@@ -78,8 +77,9 @@ function capture(instance: any) {
   if (!instance?.widgetbar) return;
   if (window.__atlas_tv) return;
 
-  window.__atlas_tv = instance;
-  for (const hook of afterConstruct) notify(instance, hook);
+  const widget = instance as ChartWidget;
+  window.__atlas_tv = widget;
+  for (const hook of afterConstruct) notify(widget, hook);
 }
 
 function wrapConstructor(original: any) {

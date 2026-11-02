@@ -2,7 +2,7 @@
 
 Status: **internal v1 (PR1)**
 
-Code: `src/core/lib/symbols/symbols.ts`, `types/symbols.d.ts`.
+Code: `src/core/lib/symbols/symbols.ts`, `types/symbols.d.ts`, `types/chart.d.ts`.
 
 Related: [Watchlist API](watchlist.md), [Atlas architecture](../architecture.md),
 [Glossary](../../GLOSSARY.md).
@@ -27,10 +27,10 @@ It is a `Symbols` class instance at `window.atlasSymbols`.
 
 ## Contract
 
-| Method                 | Behavior                                                                                                                                        |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `resolve(symbol)`      | Resolve one host symbol ID. Returns a resolved symbol or a plain fallback; never rejects for a symbol-level failure.                            |
-| `resolveMany(symbols)` | Resolve host symbol IDs in input order. Duplicate trimmed keys are sent to the host once; each result keeps the exact input string in `symbol`. |
+| Method                 | Behavior                                                                                                                                                                |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `resolve(symbol)`      | Resolve one host symbol ID. Returns a resolved symbol or a plain fallback; never rejects for a symbol-level failure.                                                    |
+| `resolveMany(symbols)` | Resolve host symbol IDs in input order. Calls `resolveSymbol` for each input; the host owns batching and caching. Each result keeps the exact input string in `symbol`. |
 
 The resolved symbol is a data shape, not an API interface:
 
@@ -54,11 +54,12 @@ quote. It does not drop the row or show an error state.
 
 ## Caching
 
-The host datafeed owns resolution caching. The Symbols API keeps no second cache;
-it is a thin batch proxy. Re-resolving a list asks the host again.
+The host datafeed owns resolution caching and batching. The Symbols API keeps
+no second cache and does not deduplicate keys; it is a thin per-symbol proxy.
+Re-resolving a symbol asks the host again.
 
 The host contract requires `resolveSymbol` to call one of its callbacks. If a host
-never calls back, the batch remains pending; there is no timer fallback.
+never calls back, the resolve remains pending; there is no timer fallback.
 
 ## Non-goals for PR1
 

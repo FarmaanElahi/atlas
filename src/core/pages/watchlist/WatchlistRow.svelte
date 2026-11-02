@@ -3,16 +3,41 @@
 
   interface Props {
     symbol: string;
-    resolved: ResolvedSymbol | null;
-    selected: boolean;
-    logoFailed: boolean;
+    activeSymbol: string | null;
     onSelect: (symbol: string) => void;
-    onLogoError: (symbol: string) => void;
     onNavigate: (event: KeyboardEvent) => void;
   }
 
-  let { symbol, resolved, selected, logoFailed, onSelect, onLogoError, onNavigate }: Props =
-    $props();
+  let { symbol, activeSymbol, onSelect, onNavigate }: Props = $props();
+
+  let resolved = $state<ResolvedSymbol | null>(null);
+  let logoFailed = $state(false);
+
+  $effect(() => {
+    const current = symbol;
+    resolved = null;
+    logoFailed = false;
+
+    let cancelled = false;
+    const symbolsApi = window.atlasSymbols;
+    if (!symbolsApi) return;
+
+    void symbolsApi.resolve(current).then((result) => {
+      if (!cancelled) resolved = result;
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  });
+
+  let selected = $derived(
+    !!activeSymbol &&
+      (symbol === activeSymbol ||
+        symbol.trim() === activeSymbol.trim() ||
+        resolved?.ticker === activeSymbol ||
+        resolved?.ticker?.trim() === activeSymbol.trim()),
+  );
 
   function initial(name: string): string {
     const first = Array.from(name.trim())[0] ?? "?";
@@ -36,7 +61,7 @@
       src={resolved.logoUrl}
       alt=""
       loading="lazy"
-      onerror={() => onLogoError(symbol)}
+      onerror={() => (logoFailed = true)}
     />
   {:else}
     <span class="atlas-watchlist__monogram" aria-hidden="true">
