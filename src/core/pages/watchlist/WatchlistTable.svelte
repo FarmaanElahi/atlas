@@ -1,5 +1,6 @@
 <script lang="ts">
   import ColorRibbon from "@atlas/core/components/color-ribbon/ColorRibbon.svelte";
+  import { navigateTableRows } from "@atlas/core/components/table/navigate-rows";
   import {
     DEFAULT_WATCHLIST_SETTINGS,
     type WatchlistColumnKey,
@@ -191,32 +192,14 @@
   }
 
   function navigate(event: KeyboardEvent): void {
-    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+    const next = navigateTableRows(event, {
+      containerSelector: ".atlas-watchlist__rows",
+      rowSelector: ".atlas-watchlist__row",
+    });
+    if (!next) return;
 
-    const button = event.currentTarget as HTMLButtonElement | null;
-    const container = button?.closest(".atlas-watchlist__rows");
-    if (!button || !container) return;
-
-    const buttons = [...container.querySelectorAll<HTMLButtonElement>(".atlas-watchlist__row")];
-    if (!buttons.length) return;
-
-    const current = buttons.indexOf(button);
-    let next = current;
-
-    if (event.key === "ArrowDown")
-      next = current < 0 ? 0 : Math.min(current + 1, buttons.length - 1);
-    else if (event.key === "ArrowUp") next = current <= 0 ? 0 : current - 1;
-    else if (event.key === "Home") next = 0;
-    else if (event.key === "End") next = buttons.length - 1;
-
-    event.preventDefault();
-    event.stopPropagation();
-
-    const nextButton = buttons[next];
-    if (!nextButton) return;
-    nextButton.focus();
-
-    const symbol = nextButton.dataset.symbol;
+    next.focus();
+    const symbol = next.dataset.symbol;
     if (symbol) onSelectSymbol(symbol);
   }
 </script>

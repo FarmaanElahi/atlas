@@ -1899,9 +1899,232 @@
   height: 14px;
 }
 
+.atlas-page.atlas-earnings {
+  --atlas-earnings-row-hover: color-mix(in srgb, var(--atlas-fg) 8%, var(--atlas-bg));
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+
+[data-atlas-theme="dark"] .atlas-page.atlas-earnings {
+  --atlas-fg: #b8b8b8;
+  --atlas-muted: #8c8c8c;
+  --atlas-up: #22ab94;
+  --atlas-down: #f23645;
+}
+
+[data-atlas-theme="light"] .atlas-page.atlas-earnings {
+  --atlas-fg: #000000;
+  --atlas-muted: #707070;
+  --atlas-up: #22ab94;
+  --atlas-down: #f23645;
+}
+
+.atlas-earnings__header {
+  padding: 0 8px;
+}
+
+.atlas-earnings__title {
+  overflow: hidden;
+  color: var(--atlas-fg);
+  font: 600 14px/1 var(--atlas-font);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.atlas-earnings__refresh.is-spinning svg {
+  animation: atlas-earnings-spin 700ms linear infinite;
+}
+
+@keyframes atlas-earnings-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.atlas-earnings__filter {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--atlas-border);
+}
+
+.atlas-earnings__filter-icon {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  color: var(--atlas-muted);
+}
+
+.atlas-earnings__filter-input {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--atlas-fg);
+  font: 400 13px/1 var(--atlas-font);
+}
+
+.atlas-earnings__filter-input::placeholder {
+  color: var(--atlas-muted);
+}
+
+.atlas-earnings__filter-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--atlas-muted);
+  cursor: pointer;
+}
+
+.atlas-earnings__filter-clear:hover {
+  background: var(--atlas-hover);
+  color: var(--atlas-fg);
+}
+
+.atlas-earnings__filter-clear:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--atlas-accent) 60%, transparent);
+  outline-offset: 1px;
+}
+
+.atlas-earnings__filter-clear svg {
+  width: 14px;
+  height: 14px;
+}
+
+.atlas-earnings__main {
+  --atlas-earnings-columns: minmax(0, 1fr) 64px 84px;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.atlas-earnings__columns,
+.atlas-earnings__row {
+  grid-template-columns: var(--atlas-earnings-columns);
+}
+
+.atlas-earnings__columns {
+  padding: 0 6px;
+}
+
+.atlas-earnings__column-label {
+  pointer-events: none;
+}
+
+.atlas-earnings__row {
+  height: 32px;
+  padding: 0 6px;
+}
+
+.atlas-earnings__row-wrap:hover .atlas-watchlist__row {
+  background: var(--atlas-earnings-row-hover);
+}
+
+.atlas-earnings__ticker {
+  font-weight: 500;
+}
+
+.atlas-earnings__change {
+  font-size: 12px;
+}
+
+.atlas-earnings__status {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  overflow: hidden;
+  color: var(--atlas-muted);
+  font: 500 11px/1 var(--atlas-font);
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.atlas-earnings__status.is-announced {
+  color: var(--atlas-fg);
+}
+
+.atlas-earnings__status svg {
+  width: 11px;
+  height: 11px;
+  flex: 0 0 11px;
+  color: var(--atlas-up);
+}
+
+.atlas-earnings__section {
+  padding-right: 6px;
+}
+
+.atlas-earnings__section-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.atlas-earnings__section-count {
+  margin-left: auto;
+  color: var(--atlas-muted);
+  font: 500 10px/1 var(--atlas-font);
+  opacity: 0.7;
+}
+
+.atlas-earnings__menu-value {
+  display: block;
+  padding: 4px 8px 6px;
+  color: var(--atlas-fg);
+  font: 500 11px/1.3 var(--atlas-font);
+}
+
+.atlas-earnings__toast {
+  position: absolute;
+  z-index: 50;
+  right: 12px;
+  bottom: 12px;
+  left: 12px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #2a2e39;
+  color: #ffffff;
+  font: 500 12px/1.3 var(--atlas-font);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+}
+
+.atlas-earnings[data-layout="compact"] .atlas-earnings__main {
+  --atlas-earnings-columns: minmax(0, 1fr) 58px 74px;
+}
+
+.atlas-earnings[data-layout="tiny"] .atlas-earnings__main {
+  --atlas-earnings-columns: minmax(0, 1fr) 76px;
+}
+
+.atlas-earnings[data-layout="tiny"] .atlas-earnings__change,
+.atlas-earnings[data-layout="tiny"] .atlas-earnings__columns [data-column="change"] {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .atlas-watchlist__chevron {
     transition: none;
+  }
+
+  .atlas-earnings__refresh.is-spinning svg {
+    animation: none;
   }
 }
 

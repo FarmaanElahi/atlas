@@ -334,8 +334,8 @@ the visual token details. See
 - **Use `color-mix()` for derived surfaces.** Panels and hovers follow the sampled
   foreground instead of introducing a second hardcoded palette.
 - **No component-level `<style>` blocks.** They would not reach the iframe.
-- **Pages are scaffolds for now.** Watchlist, Earnings, Scanner, and Pine JS
-  prove registration, mount, and theming; their features are separate work.
+- **Pages are independently delivered.** Watchlist and Earnings are real pages;
+  Scanner and Pine JS still prove registration, mount, and theming.
 
 ## API decisions and rationale
 
@@ -392,7 +392,7 @@ Non-goals for v1:
 - Popovers, flyouts, or action-only tabs
 - Cross-origin frame bridge
 - Recovery after chart iframe replacement
-- Real Watchlist, Earnings, Scanner, or Pine JS features
+- Real Scanner or Pine JS features
 
 Open questions:
 

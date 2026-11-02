@@ -32,7 +32,7 @@ points to them.
 | Platform Symbols | Internal v1       | [docs/api/platform-symbols.md](api/platform-symbols.md) |
 | Quotes           | Internal v1 (PR2) | [docs/api/quotes.md](api/quotes.md)                     |
 | Storage          | Internal v1       | [docs/api/storage.md](api/storage.md)                   |
-| Earnings         | Internal v1 (PR1) | [docs/api/earnings.md](api/earnings.md)                 |
+| Earnings         | Internal v1       | [docs/api/earnings.md](api/earnings.md)                 |
 | Indicators       | Internal v1       | [docs/api/indicators.md](api/indicators.md)             |
 
 When adding an API, create one document under `docs/api/` and add one row here.
