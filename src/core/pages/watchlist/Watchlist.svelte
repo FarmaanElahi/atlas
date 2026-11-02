@@ -17,7 +17,14 @@
   import WatchlistHeader from "./WatchlistHeader.svelte";
   import WatchlistSettingsPanel from "./WatchlistSettings.svelte";
   import WatchlistTable from "./WatchlistTable.svelte";
-  import type { WatchlistRow, WatchlistStatus } from "./types";
+  import { sortWatchlistSymbols } from "./sort";
+  import type {
+    WatchlistRow,
+    WatchlistSortKey,
+    WatchlistSortState,
+    WatchlistSortValues,
+    WatchlistStatus,
+  } from "./types";
 
   let root: HTMLDivElement;
   let lists = $state<Awaited<ReturnType<WatchList["getAllLists"]>>>({});
@@ -38,6 +45,8 @@
   let addOpen = $state(false);
   let settingsOpen = $state(false);
   let contextMenu = $state<{ symbol: string; x: number; y: number } | null>(null);
+  let sort = $state<WatchlistSortState | null>(null);
+  let sortedListId: string | null = null;
 
   const collapsedByList = new SvelteMap<string, SvelteSet<string>>();
   const emptyCollapsed = new SvelteSet<string>();
@@ -51,6 +60,7 @@
   let rows = $derived(buildRows(symbols, collapsedFor(activeId)));
   let addSymbolDisabled = $derived(activeId ? lists[activeId]?.kind === "combo" : true);
   let canDeleteSymbols = $derived(!!activeId && lists[activeId]?.kind !== "combo");
+  let canSort = $derived(!!activeId && lists[activeId]?.kind === "host");
   let status: WatchlistStatus = $derived(
     error
       ? "error"
@@ -62,6 +72,15 @@
             : "no-active"
           : "empty",
   );
+
+  $effect(() => {
+    const id = activeId;
+    if (sortedListId === id) return;
+
+    // The sorted host order persists; the arrow state is session-only per list.
+    sortedListId = id;
+    sort = null;
+  });
 
   function api(): WatchList | null {
     return window.atlasWatchlist ?? null;
@@ -220,7 +239,47 @@
   function toggleColumn(column: WatchlistColumnKey): void {
     const columns = { ...settings.columns, [column]: !settings.columns[column] };
     settings = { ...settings, columns };
+
+    if (sort?.key === column) sort = null;
+
     void updateSettings({ columns });
+  }
+
+  function captureSortValues(key: WatchlistSortKey): WatchlistSortValues {
+    const values: WatchlistSortValues = {};
+
+    for (const row of root.querySelectorAll<HTMLElement>(".atlas-watchlist__row")) {
+      const symbol = row.dataset.symbol;
+      if (!symbol) continue;
+
+      if (key === "symbol") {
+        values[symbol] = row.dataset.sortSymbol ?? symbol;
+        continue;
+      }
+
+      const cell = row.querySelector<HTMLElement>(`.atlas-watchlist__quote[data-column="${key}"]`);
+      const raw = cell?.dataset.sortValue;
+      values[symbol] = raw === undefined || raw === "" ? null : Number(raw);
+    }
+
+    return values;
+  }
+
+  async function cycleSort(key: WatchlistSortKey): Promise<void> {
+    const watchlist = api();
+    if (!watchlist || !activeId || lists[activeId]?.kind === "combo") return;
+
+    const direction = sort?.key === key && sort.direction === "asc" ? "desc" : "asc";
+    const next = sortWatchlistSymbols(symbols, { key, direction }, captureSortValues(key));
+
+    try {
+      // Sorting is applied to the host list itself. The members are unchanged;
+      // only their order is written back and persists across reloads.
+      await watchlist.updateList(activeId, next);
+      sort = { key, direction };
+    } catch (error) {
+      console.warn("[atlas:watchlist] Could not sort the watchlist", error);
+    }
   }
 
   function openAddSymbol(): void {
@@ -596,6 +655,20 @@
     }
 
     const watchlist = api();
+    const listCleanup = watchlist?.onListChanged((id) => {
+      if (id !== activeId) return;
+
+      void watchlist
+        .getList(id)
+        .then((next) => {
+          if (id !== activeId || !next) return;
+          symbols = next;
+          syncActiveListSymbols();
+        })
+        .catch((error) => {
+          console.warn("[atlas:watchlist] Could not refresh changed list", error);
+        });
+    });
     const favoritesCleanup = watchlist?.onFavoritesChanged((ids) => {
       favorites = ids;
     });
@@ -610,6 +683,7 @@
     return () => {
       document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onKeydown);
+      listCleanup?.();
       favoritesCleanup?.();
       settingsCleanup?.();
       chartCleanup?.();
@@ -720,6 +794,9 @@
       onSelectSymbol={selectSymbol}
       onContextMenu={openContextMenu}
       onColumnWidthsChange={resizeColumns}
+      {sort}
+      {canSort}
+      onSort={cycleSort}
       onToggleSection={toggleSection}
     />
   </div>

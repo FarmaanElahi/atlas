@@ -164,6 +164,22 @@ The `+` action adds a symbol to the active host list. The overflow menu contains
 Combo members are host lists only; combos cannot be nested. Newly created combos
 are read-only, like existing combos.
 
+## Column sorting
+
+Every visible column header is a sort control. Clicking it sorts the host list by
+the current displayed values, toggling ascending and descending on repeated
+clicks. This writes the reordered symbol array back through `updateList`; it does
+not add, remove, or otherwise change list membership, and the new order persists
+with the host list.
+
+- The values are captured once when the header is clicked; later quote ticks do
+  not reorder rows underneath the user.
+- Sections remain in place and symbols are sorted within each section group.
+- Missing values sort to the end.
+- Sorting is disabled for read-only combos.
+- The arrow indicator is session-only. The host list order is refreshed through
+  `onListChanged`.
+
 ## Symbol context menu
 
 Right-clicking a symbol row opens a TradingView-style menu with:

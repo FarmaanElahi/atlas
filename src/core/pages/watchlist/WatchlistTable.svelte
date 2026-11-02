@@ -7,7 +7,12 @@
   } from "@atlas/core/lib/watchlist/watchlist";
   import WatchlistRowView from "./WatchlistRow.svelte";
   import WatchlistSection from "./WatchlistSection.svelte";
-  import type { WatchlistRow, WatchlistStatus } from "./types";
+  import type {
+    WatchlistRow,
+    WatchlistSortKey,
+    WatchlistSortState,
+    WatchlistStatus,
+  } from "./types";
 
   interface Props {
     status: WatchlistStatus;
@@ -17,11 +22,14 @@
     showLogos: boolean;
     columns: WatchlistColumnVisibility;
     columnWidths: WatchlistColumnWidths;
+    sort: WatchlistSortState | null;
+    canSort: boolean;
     canDeleteSymbols: boolean;
     onDeleteSymbol: (symbol: string) => void;
     onSelectSymbol: (symbol: string) => void;
     onContextMenu: (event: MouseEvent, symbol: string) => void;
     onColumnWidthsChange: (widths: WatchlistColumnWidths) => void;
+    onSort: (key: WatchlistSortKey) => void;
     onToggleSection: (key: string) => void;
   }
 
@@ -33,11 +41,14 @@
     showLogos,
     columns,
     columnWidths,
+    sort,
+    canSort,
     canDeleteSymbols,
     onDeleteSymbol,
     onSelectSymbol,
     onContextMenu,
     onColumnWidthsChange,
+    onSort,
     onToggleSection,
   }: Props = $props();
 
@@ -91,6 +102,11 @@
     if (dragging) return;
     widths = { ...columnWidths };
   });
+
+  function ariaSort(key: WatchlistSortKey): "ascending" | "descending" | "none" {
+    if (sort?.key !== key) return "none";
+    return sort.direction === "asc" ? "ascending" : "descending";
+  }
 
   function rowKey(row: WatchlistRow): string {
     return row.kind === "section" ? `s:${row.key}` : `r:${row.key}`;
@@ -234,8 +250,27 @@
     </div>
 
     <div class="atlas-watchlist__columns" role="row">
-      <span class="atlas-watchlist__column" role="columnheader" tabindex="-1" data-column="symbol">
-        Symbol
+      <span
+        class="atlas-watchlist__column"
+        role="columnheader"
+        tabindex="-1"
+        data-column="symbol"
+        aria-sort={ariaSort("symbol")}
+      >
+        <button
+          class="atlas-watchlist__column-sort"
+          type="button"
+          aria-label="Sort by Symbol"
+          disabled={!canSort}
+          onclick={() => onSort("symbol")}
+        >
+          <span>Symbol</span>
+          {#if sort?.key === "symbol"}
+            <span class="atlas-watchlist__sort-arrow" aria-hidden="true">
+              {sort.direction === "asc" ? "↑" : "↓"}
+            </span>
+          {/if}
+        </button>
         {#if visibleColumns.length}
           <button
             class="atlas-watchlist__column-resizer"
@@ -255,8 +290,22 @@
           tabindex="-1"
           data-column={column.key}
           title={column.title}
+          aria-sort={ariaSort(column.key)}
         >
-          {column.label}
+          <button
+            class="atlas-watchlist__column-sort"
+            type="button"
+            aria-label={`Sort by ${column.name}`}
+            disabled={!canSort}
+            onclick={() => onSort(column.key)}
+          >
+            <span>{column.label}</span>
+            {#if sort?.key === column.key}
+              <span class="atlas-watchlist__sort-arrow" aria-hidden="true">
+                {sort.direction === "asc" ? "↑" : "↓"}
+              </span>
+            {/if}
+          </button>
           {#if visibleColumns.length > index + 1}
             <button
               class="atlas-watchlist__column-resizer"

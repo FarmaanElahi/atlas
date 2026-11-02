@@ -46,11 +46,14 @@ describe("WatchlistTable", () => {
         changePercent: 44,
         turnover: 49,
       },
+      sort: null,
+      canSort: true,
       canDeleteSymbols: true,
       onDeleteSymbol: vi.fn(),
       onSelectSymbol: vi.fn(),
       onContextMenu: vi.fn(),
       onColumnWidthsChange: vi.fn(),
+      onSort: vi.fn(),
       onToggleSection: vi.fn(),
       ...overrides,
     };
@@ -93,6 +96,21 @@ describe("WatchlistTable", () => {
 
     root.querySelector<HTMLButtonElement>(".atlas-watchlist__row-delete")?.click();
     expect(onDeleteSymbol).toHaveBeenLastCalledWith("A");
+  });
+
+  it("reports header sort clicks and shows the direction arrow", () => {
+    const onSort = vi.fn();
+    const root = render(props({ onSort }));
+    root.querySelector<HTMLButtonElement>('[aria-label="Sort by Last"]')?.click();
+    expect(onSort).toHaveBeenCalledWith("last");
+
+    if (component) unmount(component);
+    component = undefined;
+    target?.remove();
+    target = undefined;
+
+    const sortedRoot = render(props({ sort: { key: "last", direction: "asc" } }));
+    expect(sortedRoot.querySelector(".atlas-watchlist__sort-arrow")?.textContent).toBe("↑");
   });
 
   it("shows the no-active state", () => {

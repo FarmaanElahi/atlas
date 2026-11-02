@@ -1326,6 +1326,53 @@
   text-align: right;
 }
 
+.atlas-watchlist__column-sort {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+}
+
+.atlas-watchlist__column.is-right .atlas-watchlist__column-sort {
+  justify-content: flex-end;
+}
+
+.atlas-watchlist__column-sort > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.atlas-watchlist__column-sort:hover:not(:disabled) {
+  color: var(--atlas-fg);
+}
+
+.atlas-watchlist__column-sort:disabled {
+  cursor: default;
+}
+
+.atlas-watchlist__column-sort:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--atlas-accent) 60%, transparent);
+  outline-offset: -2px;
+  border-radius: 2px;
+}
+
+.atlas-watchlist__sort-arrow {
+  flex: 0 0 auto;
+  color: var(--atlas-accent);
+  font-size: 11px;
+  line-height: 1;
+}
+
 .atlas-watchlist__column {
   position: relative;
   min-width: 0;

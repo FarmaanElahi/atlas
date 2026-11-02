@@ -23,6 +23,7 @@ function createApi(aSymbols = ["###Section", "A"], initialFavorites: string[] = 
   let active = "a";
   let favorites = [...initialFavorites];
   let created = 0;
+  const listChangedListeners = new Set<(id: string) => void>();
 
   const api = {
     getAllLists: vi.fn(async () => lists),
@@ -33,6 +34,7 @@ function createApi(aSymbols = ["###Section", "A"], initialFavorites: string[] = 
     getList: vi.fn(async (id: string) => snapshots[id] ?? null),
     updateList: vi.fn(async (id: string, symbols: string[]) => {
       snapshots[id] = [...symbols];
+      for (const listener of listChangedListeners) listener(id);
     }),
     removeSymbolFromList: vi.fn(async (id: string, symbol: string) => {
       const symbols = snapshots[id] ?? [];
@@ -89,7 +91,10 @@ function createApi(aSymbols = ["###Section", "A"], initialFavorites: string[] = 
     setSymbolColor: vi.fn(async () => {}),
     getLastColor: vi.fn(async () => null),
     setLastColor: vi.fn(async () => {}),
-    onListChanged: vi.fn(() => () => {}),
+    onListChanged: vi.fn((listener: (id: string) => void) => {
+      listChangedListeners.add(listener);
+      return () => listChangedListeners.delete(listener);
+    }),
     onListAdded: vi.fn(() => () => {}),
     onListRemoved: vi.fn(() => () => {}),
     onListRenamed: vi.fn(() => () => {}),
@@ -528,6 +533,28 @@ describe("Watchlist page", () => {
     });
     expect(resolve.mock.calls.filter(([symbol]) => symbol === "A")).toHaveLength(1);
     expect(subscribe.mock.calls.filter(([ticker]) => ticker === "T:A")).toHaveLength(1);
+  });
+
+  it("sorts the host list order and persists the new order", async () => {
+    const root = await render({ aSymbols: ["B", "A"] });
+    await vi.waitFor(() => {
+      expect(root.querySelectorAll(".atlas-watchlist__row")).toHaveLength(2);
+    });
+
+    const watchlist = window.atlasWatchlist as unknown as {
+      updateList: ReturnType<typeof vi.fn>;
+      getList: (id: string) => Promise<string[] | null>;
+    };
+    root.querySelector<HTMLButtonElement>('[aria-label="Sort by Symbol"]')?.click();
+
+    await vi.waitFor(() => {
+      expect(root.querySelector<HTMLElement>(".atlas-watchlist__row")?.dataset.sortSymbol).toBe(
+        "A",
+      );
+    });
+    expect(watchlist.updateList).toHaveBeenCalledWith("a", ["A", "B"]);
+    await expect(watchlist.getList("a")).resolves.toEqual(["A", "B"]);
+    expect(root.querySelector(".atlas-watchlist__sort-arrow")?.textContent).toBe("↑");
   });
 
   it("shows the quote columns in the header", async () => {

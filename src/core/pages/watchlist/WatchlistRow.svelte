@@ -71,11 +71,15 @@
   });
 
   let logo = $derived(logoUrl(resolved));
-  let last = $derived(formatPrice(quote?.v?.lp));
-  let change = $derived(formatPrice(quote?.v?.ch));
-  let changePercent = $derived(formatPercent(quote?.v?.chp));
-  let turnover = $derived(formatTurnover(quote?.v));
-  let tone = $derived(toneOf(quote?.v?.chp ?? quote?.v?.ch));
+  let lastValue = $derived(numeric(quote?.v?.lp));
+  let changeValue = $derived(numeric(quote?.v?.ch));
+  let changePercentValue = $derived(numeric(quote?.v?.chp));
+  let turnoverValue = $derived(turnoverNumber(quote?.v));
+  let last = $derived(formatPrice(lastValue));
+  let change = $derived(formatPrice(changeValue));
+  let changePercent = $derived(formatPercent(changePercentValue));
+  let turnover = $derived(formatTurnover(turnoverValue));
+  let tone = $derived(toneOf(changePercentValue ?? changeValue));
   let selected = $derived(
     !!activeSymbol &&
       (symbol === activeSymbol ||
@@ -120,11 +124,15 @@
     return (high + low + close) / 3;
   }
 
-  function formatTurnover(values: QuoteValues | undefined): string {
+  function turnoverNumber(values: QuoteValues | undefined): number | null {
     const average = averagePrice(values);
     const volume = numeric(values?.volume) ?? numeric(resolved?.vol);
-    if (average === undefined || volume === undefined) return "—";
-    return ((average * volume) / 10_000_000).toFixed(1);
+    if (average === undefined || volume === undefined) return null;
+    return (average * volume) / 10_000_000;
+  }
+
+  function formatTurnover(value: number | null): string {
+    return value === null ? "—" : value.toFixed(1);
   }
 
   function toneOf(value: number | undefined): "is-positive" | "is-negative" | null {
@@ -157,6 +165,7 @@
     class:is-selected={selected}
     type="button"
     data-symbol={symbol}
+    data-sort-symbol={resolved?.name ?? resolved?.ticker ?? symbol}
     aria-current={selected ? "true" : undefined}
     title={resolved?.description || symbol}
     onclick={() => onSelect(symbol)}
@@ -186,6 +195,8 @@
         class="atlas-watchlist__quote"
         class:is-positive={tone === "is-positive"}
         class:is-negative={tone === "is-negative"}
+        data-column="last"
+        data-sort-value={lastValue ?? ""}
       >
         {last}
       </span>
@@ -195,6 +206,8 @@
         class="atlas-watchlist__quote"
         class:is-positive={tone === "is-positive"}
         class:is-negative={tone === "is-negative"}
+        data-column="change"
+        data-sort-value={changeValue ?? ""}
       >
         {change}
       </span>
@@ -204,12 +217,21 @@
         class="atlas-watchlist__quote"
         class:is-positive={tone === "is-positive"}
         class:is-negative={tone === "is-negative"}
+        data-column="changePercent"
+        data-sort-value={changePercentValue ?? ""}
       >
         {changePercent}
       </span>
     {/if}
     {#if columns.turnover}
-      <span class="atlas-watchlist__quote" title="Turnover (₹ crore)">{turnover}</span>
+      <span
+        class="atlas-watchlist__quote"
+        title="Turnover (₹ crore)"
+        data-column="turnover"
+        data-sort-value={turnoverValue ?? ""}
+      >
+        {turnover}
+      </span>
     {/if}
   </button>
 
