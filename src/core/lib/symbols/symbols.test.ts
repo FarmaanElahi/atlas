@@ -76,12 +76,10 @@ describe("Symbols", () => {
   });
 
   it("returns an empty result for an empty input", async () => {
-    const symbols = new Symbols({} as any);
+    const resolveSymbol = vi.fn();
+    const symbols = new Symbols({ _options: { datafeed: { resolveSymbol } } } as any);
 
     expect(await symbols.resolveMany([])).toEqual([]);
-    const [blank] = await symbols.resolveMany(["   "]);
-    expect(blank?.symbol).toBe("   ");
-    expect(blank?.resolved).toBe(false);
   });
 
   it("treats a null success payload as a failed resolution", async () => {
@@ -162,34 +160,5 @@ describe("Symbols", () => {
 
     expect(results.map((result) => result.symbol)).toEqual(["A", "B", "C"]);
     expect(flushes).toEqual([["A", "B", "C"]]);
-  });
-
-  it("reads the datafeed from widget.options as well as widget._options", async () => {
-    const resolveSymbol = vi.fn((_symbol: string, onResolve: (info: any) => void) => {
-      onResolve({ name: "A", ticker: "A", description: "" });
-    });
-
-    const symbols = new Symbols({ options: { datafeed: { resolveSymbol } } } as any);
-
-    expect((await symbols.resolve("A")).resolved).toBe(true);
-  });
-
-  it("reads a datafeed exposed directly on the widget", async () => {
-    const resolveSymbol = vi.fn((_symbol: string, onResolve: (info: any) => void) => {
-      onResolve({ name: "A", ticker: "A", description: "" });
-    });
-
-    const symbols = new Symbols({ datafeed: { resolveSymbol } } as any);
-
-    expect((await symbols.resolve("A")).resolved).toBe(true);
-  });
-
-  it("falls back when no datafeed is available", async () => {
-    const symbols = new Symbols({} as any);
-
-    const result = await symbols.resolve("NSE:RELIANCE");
-
-    expect(result.resolved).toBe(false);
-    expect(result.name).toBe("NSE:RELIANCE");
   });
 });

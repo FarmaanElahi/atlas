@@ -19,7 +19,8 @@ chart widget is ready.
 
 ## Host assumptions
 
-- The host chart exposes a datafeed with `resolveSymbol`.
+- The host chart exposes its datafeed at `widget._options.datafeed` with
+  `resolveSymbol`.
 - The stored symbol is a host symbol ID, not a display ticker.
 - `symbolInfo.name` is the visible short name.
 - `symbolInfo.ticker` is the canonical key for data and quote requests; it falls

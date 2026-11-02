@@ -10,11 +10,13 @@ export interface HostWatchlist {
   setActiveList(id: string): void;
 }
 
+export interface ChartOptions {
+  datafeed: Datafeed;
+}
+
 /** The chart widget captured from `TradingView.widget`. */
 export interface ChartWidget {
-  _options?: { datafeed?: Datafeed };
-  options?: { datafeed?: Datafeed };
-  datafeed?: Datafeed;
+  _options: ChartOptions;
   chartReady?: () => Promise<unknown>;
   onChartReady?: (callback: () => void) => void;
   watchList?: () => Promise<HostWatchlist>;

@@ -2,19 +2,16 @@ import type { ChartWidget, Datafeed } from "../../../../types/chart";
 
 /** Host datafeed proxy exposed at `window.atlasSymbols`. */
 export class Symbols {
-  private readonly datafeed: Datafeed | null;
+  private readonly datafeed: Datafeed;
 
   constructor(widget: ChartWidget) {
-    this.datafeed = readDatafeed(widget);
+    this.datafeed = widget._options.datafeed;
   }
 
   async resolve(symbol: string) {
-    const datafeed = this.datafeed;
-    if (!datafeed) return this.fallback(symbol);
-
     const info = await new Promise<any>((resolve) => {
       try {
-        datafeed.resolveSymbol(symbol, resolve, () => resolve(null));
+        this.datafeed.resolveSymbol(symbol, resolve, () => resolve(null));
       } catch (error) {
         console.warn("[atlas:symbols] resolveSymbol failed", error);
         resolve(null);
@@ -38,10 +35,6 @@ export class Symbols {
       resolved: false,
     };
   }
-}
-
-function readDatafeed(widget: ChartWidget): Datafeed | null {
-  return widget._options?.datafeed ?? widget.options?.datafeed ?? widget.datafeed ?? null;
 }
 
 function mapSymbol(symbol: string, info: any) {
