@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, onMount, tick } from "svelte";
+  import { onMount, tick } from "svelte";
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
   import {
     DEFAULT_WATCHLIST_SETTINGS,
@@ -59,10 +59,7 @@
   const emptyCollapsed = new SvelteSet<string>();
   let generation = 0;
   let chartCleanup: (() => void) | null = null;
-  let columnSaveTimer: ReturnType<typeof setTimeout> | undefined;
-  let pendingColumnWidths: WatchlistColumnWidths | null = null;
-
-  const COLUMN_WIDTH_SAVE_DELAY = 400;
+  let settingsWrite: Promise<void> = Promise.resolve();
 
   let rows = $derived(buildRows(symbols, collapsedFor(activeId)));
   let activeSummary = $derived(activeId ? lists[activeId] : undefined);
@@ -254,45 +251,28 @@
     }
   }
 
-  function takePendingColumnWidths(): WatchlistColumnWidths | null {
-    if (columnSaveTimer) clearTimeout(columnSaveTimer);
-    columnSaveTimer = undefined;
-    const pending = pendingColumnWidths;
-    pendingColumnWidths = null;
-    return pending;
+  function persistSettings(patch: Partial<WatchlistSettings>): Promise<void> {
+    settingsWrite = settingsWrite.then(async () => {
+      const watchlist = api();
+      if (!watchlist) return;
+
+      try {
+        settings = await watchlist.updateSettings(patch);
+        error = "";
+      } catch (reason) {
+        error = reason instanceof Error ? reason.message : "Could not update settings.";
+      }
+    });
+    return settingsWrite;
   }
 
-  async function persistSettings(patch: Partial<WatchlistSettings>): Promise<void> {
-    const watchlist = api();
-    if (!watchlist) return;
-
-    try {
-      settings = await watchlist.updateSettings(patch);
-      error = "";
-    } catch (reason) {
-      error = reason instanceof Error ? reason.message : "Could not update settings.";
-    }
-  }
-
-  async function updateSettings(patch: Partial<WatchlistSettings>): Promise<void> {
-    // Preserve the latest resize in the same write as another settings change.
-    const pending = takePendingColumnWidths();
-    const next = pending ? { ...patch, columnWidths: pending } : patch;
-    await persistSettings(next);
+  function updateSettings(patch: Partial<WatchlistSettings>): Promise<void> {
+    return persistSettings(patch);
   }
 
   function resizeColumns(columnWidths: WatchlistColumnWidths): void {
-    const next = { ...columnWidths };
-    settings = { ...settings, columnWidths: next };
-    pendingColumnWidths = next;
-
-    if (columnSaveTimer) clearTimeout(columnSaveTimer);
-    columnSaveTimer = setTimeout(() => {
-      columnSaveTimer = undefined;
-      const pending = pendingColumnWidths;
-      pendingColumnWidths = null;
-      if (pending) void persistSettings({ columnWidths: pending });
-    }, COLUMN_WIDTH_SAVE_DELAY);
+    settings = { ...settings, columnWidths };
+    void updateSettings({ columnWidths });
   }
 
   function toggleColumn(column: WatchlistColumnKey): void {
@@ -857,16 +837,6 @@
       settingsCleanup?.();
       chartCleanup?.();
     };
-  });
-
-  onDestroy(() => {
-    const pending = takePendingColumnWidths();
-    const watchlist = api();
-    if (!pending || !watchlist) return;
-
-    void watchlist.updateSettings({ columnWidths: pending }).catch((error) => {
-      console.warn("[atlas:watchlist] Could not flush column widths", error);
-    });
   });
 </script>
 

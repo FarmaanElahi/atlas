@@ -83,7 +83,9 @@ access and `findWidgetBar()` connect the two.
   go through the isolated content-script bridge.
 - Cross-origin HTTP belongs to the extension service worker. The page and
   content script never fetch NSE directly.
-- Host coordination is event-driven; no polling timers.
+- Host coordination is event-driven; no polling timers. One-shot timers are
+  limited to named timeout, debounce, or transient-UI duties, never as a race
+  workaround.
 - Host-boundary values may use `any`; business checks stay separate.
 - UI styles are injected into the chart iframe, not the top-level document.
 
