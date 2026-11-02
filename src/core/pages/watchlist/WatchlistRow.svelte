@@ -180,6 +180,7 @@
         {/if}
       {/if}
       <span class="atlas-watchlist__name">{resolved?.name ?? symbol}</span>
+      <span class="atlas-watchlist__symbol-dot" aria-hidden="true"></span>
     </span>
     {#if columns.last}
       <span
