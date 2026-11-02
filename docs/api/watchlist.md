@@ -10,8 +10,8 @@ Related: [Widget bar API](widget-bar.md), [Symbols API](symbols.md),
 ## Purpose
 
 The Watchlist API is the global read surface for the Atlas Watchlist. It proxies
-the host chart's native watchlist (`IWatchListApi`) and exposes host lists to the
-page. It does not own list contents, ids, or active-list state.
+the host chart's native watchlist (`IWatchListApi`) and exposes host lists to API
+consumers. It does not own list contents, ids, or active-list state.
 
 PR1 is read-only. Writes, combo definitions, favorites, and color mutations are
 PR3/PR4 work and are not exposed by this class yet.
@@ -45,8 +45,8 @@ once the chart widget is ready.
 string[] | null
 ```
 
-The page reads the list map, the host active ID, and the active list's symbols.
-It does not merge them into a snapshot or normalize host values.
+A consumer reads the list map, the host active ID, and the active list's
+symbols. It does not merge them into a snapshot or normalize host values.
 
 ## Symbol resolution
 
@@ -63,9 +63,9 @@ quote. It is still one row; it is not dropped or turned into an error state.
 ## Errors
 
 - If the host is unsupported, reads return `null` or empty.
-- The page renders a `no-active` state when lists exist but the host has no
+- A consumer renders a `no-active` state when lists exist but the host has no
   active list.
-- The page renders an `error` state when a read fails or the host does not
+- A consumer renders an `error` state when a read fails or the host does not
   confirm a list switch.
 
 ## Not in PR1
@@ -76,7 +76,8 @@ not be treated as implemented behavior.
 
 ## Delivery
 
-- **PR1**: host list reads, Symbols API, and the symbol-only page.
-- **PR2**: Quotes API and quote columns.
-- **PR3**: combo lists, favorites, colored-list editing, and the favorites rail.
-- **PR4**: add-symbol and settings.
+- **PR1**: Watchlist read API and Symbols API only. No watchlist UI.
+- **PR2**: Quotes API.
+- **PR3**: combo, favorite, and colored-list APIs.
+- **PR4**: add-symbol and settings APIs.
+- **PR5**: the watchlist UI: switcher, table, rows, sections, and quote columns.
