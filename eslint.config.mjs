@@ -53,5 +53,23 @@ export default tseslint.config(
       globals: globals.node,
     },
   },
+  {
+    files: [
+      "src/core/patch/tradingview.ts",
+      "src/core/components/widget-bar/widgetbar.ts",
+      "src/core/lib/indicator/compile.ts",
+      "src/core/lib/indicator/inject.ts",
+      "types/**/*.d.ts",
+    ],
+    rules: {
+      "@typescript-eslint/no-explicit-any": "off",
+    },
+  },
+  {
+    files: ["src/**/*.test.ts"],
+    rules: {
+      "@typescript-eslint/no-explicit-any": "off",
+    },
+  },
   prettier,
 );

@@ -16,6 +16,31 @@ function watchDir(context: { addWatchFile(id: string): void }, dir: string) {
   }
 }
 
+function escapeNonAscii(): Plugin {
+  return {
+    name: "escape-non-ascii",
+    generateBundle(_options, bundle) {
+      for (const item of Object.values(bundle)) {
+        if (item.type !== "chunk") continue;
+        // Chrome's content-script loader rejects some non-ASCII code points.
+        // Escaping every UTF-16 unit is equivalent inside the generated JS.
+        let escaped = "";
+        for (const char of item.code) {
+          const code = char.codePointAt(0) ?? 0;
+          if (code <= 0x7f) {
+            escaped += char;
+            continue;
+          }
+          for (let index = 0; index < char.length; index++) {
+            escaped += `\\u${char.charCodeAt(index).toString(16).padStart(4, "0")}`;
+          }
+        }
+        item.code = escaped;
+      }
+    },
+  };
+}
+
 function mainWorld(dev: boolean, outDir: string): Plugin {
   return {
     name: "main-world",
@@ -28,7 +53,7 @@ function mainWorld(dev: boolean, outDir: string): Plugin {
         configFile: false,
         mode: dev ? "development" : "production",
         publicDir: false,
-        plugins: [svelte()],
+        plugins: [svelte(), ...(dev ? [] : [escapeNonAscii()])],
         resolve: { alias: atlasAliases },
         build: {
           outDir,
@@ -64,7 +89,11 @@ export default defineConfig(({ mode }) => {
   const outDir = dev ? "dist" : "bundle";
 
   return {
-    plugins: [mainWorld(dev, outDir), manifestName(dev, outDir)],
+    plugins: [
+      mainWorld(dev, outDir),
+      manifestName(dev, outDir),
+      ...(dev ? [] : [escapeNonAscii()]),
+    ],
     resolve: { alias: atlasAliases },
     build: {
       outDir,
