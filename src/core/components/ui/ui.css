@@ -1538,10 +1538,11 @@
 .atlas-symbol-color-ribbon {
   position: absolute;
   z-index: 1;
-  top: calc(50% - 9px);
-  left: 2px;
-  width: 14px;
-  height: 18px;
+  top: calc(50% - 11px);
+  left: 0;
+  width: 18px;
+  height: 22px;
+  padding: 2px;
 }
 
 .atlas-symbol-color-ribbon__button {
