@@ -77,6 +77,7 @@
     ...DEFAULT_WATCHLIST_SETTINGS.columnWidths,
   });
   let dragging = $state(false);
+  let hoveredBoundary = $state<string | null>(null);
   let visibleColumns = $derived(dataColumns.filter((column) => columns[column.key]));
   let gridTemplate = $derived.by(() => {
     const tracks = ["minmax(0, var(--atlas-watchlist-symbol))"];
@@ -107,6 +108,11 @@
     startResize(column, next.key, event);
   }
 
+  function setBoundary(key: string | null): void {
+    if (dragging && key === null) return;
+    hoveredBoundary = key;
+  }
+
   function startResize(leftKey: WidthKey, rightKey: WatchlistColumnKey, event: PointerEvent): void {
     event.preventDefault();
     event.stopPropagation();
@@ -124,6 +130,7 @@
     const boundaryWidth = measured[leftKey] + measured[rightKey];
 
     dragging = true;
+    hoveredBoundary = leftKey;
     widths = { ...measured };
 
     const onPointerMove = (move: PointerEvent) => {
@@ -143,6 +150,7 @@
       doc.removeEventListener("pointerup", onPointerUp);
       doc.removeEventListener("pointercancel", onPointerUp);
       dragging = false;
+      hoveredBoundary = null;
       onColumnWidthsChange({
         symbol: widths.symbol,
         last: widths.last,
@@ -206,6 +214,25 @@
   {:else if status === "no-active"}
     <div class="atlas-watchlist__state">No active watchlist.</div>
   {:else}
+    <div class="atlas-watchlist__grid-lines" aria-hidden="true">
+      <span class="atlas-watchlist__grid-line-cell">
+        {#if visibleColumns.length}
+          <span class="atlas-watchlist__grid-line" class:is-active={hoveredBoundary === "symbol"}
+          ></span>
+        {/if}
+      </span>
+      {#each visibleColumns as column, index (column.key)}
+        <span class="atlas-watchlist__grid-line-cell">
+          {#if visibleColumns.length > index + 1}
+            <span
+              class="atlas-watchlist__grid-line"
+              class:is-active={hoveredBoundary === column.key}
+            ></span>
+          {/if}
+        </span>
+      {/each}
+    </div>
+
     <div class="atlas-watchlist__columns">
       <span class="atlas-watchlist__column" data-column="symbol">
         Symbol
@@ -215,6 +242,8 @@
             type="button"
             aria-label="Resize Symbol column"
             title="Drag to resize"
+            onpointerenter={() => setBoundary("symbol")}
+            onpointerleave={() => setBoundary(null)}
             onpointerdown={startSymbolResize}
           ></button>
         {/if}
@@ -232,6 +261,8 @@
               type="button"
               aria-label={`Resize ${column.name} column`}
               title="Drag to resize"
+              onpointerenter={() => setBoundary(column.key)}
+              onpointerleave={() => setBoundary(null)}
               onpointerdown={(event) => startColumnResize(column.key, index, event)}
             ></button>
           {/if}
