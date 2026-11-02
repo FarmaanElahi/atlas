@@ -1,6 +1,5 @@
 <script lang="ts">
   import SymbolColorRibbon from "@atlas/core/components/color-ribbon/SymbolColorRibbon.svelte";
-  import { navigateTableRows } from "@atlas/core/components/table/navigate-rows";
   import type { ScanColumn, ScanRow } from "@atlas/core/lib/chartink/types";
   import type { ResolvedPlatformSymbol } from "@atlas/core/lib/earnings/types";
 
@@ -9,9 +8,10 @@
     columns: ScanColumn[];
     selected: boolean;
     onSelect: (row: ScanRow) => void;
+    onNavigate: (event: KeyboardEvent) => void;
   }
 
-  let { row, columns, selected, onSelect }: Props = $props();
+  let { row, columns, selected, onSelect, onNavigate }: Props = $props();
 
   let node = $state<HTMLButtonElement>();
   let resolved = $state<ResolvedPlatformSymbol | null>(null);
@@ -70,14 +70,6 @@
     };
   });
 
-  function navigate(event: KeyboardEvent): void {
-    const next = navigateTableRows(event, {
-      containerSelector: ".atlas-chartink__rows",
-      rowSelector: ".atlas-chartink__row",
-    });
-    next?.focus();
-  }
-
   function display(value: unknown, column: ScanColumn): string {
     if (value === null || value === undefined || value === "") return "—";
 
@@ -125,7 +117,7 @@
   aria-current={selected ? "true" : undefined}
   title={row.company}
   onclick={() => onSelect(row)}
-  onkeydown={navigate}
+  onkeydown={onNavigate}
 >
   <span class="atlas-chartink__symbol-cell">
     {#if logo && !logoFailed}

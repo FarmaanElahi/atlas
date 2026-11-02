@@ -37,7 +37,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function cloneScan(scan: ExternalScan): ExternalScan {
-  return { ...scan, hiddenColumns: [...scan.hiddenColumns] };
+  return {
+    ...scan,
+    hiddenColumns: [...scan.hiddenColumns],
+    columnWidths: { ...scan.columnWidths },
+  };
 }
 
 function cloneState(state: ChartInkState): ChartInkState {
@@ -75,6 +79,13 @@ function normalizeScans(value: unknown): ExternalScan[] {
     const hiddenColumns = Array.isArray(item.hiddenColumns)
       ? [...new Set(item.hiddenColumns.filter((key): key is string => typeof key === "string"))]
       : [];
+    const columnWidths: Record<string, number> = {};
+    if (isRecord(item.columnWidths)) {
+      for (const [key, width] of Object.entries(item.columnWidths)) {
+        if (typeof width !== "number" || !Number.isFinite(width) || width <= 0) continue;
+        columnWidths[key] = width;
+      }
+    }
 
     scans.push({
       id,
@@ -84,6 +95,7 @@ function normalizeScans(value: unknown): ExternalScan[] {
       externalId,
       slug,
       hiddenColumns,
+      columnWidths,
     });
     ids.add(id);
     externalIds.add(externalId);
@@ -231,6 +243,7 @@ export class ChartInkApi {
       externalId: snapshot.externalId,
       slug: snapshot.slug,
       hiddenColumns: [],
+      columnWidths: {},
     };
 
     this.state = {
@@ -347,6 +360,27 @@ export class ChartInkApi {
       ...this.state,
       scans: this.state.scans.map((scan) =>
         scan.id === active.id ? { ...scan, hiddenColumns: [...hidden] } : scan,
+      ),
+    };
+    await this.persistScans();
+    this.emit();
+  }
+
+  async setColumnWidths(widths: Record<string, number>): Promise<void> {
+    await this.ready;
+    const active = this.getActiveScan();
+    if (!active) return;
+
+    const normalized: Record<string, number> = {};
+    for (const [key, width] of Object.entries(widths)) {
+      if (!Number.isFinite(width) || width <= 0) continue;
+      normalized[key] = width;
+    }
+
+    this.state = {
+      ...this.state,
+      scans: this.state.scans.map((scan) =>
+        scan.id === active.id ? { ...scan, columnWidths: normalized } : scan,
       ),
     };
     await this.persistScans();

@@ -322,17 +322,29 @@
 
           {#if columns.length}
             <div class="atlas-watchlist__menu-divider"></div>
-            <span class="atlas-watchlist__menu-label">Columns</span>
+            <span class="atlas-watchlist__menu-label">Show columns</span>
             {#each columns as column (column.key)}
-              <label class="atlas-chartink__column-toggle">
-                <input
-                  type="checkbox"
-                  checked={!hiddenColumns.includes(column.key)}
-                  onchange={(event) =>
-                    onToggleColumn(column.key, (event.currentTarget as HTMLInputElement).checked)}
-                />
+              <button
+                class="atlas-watchlist__menu-item atlas-watchlist__overflow-item"
+                type="button"
+                role="menuitemcheckbox"
+                aria-checked={!hiddenColumns.includes(column.key)}
+                onclick={() => onToggleColumn(column.key, hiddenColumns.includes(column.key))}
+              >
                 <span>{column.label}</span>
-              </label>
+                {#if !hiddenColumns.includes(column.key)}
+                  <svg class="atlas-watchlist__check" viewBox="0 0 12 12" aria-hidden="true">
+                    <path
+                      d="M2.5 6.5 5 9l4.5-6"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    ></path>
+                  </svg>
+                {/if}
+              </button>
             {/each}
           {/if}
 

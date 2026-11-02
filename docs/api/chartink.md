@@ -34,6 +34,7 @@ interface ExternalScan {
   externalId: string; // ChartInk scan id, stored as a string
   slug: string;
   hiddenColumns: string[];
+  columnWidths: Record<string, number>;
 }
 
 interface ScanColumn {
@@ -85,6 +86,7 @@ class ChartInkApi {
   setActiveScan(id: string): Promise<void>;
   refresh(): Promise<ChartInkState>;
   setColumnVisibility(key: string, visible: boolean): Promise<void>;
+  setColumnWidths(widths: Record<string, number>): Promise<void>;
 
   saveShortcutConfiguration(groups: ShortcutGroup[], bindings: ShortcutBindings): Promise<void>;
   toggleShortcut(key: number, hostSymbol: string): Promise<ShortcutToggleResult>;
@@ -139,8 +141,9 @@ watchlists and other page types are out of scope for v1.
   are disabled. There is no BSE fallback in v1.
 - Values are displayed exactly as ChartInk returns them. Atlas does not replace
   system-defined values or write columns back to ChartInk.
-- Column visibility is local to the saved scan. Sorting is local and resets to
-  ChartInk response order when the scan is switched or re-added.
+- Column visibility and widths are local to the saved scan. Drag the divider
+  handle in the header to resize neighboring columns. Sorting is local and
+  resets to ChartInk response order when the scan is switched or re-added.
 
 ## Page behavior
 
@@ -153,14 +156,18 @@ watchlists and other page types are out of scope for v1.
 - Each result row is a normal, single-line row using the same row rhythm as
   Earnings; the ticker is visible and the full company name is the row tooltip.
   Rows do not expand. Clicking a row resolves the NSE symbol through Platform
-  Symbols and sets the chart symbol.
+  Symbols and sets the chart symbol. Arrow keys, Home, and End move row focus
+  and switch the chart symbol, matching the Watchlist and Earnings tables.
+- The result table scrolls without visible scrollbars. A pinned footer at the
+  bottom of the page shows the current result count and a live “Refresh in Ns”
+  countdown; it does not scroll with the rows.
 - Number keys `1`–`9` apply the shortcut group for that key to the focused
   result row. If no row is focused, the first visible result row is focused and
   used.
 - The active result table refreshes every 60 seconds while the ChartInk page is
-  active and the browser tab is visible. Hidden pages and hidden browser tabs
-  stop the timer; there is no service-worker alarm. Manual refresh is always
-  available.
+  active and the browser tab is visible. The footer counts down to the next
+  refresh. Hidden pages and hidden browser tabs stop the timer; there is no
+  service-worker alarm. Manual refresh is always available.
 - A failed refresh keeps the last rendered rows and shows an inline error. A
   first-load failure shows a full error state with Retry. Auto-refresh pauses
   after a failure and resumes after a successful manual retry. Auth failures

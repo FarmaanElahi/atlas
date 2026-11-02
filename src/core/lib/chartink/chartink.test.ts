@@ -94,6 +94,7 @@ function savedScan(overrides: Partial<ExternalScan> = {}): ExternalScan {
     externalId: "11512180",
     slug: "committedbuying-201",
     hiddenColumns: [],
+    columnWidths: {},
     ...overrides,
   };
 }
@@ -234,6 +235,23 @@ describe("ChartInkApi", () => {
       "2": "b",
       "3": "c",
     });
+    api.dispose();
+  });
+
+  it("persists column widths on the active scan", async () => {
+    const { storage, values } = createStorage({
+      [CHARTINK_SCANS_KEY]: [savedScan()],
+      [CHARTINK_ACTIVE_SCAN_KEY]: "scan-1",
+    });
+    const api = new ChartInkApi(storage, "tv.dhan.co");
+    await api.ready;
+
+    await api.setColumnWidths({ symbol: 180, close: 90, invalid: 0 });
+
+    expect(api.getActiveScan()?.columnWidths).toEqual({ symbol: 180, close: 90 });
+    expect(values.get(CHARTINK_SCANS_KEY)).toEqual([
+      savedScan({ columnWidths: { symbol: 180, close: 90 } }),
+    ]);
     api.dispose();
   });
 

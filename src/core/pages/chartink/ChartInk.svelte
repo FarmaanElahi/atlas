@@ -48,6 +48,9 @@
   let toast = $state<string | null>(null);
   let toastTimer: ReturnType<typeof setTimeout> | undefined;
   let chartCleanup: (() => void) | null = null;
+  let selectGeneration = 0;
+  let nextRefreshAt: number | null = null;
+  let countdown = $state<number | null>(null);
 
   let activeScan = $derived(
     viewState.scans.find((scan) => scan.id === viewState.activeScanId) ?? null,
@@ -62,20 +65,40 @@
   $effect(() => {
     const active = !!viewState.activeScanId;
     const shouldRun = apiAvailable && active && pageVisible && documentVisible && !viewState.error;
-    if (!shouldRun) return;
-
-    const lastUpdated = untrack(() => viewState.updatedAt);
-    if (!lastUpdated || Date.now() - lastUpdated >= CHARTINK_REFRESH_MS) {
-      void refresh();
+    if (!shouldRun) {
+      nextRefreshAt = null;
+      countdown = null;
+      return;
     }
 
-    // This is a product-owned live snapshot, not a host-state poll. It only
-    // runs while the ChartInk page is the active, visible widget page.
-    const timer = setInterval(() => {
-      if (window.document.visibilityState === "visible") void refresh();
-    }, CHARTINK_REFRESH_MS);
+    const lastUpdated = untrack(() => viewState.updatedAt);
+    const now = Date.now();
+    if (!lastUpdated || now - lastUpdated >= CHARTINK_REFRESH_MS) {
+      void refresh();
+    } else {
+      nextRefreshAt = lastUpdated + CHARTINK_REFRESH_MS;
+      countdown = Math.max(1, Math.ceil((nextRefreshAt - now) / 1000));
+    }
 
-    return () => clearInterval(timer);
+    // This countdown drives the page-owned live refresh. It only runs while the
+    // ChartInk page is active and visible; there is no background alarm.
+    const timer = setInterval(() => {
+      if (window.document.visibilityState !== "visible") return;
+      if (nextRefreshAt === null) return;
+
+      const remaining = nextRefreshAt - Date.now();
+      if (remaining <= 0) {
+        void refresh();
+      } else {
+        countdown = Math.ceil(remaining / 1000);
+      }
+    }, 1000);
+
+    return () => {
+      clearInterval(timer);
+      nextRefreshAt = null;
+      countdown = null;
+    };
   });
 
   onMount(() => {
@@ -169,7 +192,15 @@
       apiAvailable = false;
       return;
     }
-    await chartInk.refresh();
+
+    scheduleNextRefresh();
+    const state = await chartInk.refresh();
+    if (!state.error) scheduleNextRefresh();
+  }
+
+  function scheduleNextRefresh(): void {
+    nextRefreshAt = Date.now() + CHARTINK_REFRESH_MS;
+    countdown = Math.ceil(CHARTINK_REFRESH_MS / 1000);
   }
 
   async function syncSelectionFromChart(): Promise<void> {
@@ -183,6 +214,7 @@
   }
 
   async function selectRow(row: ScanRow): Promise<void> {
+    const generation = ++selectGeneration;
     if (!row.platform) {
       showToast(`${row.tradingSymbol} is not available on the NSE datafeed.`);
       return;
@@ -195,6 +227,7 @@
     }
 
     const resolved = await platformSymbols.resolve(row.platform);
+    if (generation !== selectGeneration) return;
     if (!resolved) {
       showToast(`Could not open ${row.tradingSymbol} on this chart.`);
       return;
@@ -204,8 +237,9 @@
       const chart = window.__atlas_tv?.activeChart?.();
       if (!chart?.setSymbol) throw new Error("Chart is not available.");
       await chart.setSymbol(resolved.hostSymbol);
-      activePlatform = row.platform;
+      if (generation === selectGeneration) activePlatform = row.platform;
     } catch (error) {
+      if (generation !== selectGeneration) return;
       console.warn("[atlas:chartink] Could not set the chart symbol", error);
       showToast(`Could not open ${row.tradingSymbol} on this chart.`);
     }
@@ -402,10 +436,31 @@
     {sort}
     selected={activePlatform}
     hasActiveScan={!!activeScan}
+    columnWidths={activeScan?.columnWidths ?? {}}
     {onSort}
     onSelect={(row) => void selectRow(row)}
     onRetry={() => void refresh()}
+    onColumnWidthsChange={(widths) => void api()?.setColumnWidths(widths)}
   />
+
+  {#if activeScan}
+    <footer class="atlas-chartink__footer">
+      <span>
+        {viewState.status === "loading" && rows.length === 0
+          ? "Scanning…"
+          : `${rows.length.toLocaleString("en-IN")} ${rows.length === 1 ? "stock" : "stocks"}`}
+      </span>
+      <span class="atlas-chartink__refresh-count">
+        {#if viewState.status === "loading"}
+          Refreshing…
+        {:else if viewState.error}
+          Refresh paused
+        {:else if countdown !== null}
+          Refresh in {countdown}s
+        {/if}
+      </span>
+    </footer>
+  {/if}
 
   {#if addOpen}
     <ChartInkAddScan onAdd={addScan} onClose={() => (addOpen = false)} />

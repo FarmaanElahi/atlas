@@ -13,6 +13,8 @@ export interface ExternalScan {
   slug: string;
   /** Column keys hidden by the user for this scan. */
   hiddenColumns: string[];
+  /** Per-scan column width weights. Keys are `symbol` or a ChartInk column key. */
+  columnWidths: Record<string, number>;
 }
 
 export type ScanColumnKind = "text" | "number" | "percent" | "volume";
