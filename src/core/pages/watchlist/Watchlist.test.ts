@@ -52,13 +52,25 @@ function createApi(aSymbols = ["###Section", "A"], initialFavorites: string[] = 
     onFavoritesChanged: vi.fn(() => () => {}),
     getSettings: vi.fn(async () => ({
       showLogos: true,
-      showQuotes: true,
-      columnWidths: { symbol: 160, last: 58, change: 52, changePercent: 50 },
+      columns: { last: true, change: true, changePercent: true, turnover: true },
+      columnWidths: {
+        symbol: 95,
+        last: 54,
+        change: 44,
+        changePercent: 44,
+        turnover: 49,
+      },
     })),
-    updateSettings: vi.fn(async (patch: Record<string, boolean>) => ({
+    updateSettings: vi.fn(async (patch: Record<string, unknown>) => ({
       showLogos: true,
-      showQuotes: true,
-      columnWidths: { symbol: 160, last: 58, change: 52, changePercent: 50 },
+      columns: { last: true, change: true, changePercent: true, turnover: true },
+      columnWidths: {
+        symbol: 95,
+        last: 54,
+        change: 44,
+        changePercent: 44,
+        turnover: 49,
+      },
       ...patch,
     })),
     onSettingsChanged: vi.fn(() => () => {}),
@@ -401,6 +413,26 @@ describe("Watchlist page", () => {
     ).toBe(true);
   });
 
+  it("applies column visibility across watchlists", async () => {
+    const root = await render();
+    await vi.waitFor(() => {
+      expect(root.querySelector(".atlas-watchlist__columns")?.textContent).toContain("Last");
+    });
+
+    const overflowItems = await openOverflow(root);
+    overflowItems.find((item) => item.textContent.trim() === "Last")?.click();
+    await vi.waitFor(() => {
+      expect(root.querySelector(".atlas-watchlist__columns")?.textContent).not.toContain("Last");
+    });
+
+    const menuItems = await openMenu(root);
+    menuItems[1]?.click();
+    await vi.waitFor(() => {
+      expect(root.querySelector(".atlas-watchlist__switcher-title")?.textContent).toBe("B");
+    });
+    expect(root.querySelector(".atlas-watchlist__columns")?.textContent).not.toContain("Last");
+  });
+
   it("shows the quote columns in the header", async () => {
     const root = await render();
     await vi.waitFor(() => {
@@ -409,6 +441,27 @@ describe("Watchlist page", () => {
 
     expect(root.querySelector(".atlas-watchlist__columns")?.textContent).toContain("Chg");
     expect(root.querySelector(".atlas-watchlist__columns")?.textContent).toContain("Chg%");
+    expect(root.querySelector(".atlas-watchlist__columns")?.textContent).toContain("T");
+  });
+
+  it("toggles a column from the overflow menu", async () => {
+    const root = await render();
+    await vi.waitFor(() => {
+      expect(root.querySelector(".atlas-watchlist__columns")?.textContent).toContain("Last");
+    });
+
+    const items = await openOverflow(root);
+    items.find((item) => item.textContent.trim() === "Last")?.click();
+
+    await vi.waitFor(() => {
+      expect(root.querySelector(".atlas-watchlist__columns")?.textContent).not.toContain("Last");
+    });
+    expect(
+      (window.atlasWatchlist as unknown as { updateSettings: ReturnType<typeof vi.fn> })
+        .updateSettings,
+    ).toHaveBeenCalledWith({
+      columns: { last: false, change: true, changePercent: true, turnover: true },
+    });
   });
 
   it("subscribes after resolution and unsubscribes when the row unmounts", async () => {
@@ -453,6 +506,35 @@ describe("Watchlist page", () => {
     expect(row?.textContent).toContain("123.45");
     expect(row?.textContent).toContain("-1.20");
     expect(row?.textContent).toContain("-0.96%");
+  });
+
+  it("computes turnover from HLC3 and volume in crores", async () => {
+    let emit: ((quote: QuoteData) => void) | undefined;
+    const subscribe = vi.fn((_ticker: string, listener: (quote: QuoteData) => void) => {
+      emit = listener;
+      return vi.fn();
+    });
+    const resolve = vi.fn(async (symbol: string) => ({
+      ...resolved(symbol),
+      ticker: `T:${symbol}`,
+      high: 330,
+      low: 300,
+      close: 300,
+    }));
+
+    const root = await render({ aSymbols: ["A"], resolve, quotes: { subscribe } });
+    await vi.waitFor(() => {
+      expect(subscribe).toHaveBeenCalled();
+    });
+
+    emit?.({
+      s: "ok",
+      n: "T:A",
+      v: { lp: 300, high_price: 0, low_price: 0, volume: 10_000_000 },
+    });
+    await vi.waitFor(() => {
+      expect(root.querySelector(".atlas-watchlist__row")?.textContent).toContain("310.0");
+    });
   });
 
   it("ignores a stale page-load rejection after switching lists", async () => {

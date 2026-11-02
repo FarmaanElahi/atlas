@@ -1,6 +1,8 @@
 <script lang="ts">
   import {
     DEFAULT_WATCHLIST_SETTINGS,
+    type WatchlistColumnKey,
+    type WatchlistColumnVisibility,
     type WatchlistColumnWidths,
   } from "@atlas/core/lib/watchlist/watchlist";
   import WatchlistRowView from "./WatchlistRow.svelte";
@@ -13,7 +15,7 @@
     rows: WatchlistRow[];
     activeSymbol: string | null;
     showLogos: boolean;
-    showQuotes: boolean;
+    columns: WatchlistColumnVisibility;
     columnWidths: WatchlistColumnWidths;
     canDeleteSymbols: boolean;
     onDeleteSymbol: (symbol: string) => void;
@@ -29,7 +31,7 @@
     rows,
     activeSymbol,
     showLogos,
-    showQuotes,
+    columns,
     columnWidths,
     canDeleteSymbols,
     onDeleteSymbol,
@@ -39,22 +41,51 @@
     onToggleSection,
   }: Props = $props();
 
-  const boundaries = [
-    ["symbol", "last"],
-    ["last", "change"],
-    ["change", "changePercent"],
-  ] as const;
+  type WidthKey = keyof WatchlistColumnWidths;
+
+  const dataColumns: readonly {
+    key: WatchlistColumnKey;
+    label: string;
+    name: string;
+    title?: string;
+  }[] = [
+    { key: "last", label: "Last", name: "Last" },
+    { key: "change", label: "Chg", name: "Change" },
+    { key: "changePercent", label: "Chg%", name: "Change percent" },
+    {
+      key: "turnover",
+      label: "T",
+      name: "Turnover",
+      title: "Turnover (₹ crore)",
+    },
+  ];
+  const widthVariables: Record<WatchlistColumnKey, string> = {
+    last: "--atlas-watchlist-last",
+    change: "--atlas-watchlist-change",
+    changePercent: "--atlas-watchlist-change-percent",
+    turnover: "--atlas-watchlist-turnover",
+  };
   const minWidths: WatchlistColumnWidths = {
     symbol: 80,
     last: 44,
     change: 44,
     changePercent: 44,
+    turnover: 44,
   };
 
   let widths = $state<WatchlistColumnWidths>({
     ...DEFAULT_WATCHLIST_SETTINGS.columnWidths,
   });
   let dragging = $state(false);
+  let visibleColumns = $derived(dataColumns.filter((column) => columns[column.key]));
+  let gridTemplate = $derived.by(() => {
+    const tracks = ["minmax(0, var(--atlas-watchlist-symbol))"];
+    for (const column of visibleColumns) {
+      tracks.push(`minmax(0, var(${widthVariables[column.key]}))`);
+    }
+    tracks.push("24px");
+    return tracks.join(" ");
+  });
 
   $effect(() => {
     if (dragging) return;
@@ -65,25 +96,31 @@
     return row.kind === "section" ? `s:${row.key}` : `r:${row.key}`;
   }
 
-  function startResize(boundary: 0 | 1 | 2, event: PointerEvent): void {
-    if (!showQuotes) return;
+  function startSymbolResize(event: PointerEvent): void {
+    const first = visibleColumns[0];
+    if (!first) return;
+    startResize("symbol", first.key, event);
+  }
 
+  function startColumnResize(column: WatchlistColumnKey, index: number, event: PointerEvent): void {
+    const next = visibleColumns[index + 1];
+    if (!next) return;
+    startResize(column, next.key, event);
+  }
+
+  function startResize(leftKey: WidthKey, rightKey: WatchlistColumnKey, event: PointerEvent): void {
     event.preventDefault();
     event.stopPropagation();
 
     const doc = (event.currentTarget as HTMLElement).ownerDocument;
-    const [symbolCell, lastCell, changeCell, changePercentCell] = [
-      ...doc.querySelectorAll<HTMLElement>(".atlas-watchlist__columns .atlas-watchlist__column"),
-    ];
-    if (!symbolCell || !lastCell || !changeCell || !changePercentCell) return;
+    const measured: WatchlistColumnWidths = { ...widths };
+    for (const cell of doc.querySelectorAll<HTMLElement>(
+      ".atlas-watchlist__columns [data-column]",
+    )) {
+      const key = cell.dataset.column as WidthKey;
+      measured[key] = cell.getBoundingClientRect().width;
+    }
 
-    const measured: WatchlistColumnWidths = {
-      symbol: symbolCell.getBoundingClientRect().width,
-      last: lastCell.getBoundingClientRect().width,
-      change: changeCell.getBoundingClientRect().width,
-      changePercent: changePercentCell.getBoundingClientRect().width,
-    };
-    const [leftKey, rightKey] = boundaries[boundary];
     const startX = event.clientX;
     const boundaryWidth = measured[leftKey] + measured[rightKey];
 
@@ -112,6 +149,7 @@
         last: widths.last,
         change: widths.change,
         changePercent: widths.changePercent,
+        turnover: widths.turnover,
       });
     };
 
@@ -153,10 +191,12 @@
 
 <div
   class="atlas-watchlist__main"
+  style:--atlas-watchlist-columns={gridTemplate}
   style:--atlas-watchlist-symbol={`${widths.symbol}fr`}
   style:--atlas-watchlist-last={`${widths.last}fr`}
   style:--atlas-watchlist-change={`${widths.change}fr`}
   style:--atlas-watchlist-change-percent={`${widths.changePercent}fr`}
+  style:--atlas-watchlist-turnover={`${widths.turnover}fr`}
 >
   {#if status === "loading"}
     <div class="atlas-watchlist__state">Loading watchlist…</div>
@@ -167,42 +207,37 @@
   {:else if status === "no-active"}
     <div class="atlas-watchlist__state">No active watchlist.</div>
   {:else}
-    <div class="atlas-watchlist__columns" class:is-no-quotes={!showQuotes}>
-      <span class="atlas-watchlist__column">
+    <div class="atlas-watchlist__columns">
+      <span class="atlas-watchlist__column" data-column="symbol">
         Symbol
-        {#if showQuotes}
+        {#if visibleColumns.length}
           <button
             class="atlas-watchlist__column-resizer"
             type="button"
             aria-label="Resize Symbol column"
             title="Drag to resize"
-            onpointerdown={(event) => startResize(0, event)}
+            onpointerdown={startSymbolResize}
           ></button>
         {/if}
       </span>
-      {#if showQuotes}
-        <span class="atlas-watchlist__column is-right">
-          Last
-          <button
-            class="atlas-watchlist__column-resizer"
-            type="button"
-            aria-label="Resize Last column"
-            title="Drag to resize"
-            onpointerdown={(event) => startResize(1, event)}
-          ></button>
+      {#each visibleColumns as column, index (column.key)}
+        <span
+          class="atlas-watchlist__column is-right"
+          data-column={column.key}
+          title={column.title}
+        >
+          {column.label}
+          {#if visibleColumns.length > index + 1}
+            <button
+              class="atlas-watchlist__column-resizer"
+              type="button"
+              aria-label={`Resize ${column.name} column`}
+              title="Drag to resize"
+              onpointerdown={(event) => startColumnResize(column.key, index, event)}
+            ></button>
+          {/if}
         </span>
-        <span class="atlas-watchlist__column is-right">
-          Chg
-          <button
-            class="atlas-watchlist__column-resizer"
-            type="button"
-            aria-label="Resize Chg column"
-            title="Drag to resize"
-            onpointerdown={(event) => startResize(2, event)}
-          ></button>
-        </span>
-        <span class="atlas-watchlist__column is-right">Chg%</span>
-      {/if}
+      {/each}
       <span aria-hidden="true"></span>
     </div>
 
@@ -223,7 +258,7 @@
               symbol={row.symbol}
               {activeSymbol}
               {showLogos}
-              {showQuotes}
+              {columns}
               canDelete={canDeleteSymbols}
               onDelete={onDeleteSymbol}
               onSelect={onSelectSymbol}

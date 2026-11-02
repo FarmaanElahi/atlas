@@ -38,8 +38,14 @@ describe("WatchlistTable", () => {
       rows,
       activeSymbol: null,
       showLogos: true,
-      showQuotes: true,
-      columnWidths: { symbol: 160, last: 58, change: 52, changePercent: 50 },
+      columns: { last: true, change: true, changePercent: true, turnover: true },
+      columnWidths: {
+        symbol: 95,
+        last: 54,
+        change: 44,
+        changePercent: 44,
+        turnover: 49,
+      },
       canDeleteSymbols: true,
       onDeleteSymbol: vi.fn(),
       onSelectSymbol: vi.fn(),
@@ -101,7 +107,7 @@ describe("WatchlistTable", () => {
     const cells = [
       ...root.querySelectorAll<HTMLElement>(".atlas-watchlist__columns .atlas-watchlist__column"),
     ];
-    const widths = [160, 58, 52, 50];
+    const widths = [160, 58, 52, 50, 60];
 
     for (const [index, cell] of cells.entries()) {
       cell.getBoundingClientRect = () => ({ width: widths[index] ?? 0 }) as DOMRect;
@@ -119,6 +125,7 @@ describe("WatchlistTable", () => {
       last: 48,
       change: 52,
       changePercent: 50,
+      turnover: 60,
     });
   });
 

@@ -4,6 +4,7 @@
   import {
     DEFAULT_WATCHLIST_SETTINGS,
     type WatchList,
+    type WatchlistColumnKey,
     type WatchlistColumnWidths,
     type WatchlistSettings,
   } from "@atlas/core/lib/watchlist/watchlist";
@@ -183,6 +184,12 @@
     const next = { ...columnWidths };
     settings = { ...settings, columnWidths: next };
     void updateSettings({ columnWidths: next });
+  }
+
+  function toggleColumn(column: WatchlistColumnKey): void {
+    const columns = { ...settings.columns, [column]: !settings.columns[column] };
+    settings = { ...settings, columns };
+    void updateSettings({ columns });
   }
 
   function openAddSymbol(): void {
@@ -505,10 +512,12 @@
     {favorites}
     {menuOpen}
     {overflowOpen}
+    columns={settings.columns}
     disabled={Object.keys(lists).length === 0}
     {addSymbolDisabled}
     onToggle={toggleMenu}
     onToggleOverflow={toggleOverflow}
+    onToggleColumn={toggleColumn}
     onSelect={switchList}
     onToggleFavorite={toggleFavorite}
     onAddSymbol={openAddSymbol}
@@ -566,7 +575,7 @@
       {rows}
       {activeSymbol}
       showLogos={settings.showLogos}
-      showQuotes={settings.showQuotes}
+      columns={settings.columns}
       columnWidths={settings.columnWidths}
       {canDeleteSymbols}
       onDeleteSymbol={deleteSymbol}

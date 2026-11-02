@@ -1,6 +1,10 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import type { WatchList } from "@atlas/core/lib/watchlist/watchlist";
+  import type {
+    WatchList,
+    WatchlistColumnKey,
+    WatchlistColumnVisibility,
+  } from "@atlas/core/lib/watchlist/watchlist";
 
   interface Props {
     title: string;
@@ -9,10 +13,12 @@
     favorites: string[];
     menuOpen: boolean;
     overflowOpen: boolean;
+    columns: WatchlistColumnVisibility;
     disabled: boolean;
     addSymbolDisabled: boolean;
     onToggle: () => void;
     onToggleOverflow: () => void;
+    onToggleColumn: (column: WatchlistColumnKey) => void;
     onSelect: (id: string) => void;
     onToggleFavorite: (id: string) => void;
     onAddSymbol: () => void;
@@ -29,10 +35,12 @@
     favorites,
     menuOpen,
     overflowOpen,
+    columns,
     disabled,
     addSymbolDisabled,
     onToggle,
     onToggleOverflow,
+    onToggleColumn,
     onSelect,
     onToggleFavorite,
     onAddSymbol,
@@ -41,6 +49,13 @@
     onOpenSettings,
     onClose,
   }: Props = $props();
+
+  const columnOptions = [
+    { key: "last", label: "Last" },
+    { key: "change", label: "Change" },
+    { key: "changePercent", label: "Change %" },
+    { key: "turnover", label: "Turnover" },
+  ] as const;
 
   let trigger: HTMLButtonElement;
   let menu = $state<HTMLDivElement>();
@@ -271,6 +286,31 @@
           >
             Add combo list
           </button>
+          <div class="atlas-watchlist__menu-divider"></div>
+          <span class="atlas-watchlist__menu-label">Show columns</span>
+          {#each columnOptions as column (column.key)}
+            <button
+              class="atlas-watchlist__menu-item atlas-watchlist__overflow-item"
+              type="button"
+              role="menuitemcheckbox"
+              aria-checked={columns[column.key]}
+              onclick={() => onToggleColumn(column.key)}
+            >
+              <span>{column.label}</span>
+              {#if columns[column.key]}
+                <svg class="atlas-watchlist__check" viewBox="0 0 12 12" aria-hidden="true">
+                  <path
+                    d="M2.5 6.5 5 9l4.5-6"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  ></path>
+                </svg>
+              {/if}
+            </button>
+          {/each}
           <div class="atlas-watchlist__menu-divider"></div>
           <button
             class="atlas-watchlist__menu-item atlas-watchlist__overflow-item"

@@ -1,12 +1,13 @@
 <script lang="ts">
   import SymbolColorRibbon from "@atlas/core/components/color-ribbon/SymbolColorRibbon.svelte";
-  import type { QuoteData, SymbolInfo } from "@atlas/types/chart";
+  import type { WatchlistColumnVisibility } from "@atlas/core/lib/watchlist/watchlist";
+  import type { QuoteData, QuoteValues, SymbolInfo } from "@atlas/types/chart";
 
   interface Props {
     symbol: string;
     activeSymbol: string | null;
     showLogos: boolean;
-    showQuotes: boolean;
+    columns: WatchlistColumnVisibility;
     canDelete: boolean;
     onDelete: (symbol: string) => void;
     onSelect: (symbol: string) => void;
@@ -18,7 +19,7 @@
     symbol,
     activeSymbol,
     showLogos,
-    showQuotes,
+    columns,
     canDelete,
     onDelete,
     onSelect,
@@ -70,6 +71,7 @@
   let last = $derived(formatPrice(quote?.v?.lp));
   let change = $derived(formatPrice(quote?.v?.ch));
   let changePercent = $derived(formatPercent(quote?.v?.chp));
+  let turnover = $derived(formatTurnover(quote?.v));
   let tone = $derived(toneOf(quote?.v?.chp ?? quote?.v?.ch));
   let selected = $derived(
     !!activeSymbol &&
@@ -96,6 +98,30 @@
   function formatPercent(value: number | undefined): string {
     if (typeof value !== "number") return "—";
     return `${value.toFixed(2)}%`;
+  }
+
+  function numeric(value: unknown): number | undefined {
+    return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+  }
+
+  function positive(value: unknown): number | undefined {
+    const number = numeric(value);
+    return number !== undefined && number > 0 ? number : undefined;
+  }
+
+  function averagePrice(values: QuoteValues | undefined): number | undefined {
+    const high = positive(values?.high_price) ?? positive(resolved?.high);
+    const low = positive(values?.low_price) ?? positive(resolved?.low);
+    const close = positive(values?.lp) ?? positive(resolved?.close);
+    if (high === undefined || low === undefined || close === undefined) return undefined;
+    return (high + low + close) / 3;
+  }
+
+  function formatTurnover(values: QuoteValues | undefined): string {
+    const average = averagePrice(values);
+    const volume = numeric(values?.volume) ?? numeric(resolved?.vol);
+    if (average === undefined || volume === undefined) return "—";
+    return ((average * volume) / 10_000_000).toFixed(1);
   }
 
   function toneOf(value: number | undefined): "is-positive" | "is-negative" | null {
@@ -126,7 +152,6 @@
   <button
     class="atlas-watchlist__row"
     class:is-selected={selected}
-    class:is-no-quotes={!showQuotes}
     type="button"
     data-symbol={symbol}
     aria-current={selected ? "true" : undefined}
@@ -153,7 +178,7 @@
       {/if}
       <span class="atlas-watchlist__name">{resolved?.name ?? symbol}</span>
     </span>
-    {#if showQuotes}
+    {#if columns.last}
       <span
         class="atlas-watchlist__quote"
         class:is-positive={tone === "is-positive"}
@@ -161,6 +186,8 @@
       >
         {last}
       </span>
+    {/if}
+    {#if columns.change}
       <span
         class="atlas-watchlist__quote"
         class:is-positive={tone === "is-positive"}
@@ -168,6 +195,8 @@
       >
         {change}
       </span>
+    {/if}
+    {#if columns.changePercent}
       <span
         class="atlas-watchlist__quote"
         class:is-positive={tone === "is-positive"}
@@ -175,6 +204,9 @@
       >
         {changePercent}
       </span>
+    {/if}
+    {#if columns.turnover}
+      <span class="atlas-watchlist__quote" title="Turnover (₹ crore)">{turnover}</span>
     {/if}
   </button>
 

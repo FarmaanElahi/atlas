@@ -382,17 +382,32 @@ describe("Watchlist", () => {
 
     await expect(watchlist.getSettings()).resolves.toMatchObject({
       showLogos: true,
-      showQuotes: false,
-      columnWidths: { symbol: 160, last: 58, change: 52, changePercent: 50 },
+      columns: { last: false, change: false, changePercent: false, turnover: false },
+      columnWidths: {
+        symbol: 95,
+        last: 54,
+        change: 44,
+        changePercent: 44,
+        turnover: 49,
+      },
     });
 
     await expect(watchlist.updateSettings({ showLogos: false })).resolves.toMatchObject({
       showLogos: false,
-      showQuotes: false,
+      columns: { last: false, change: false, changePercent: false, turnover: false },
     });
-    expect(values.get(SETTINGS_KEY)).toMatchObject({ showLogos: false, showQuotes: false });
+    expect(values.get(SETTINGS_KEY)).toMatchObject({
+      showLogos: false,
+      columns: { last: false, change: false, changePercent: false, turnover: false },
+    });
 
-    const columnWidths = { symbol: 184, last: 64, change: 56, changePercent: 54 };
+    const columnWidths = {
+      symbol: 184,
+      last: 64,
+      change: 56,
+      changePercent: 54,
+      turnover: 62,
+    };
     await expect(watchlist.updateSettings({ columnWidths })).resolves.toMatchObject({
       columnWidths,
     });
@@ -405,11 +420,18 @@ describe("Watchlist", () => {
     const seen: unknown[] = [];
     const stop = watchlist.onSettingsChanged((settings) => seen.push(settings));
 
-    await watchlist.updateSettings({ showQuotes: false });
+    await watchlist.updateSettings({
+      columns: { last: false, change: true, changePercent: true, turnover: true },
+    });
     stop();
     await watchlist.updateSettings({ showLogos: false });
 
-    expect(seen).toEqual([expect.objectContaining({ showLogos: true, showQuotes: false })]);
+    expect(seen).toEqual([
+      expect.objectContaining({
+        showLogos: true,
+        columns: { last: false, change: true, changePercent: true, turnover: true },
+      }),
+    ]);
   });
 
   it("writes host lists through create, update, rename, save, and delete", async () => {

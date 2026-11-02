@@ -155,7 +155,9 @@ The `+` action adds a symbol to the active host list. The overflow menu contains
 - `Add combo list`: opens a dialog with a name field and every host list as an
   optional member. Saving requires a name and at least one member, creates the
   combo, and switches to it.
-- `Watchlist settings`: opens the logo and quote-column settings.
+- `Show columns`: independent Last, Change, Change %, and Turnover check items.
+  The settings apply across all watchlists for the host.
+- `Watchlist settings`: opens the logo setting.
 
 Combo members are host lists only; combos cannot be nested. Newly created combos
 are read-only, like existing combos.
@@ -235,12 +237,18 @@ onFavoritesChanged(listener): () => void;
 ```ts
 interface WatchlistSettings {
   showLogos: boolean;
-  showQuotes: boolean;
+  columns: {
+    last: boolean;
+    change: boolean;
+    changePercent: boolean;
+    turnover: boolean;
+  };
   columnWidths: {
     symbol: number;
     last: number;
     change: number;
     changePercent: number;
+    turnover: number;
   };
 }
 
@@ -250,16 +258,23 @@ onSettingsChanged(listener): () => void;
 ```
 
 Settings are Atlas-owned, host-scoped, and stored in `chrome.storage.sync`.
-`showLogos` controls row logos and `showQuotes` controls the Last/Chg/Chg%
-columns. The header overflow menu exposes both toggles under `Watchlist
-settings`.
+`showLogos` controls row logos. `columns` controls the Last, Change, Change %,
+and Turnover columns independently. The header overflow menu has a `Show columns`
+section with a tick for every visible column; these settings apply to every
+watchlist for the host, not to an individual list.
 
-`columnWidths` stores the four data-column weight values. The table grid uses
+`columnWidths` stores the five data-column weight values. The table grid uses
 those values as `fr` tracks, so a resize adjusts the boundary between two
 adjacent columns and the result scales with the panel. Dragging a column
 boundary writes the new widths through `updateSettings`; they persist across
-reloads. Quote columns disappear when `showQuotes` is off; the stored widths are
-kept for when they return.
+reloads. Hidden columns keep their stored widths for when they return.
+
+Turnover is computed in the UI because the host quote API has no turnover field:
+`HLC3 × volume / 10,000,000`, where `HLC3 = (high + low + last) / 3`. The value is
+shown as a plain number in crores with one decimal. The column header is `T`.
+When the quote's high or low is zero, the resolved symbol's high/low values are
+used; the row recomputes turnover whenever a quote or the resolved symbol
+changes.
 
 ## Storage keys
 

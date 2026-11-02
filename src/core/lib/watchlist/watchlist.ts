@@ -23,27 +23,45 @@ export interface ComboPatch {
   memberListIds?: string[];
 }
 
+export interface WatchlistColumnVisibility {
+  last: boolean;
+  change: boolean;
+  changePercent: boolean;
+  turnover: boolean;
+}
+
+export type WatchlistColumnKey = keyof WatchlistColumnVisibility;
+
 export interface WatchlistColumnWidths {
   symbol: number;
   last: number;
   change: number;
   changePercent: number;
+  turnover: number;
 }
 
 export interface WatchlistSettings {
   showLogos: boolean;
-  showQuotes: boolean;
+  columns: WatchlistColumnVisibility;
   columnWidths: WatchlistColumnWidths;
 }
 
+export const DEFAULT_WATCHLIST_COLUMNS: WatchlistColumnVisibility = {
+  last: true,
+  change: true,
+  changePercent: true,
+  turnover: true,
+};
+
 export const DEFAULT_WATCHLIST_SETTINGS: WatchlistSettings = {
   showLogos: true,
-  showQuotes: true,
+  columns: { ...DEFAULT_WATCHLIST_COLUMNS },
   columnWidths: {
-    symbol: 160,
-    last: 58,
-    change: 52,
-    changePercent: 50,
+    symbol: 95,
+    last: 54,
+    change: 44,
+    changePercent: 44,
+    turnover: 49,
   },
 };
 
@@ -216,10 +234,8 @@ export class WatchList {
   }
 
   async getSettings(): Promise<WatchlistSettings> {
-    const value = await this.storage.get<Partial<WatchlistSettings>>(
-      watchlistStorageKey("settings"),
-    );
-    return { ...DEFAULT_WATCHLIST_SETTINGS, ...(value ?? {}) };
+    const value = await this.storage.get<StoredWatchlistSettings>(watchlistStorageKey("settings"));
+    return normalizeSettings(value);
   }
 
   async updateSettings(patch: Partial<WatchlistSettings>): Promise<WatchlistSettings> {
@@ -227,6 +243,7 @@ export class WatchList {
     const settings: WatchlistSettings = {
       ...current,
       ...patch,
+      columns: { ...(patch.columns ?? current.columns) },
       columnWidths: { ...(patch.columnWidths ?? current.columnWidths) },
     };
     await this.storage.set(watchlistStorageKey("settings"), settings);
@@ -239,8 +256,8 @@ export class WatchList {
       const change = changes[key];
       if (!change) return;
 
-      const value = change.newValue as Partial<WatchlistSettings> | undefined;
-      listener({ ...DEFAULT_WATCHLIST_SETTINGS, ...(value ?? {}) });
+      const value = change.newValue as StoredWatchlistSettings | undefined;
+      listener(normalizeSettings(value));
     });
   }
 
@@ -502,6 +519,27 @@ export class WatchList {
     const combos = await this.loadCombos();
     if (combos[id]) throw new Error("Combo lists are read-only.");
   }
+}
+
+type StoredWatchlistSettings = Partial<WatchlistSettings> & { showQuotes?: boolean };
+
+function normalizeSettings(value: StoredWatchlistSettings | null | undefined): WatchlistSettings {
+  const { showQuotes, ...stored } = value ?? {};
+  const columns = stored.columns
+    ? { ...DEFAULT_WATCHLIST_COLUMNS, ...stored.columns }
+    : showQuotes === false
+      ? { last: false, change: false, changePercent: false, turnover: false }
+      : { ...DEFAULT_WATCHLIST_COLUMNS };
+
+  return {
+    ...DEFAULT_WATCHLIST_SETTINGS,
+    ...stored,
+    columns,
+    columnWidths: {
+      ...DEFAULT_WATCHLIST_SETTINGS.columnWidths,
+      ...(stored.columnWidths ?? {}),
+    },
+  };
 }
 
 function summaryForHost(id: string, entry: HostWatchlistEntry): ListSummary {

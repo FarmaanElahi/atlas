@@ -407,6 +407,15 @@
   background: var(--atlas-border);
 }
 
+.atlas-watchlist__menu-label {
+  display: block;
+  padding: 6px 8px 4px;
+  color: var(--atlas-muted);
+  font: 500 10px/1 var(--atlas-font);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
 .atlas-watchlist__menu-row {
   display: flex;
   align-items: center;
@@ -1131,9 +1140,7 @@
 
 .atlas-watchlist__columns {
   display: grid;
-  grid-template-columns:
-    minmax(0, var(--atlas-watchlist-symbol)) minmax(0, var(--atlas-watchlist-last))
-    minmax(0, var(--atlas-watchlist-change)) minmax(0, var(--atlas-watchlist-change-percent)) 24px;
+  grid-template-columns: var(--atlas-watchlist-columns);
   flex: 0 0 auto;
   align-items: center;
   gap: 6px;
@@ -1172,11 +1179,6 @@
 .atlas-watchlist__column-resizer:focus-visible {
   background: color-mix(in srgb, var(--atlas-accent) 45%, transparent);
   outline: none;
-}
-
-.atlas-watchlist__columns.is-no-quotes,
-.atlas-watchlist__row.is-no-quotes {
-  grid-template-columns: minmax(0, 1fr) 24px;
 }
 
 .atlas-watchlist__rows {
@@ -1250,9 +1252,7 @@
 
 .atlas-watchlist__row {
   display: grid;
-  grid-template-columns:
-    minmax(0, var(--atlas-watchlist-symbol)) minmax(0, var(--atlas-watchlist-last))
-    minmax(0, var(--atlas-watchlist-change)) minmax(0, var(--atlas-watchlist-change-percent)) 24px;
+  grid-template-columns: var(--atlas-watchlist-columns);
   align-items: center;
   gap: 6px;
   width: 100%;
@@ -1379,8 +1379,8 @@
 .atlas-watchlist__quote {
   overflow: hidden;
   color: var(--atlas-fg);
+  font: 500 11px/1 var(--atlas-font);
   font-variant-numeric: tabular-nums;
-  font-weight: 500;
   text-align: right;
   text-overflow: ellipsis;
   white-space: nowrap;

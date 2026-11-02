@@ -24,17 +24,23 @@ describe("WatchlistSettings", () => {
       props: {
         settings: {
           showLogos: true,
-          showQuotes: true,
-          columnWidths: { symbol: 160, last: 58, change: 52, changePercent: 50 },
+          columns: { last: true, change: true, changePercent: true, turnover: true },
+          columnWidths: {
+            symbol: 95,
+            last: 54,
+            change: 44,
+            changePercent: 44,
+            turnover: 49,
+          },
         },
         onChange,
         onClose: vi.fn(),
       },
     });
 
-    const checkboxes = [...target.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
-    checkboxes[1]?.click();
+    const checkbox = target.querySelector<HTMLInputElement>('input[type="checkbox"]');
+    checkbox?.click();
 
-    expect(onChange).toHaveBeenCalledWith({ showQuotes: false });
+    expect(onChange).toHaveBeenCalledWith({ showLogos: false });
   });
 });

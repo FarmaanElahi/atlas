@@ -32,12 +32,7 @@
     <span>Show logos</span>
   </label>
 
-  <label class="atlas-watchlist__setting">
-    <input
-      type="checkbox"
-      checked={settings.showQuotes}
-      onchange={(event) => onChange({ showQuotes: event.currentTarget.checked })}
-    />
-    <span>Show quote columns</span>
-  </label>
+  <p class="atlas-watchlist__panel-state">
+    Column visibility is available from the more actions menu.
+  </p>
 </div>
