@@ -38,6 +38,7 @@ export interface SearchSymbolResultItem {
   exchange?: string;
   ticker?: string;
   type?: string;
+  inst?: string;
   name?: string;
   logo_urls?: string[];
   Ticker_t?: string;

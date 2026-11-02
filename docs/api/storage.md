@@ -6,7 +6,9 @@ Code:
 
 - `src/core/lib/storage/storage.ts` — MAIN-world client at `window.atlasStorage`
 - `src/core/lib/storage/protocol.ts` — message contract
+- `src/core/lib/bridge/page-bridge.ts` — shared page transport mechanics
 - `src/content/storage/storage-bridge.ts` — isolated-world `chrome.storage.sync` bridge
+- `src/content/bridge/page-bridge.ts` — shared content-script transport handler
 - `public/manifest.json` — `storage` permission
 
 Related: [Atlas architecture](../architecture.md).
@@ -45,8 +47,11 @@ chrome.storage.onChanged
   → StorageApi subscribers
 ```
 
-No background service worker is needed. There is no host-page bridge to the
-extension; `postMessage` stays inside the same top-level window.
+Storage itself does not use the service worker. It continues to call
+`chrome.storage.sync` directly from the content script. The page transport
+mechanics are shared with the Earnings bridge; each feature keeps its own wire
+names. There is no host-page bridge to the extension; `postMessage` stays inside
+the same top-level window.
 
 ## Contract
 
@@ -90,9 +95,9 @@ extension contexts or tabs.
 
 ## Lifecycle
 
-`StorageApi` installs one `message` listener in the page. The content script
-installs one request listener and one `chrome.storage.onChanged` listener at
-`document_start`. Both live for the page lifetime.
+`StorageApi` installs one shared page-bridge listener in the page. The content
+script installs one request listener and one `chrome.storage.onChanged` listener
+at `document_start`. Both live for the page lifetime.
 
 ## Non-goals
 

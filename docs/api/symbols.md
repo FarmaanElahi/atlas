@@ -4,7 +4,8 @@ Status: **internal v1 (PR1), search added in PR4**
 
 Code: `src/core/lib/symbols/symbols.ts`, `types/chart.d.ts`.
 
-Related: [Watchlist API](watchlist.md), [Atlas architecture](../architecture.md).
+Related: [Watchlist API](watchlist.md), [Platform Symbols API](platform-symbols.md),
+[Atlas architecture](../architecture.md).
 
 ## Purpose
 
@@ -56,7 +57,9 @@ the row or show an error state.
 
 `search` wraps the host datafeed's `searchSymbols` and returns its standard result
 array unchanged. Callers should use the result `ticker` (falling back to
-`symbol`) as the watchlist host symbol ID when adding a result to a list.
+`symbol`) as the watchlist host symbol ID when adding a result to a list. The
+host result also carries `exchange`, `inst`, and `logo_urls`; the Platform
+Symbols API uses those fields for exact matching.
 
 Search has no Atlas-side debounce, cache, or request queue; the add-symbol UI
 debounces autocomplete input.
@@ -74,4 +77,5 @@ never calls back, the resolve remains pending; there is no timer fallback.
 
 - Quote data (PR2).
 - A second symbol master or logo service; the host datafeed is the source.
-- Cross-broker symbol normalization.
+- Platform-level symbol translation; that is the separate
+  [Platform Symbols API](platform-symbols.md).
