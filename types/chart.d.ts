@@ -10,8 +10,8 @@ export interface SymbolInfo {
 export interface Datafeed {
   resolveSymbol(
     symbol: string,
-    onResolve: (info: SymbolInfo | null) => void,
-    onError: () => void,
+    onResolve: (info: SymbolInfo) => void,
+    onError: (reason?: string) => void,
   ): void;
 }
 

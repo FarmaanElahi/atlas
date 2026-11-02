@@ -13,7 +13,7 @@ The Symbols API resolves host symbol IDs by forwarding the host datafeed's
 standard `SymbolInfo` to the consumer. It does not map the result into a custom
 shape. The Watchlist, Quotes (PR2), and Search (PR4) use the same path.
 
-It is a `Symbols` class instance at `window.atlasSymbols`, injected once the
+It is a `SymbolsApi` class instance at `window.atlasSymbols`, injected once the
 chart widget is ready.
 
 ## Host assumptions
@@ -49,9 +49,9 @@ and `logo_urls` keep their standard meanings.
 
 ## Failure behavior
 
-A symbol-level failure returns `null`. The Watchlist renders the raw host symbol
-as plain text, with no logo and no quote. It does not drop the row or show an
-error state.
+A symbol-level failure rejects. The Watchlist catches the rejection and renders
+the raw host symbol as plain text, with no logo and no quote. It does not drop
+the row or show an error state.
 
 ## Caching
 

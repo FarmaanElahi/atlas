@@ -9,7 +9,7 @@ The host watchlist stores opaque host symbol IDs. The old architecture used thos
 
 ## Decision
 
-Every watchlist row resolves its own raw host symbol through the host datafeed's `resolveSymbol`. The Symbols API forwards the standard TradingView `SymbolInfo` unchanged. The row displays `symbolInfo.name`, uses `symbolInfo.ticker` as the quote key (falling back to `symbolInfo.name` when omitted), and takes the logo from `symbolInfo.logo_urls`. A failed resolution returns `null`; the row keeps the raw host symbol as plain text with no logo and no quote.
+Every watchlist row resolves its own raw host symbol through the host datafeed's `resolveSymbol`. The Symbols API forwards the standard TradingView `SymbolInfo` unchanged. The row displays `symbolInfo.name`, uses `symbolInfo.ticker` as the quote key (falling back to `symbolInfo.name` when omitted), and takes the logo from `symbolInfo.logo_urls`. A failed resolution rejects; the row catches it and keeps the raw host symbol as plain text with no logo and no quote.
 
 There is no list-level batch or dedupe; the host owns batching and caching, and the Symbols API keeps no second cache.
 

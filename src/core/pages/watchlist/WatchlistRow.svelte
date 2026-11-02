@@ -22,9 +22,14 @@
     const symbolsApi = window.atlasSymbols;
     if (!symbolsApi) return;
 
-    void symbolsApi.resolve(current).then((result) => {
-      if (!cancelled) resolved = result;
-    });
+    void symbolsApi
+      .resolve(current)
+      .then((result) => {
+        if (!cancelled) resolved = result;
+      })
+      .catch(() => {
+        if (!cancelled) resolved = null;
+      });
 
     return () => {
       cancelled = true;

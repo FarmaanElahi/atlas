@@ -1,4 +1,4 @@
-import type { Symbols } from "../src/core/lib/symbols/symbols";
+import type { SymbolsApi } from "../src/core/lib/symbols/symbols";
 import type { WatchList } from "../src/core/lib/watchlist/watchlist";
 import type { WidgetBar } from "../src/core/components/widget-bar/widgetbar";
 
@@ -8,7 +8,7 @@ declare global {
     TradingView?: any;
     atlasWidgetBar?: WidgetBar;
     atlasWatchlist?: WatchList;
-    atlasSymbols?: Symbols;
+    atlasSymbols?: SymbolsApi;
     findWidgetBar?: () => WidgetBar | null;
   }
 }

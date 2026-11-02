@@ -33,7 +33,8 @@ prefixed with `###` are section dividers.
 
 The standard TradingView `SymbolInfo` returned by the host datafeed's
 `resolveSymbol` for a stored symbol. The display name is `name`; the quote key is
-`ticker`; the logo comes from `logo_urls`. A failed resolution is `null`.
+`ticker`; the logo comes from `logo_urls`. A failed resolution rejects; the row
+falls back to the raw host symbol.
 
 ## Symbols API
 
