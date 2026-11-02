@@ -1,6 +1,6 @@
 # Symbols API
 
-Status: **internal v1 (PR1)**
+Status: **internal v1 (PR1), search added in PR4**
 
 Code: `src/core/lib/symbols/symbols.ts`, `types/chart.d.ts`.
 
@@ -27,9 +27,10 @@ chart widget is ready.
 
 ## Contract
 
-| Method            | Behavior                                                                         |
-| ----------------- | -------------------------------------------------------------------------------- |
-| `resolve(symbol)` | Resolve one host symbol ID. Returns the host `SymbolInfo`, or `null` on failure. |
+| Method                            | Behavior                                                                         |
+| --------------------------------- | -------------------------------------------------------------------------------- |
+| `resolve(symbol)`                 | Resolve one host symbol ID. Returns the host `SymbolInfo`, or `null` on failure. |
+| `search(query, exchange?, type?)` | Search the host datafeed. Returns the host `SearchSymbolResultItem[]`.           |
 
 `SymbolInfo` is the standard TradingView shape. The fields used by PR1 are:
 
@@ -51,6 +52,15 @@ A symbol-level failure rejects. The Watchlist catches the rejection and renders
 the raw host symbol as plain text, with no logo and no quote. It does not drop
 the row or show an error state.
 
+## Search
+
+`search` wraps the host datafeed's `searchSymbols` and returns its standard result
+array unchanged. Callers should use the result `ticker` (falling back to
+`symbol`) as the watchlist host symbol ID when adding a result to a list.
+
+Search has no Atlas-side debounce, cache, or request queue; the UI decides when to
+search.
+
 ## Caching
 
 The host datafeed owns resolution caching and batching. The Symbols API keeps
@@ -62,7 +72,6 @@ never calls back, the resolve remains pending; there is no timer fallback.
 
 ## Non-goals for PR1
 
-- Symbol search (PR4).
 - Quote data (PR2).
 - A second symbol master or logo service; the host datafeed is the source.
 - Cross-broker symbol normalization.

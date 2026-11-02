@@ -1,6 +1,6 @@
 # Watchlist API
 
-Status: **internal v1 (PR3)**
+Status: **internal v1 (PR4)**
 
 Code: `src/core/lib/watchlist/watchlist.ts`.
 
@@ -59,6 +59,20 @@ interface ListSummary {
 The active list can be a host list or a combo. Selecting a combo is session-local
 and leaves the host active list unchanged; after a reload the host active list is
 used again.
+
+## Active-list symbol writes
+
+```ts
+addSymbol(symbol): Promise<boolean>;
+removeSymbol(symbol): Promise<boolean>;
+```
+
+- Both operate only on the host active list.
+- Adding appends the host symbol ID; duplicates return `false`.
+- Removing removes the symbol; missing symbols return `false`.
+- Combo active lists reject both operations.
+- The plus button in the watchlist header searches symbols and adds the selected
+  result to the current active list.
 
 ## Host list writes
 
@@ -164,6 +178,23 @@ onFavoritesChanged(listener): () => void;
   `chrome.storage.sync` changes.
 - Every event method returns a cleanup function.
 
+## Settings
+
+```ts
+interface WatchlistSettings {
+  showLogos: boolean;
+  showQuotes: boolean;
+}
+
+getSettings(): Promise<WatchlistSettings>;
+updateSettings(patch): Promise<WatchlistSettings>;
+onSettingsChanged(listener): () => void;
+```
+
+Settings are Atlas-owned, host-scoped, and stored in `chrome.storage.sync`.
+`showLogos` controls row logos and `showQuotes` controls the Last/Chg/Chg%
+columns. The header settings button exposes both toggles.
+
 ## Storage keys
 
 Watchlist preferences are namespaced per host:
@@ -172,6 +203,7 @@ Watchlist preferences are namespaced per host:
 atlas.watchlist.v1.<host>.combos
 atlas.watchlist.v1.<host>.favorites
 atlas.watchlist.v1.<host>.lastColor
+atlas.watchlist.v1.<host>.settings
 ```
 
 The values are small JSON objects/arrays. Host list contents are never stored.
@@ -190,6 +222,7 @@ The values are small JSON objects/arrays. Host list contents are never stored.
 - **PR3**: Host list writes, combo definitions, favorites, colored-list APIs,
   host/storage event subscriptions, favorites rail, star toggles, and color
   ribbon UI.
-- **PR4**: Add-symbol and settings APIs.
+- **PR4**: Symbol search, active-list add/remove, settings API, plus button,
+  search panel, and settings panel.
 - **PR5**: Watchlist UI matching and interaction polish, including combo
   creation, editing, and deletion UI.

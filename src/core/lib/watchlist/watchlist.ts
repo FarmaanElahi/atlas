@@ -23,6 +23,16 @@ export interface ComboPatch {
   memberListIds?: string[];
 }
 
+export interface WatchlistSettings {
+  showLogos: boolean;
+  showQuotes: boolean;
+}
+
+export const DEFAULT_WATCHLIST_SETTINGS: WatchlistSettings = {
+  showLogos: true,
+  showQuotes: true,
+};
+
 export interface ListSummary {
   id: string;
   title: string;
@@ -34,7 +44,9 @@ export interface ListSummary {
 
 export type WatchlistStorage = Pick<StorageApi, "get" | "set" | "subscribe">;
 
-export function watchlistStorageKey(kind: "combos" | "favorites" | "lastColor"): string {
+export function watchlistStorageKey(
+  kind: "combos" | "favorites" | "lastColor" | "settings",
+): string {
   return `${STORAGE_PREFIX}.${window.location.host}.${kind}`;
 }
 
@@ -189,6 +201,30 @@ export class WatchList {
     await this.storage.set(watchlistStorageKey("lastColor"), color);
   }
 
+  async getSettings(): Promise<WatchlistSettings> {
+    const value = await this.storage.get<Partial<WatchlistSettings>>(
+      watchlistStorageKey("settings"),
+    );
+    return { ...DEFAULT_WATCHLIST_SETTINGS, ...(value ?? {}) };
+  }
+
+  async updateSettings(patch: Partial<WatchlistSettings>): Promise<WatchlistSettings> {
+    const settings = { ...(await this.getSettings()), ...patch };
+    await this.storage.set(watchlistStorageKey("settings"), settings);
+    return settings;
+  }
+
+  onSettingsChanged(listener: (settings: WatchlistSettings) => void): () => void {
+    const key = watchlistStorageKey("settings");
+    return this.storage.subscribe((changes) => {
+      const change = changes[key];
+      if (!change) return;
+
+      const value = change.newValue as Partial<WatchlistSettings> | undefined;
+      listener({ ...DEFAULT_WATCHLIST_SETTINGS, ...(value ?? {}) });
+    });
+  }
+
   onCombosChanged(listener: (combos: Record<string, ComboDefinition>) => void): () => void {
     const key = watchlistStorageKey("combos");
     return this.storage.subscribe((changes) => {
@@ -251,6 +287,33 @@ export class WatchList {
 
     const host = await this.hostWatchlist;
     return host?.saveList({ ...list, symbols: [...list.symbols] }) ?? false;
+  }
+
+  async addSymbol(symbol: string): Promise<boolean> {
+    const listId = await this.activeHostListId();
+    const host = await this.hostWatchlist;
+    if (!host) throw new Error("Host watchlist is unavailable.");
+
+    const symbols = host.getList(listId) ?? [];
+    if (symbols.includes(symbol)) return false;
+
+    host.updateList(listId, [...symbols, symbol]);
+    return true;
+  }
+
+  async removeSymbol(symbol: string): Promise<boolean> {
+    const listId = await this.activeHostListId();
+    const host = await this.hostWatchlist;
+    if (!host) throw new Error("Host watchlist is unavailable.");
+
+    const symbols = host.getList(listId) ?? [];
+    if (!symbols.includes(symbol)) return false;
+
+    host.updateList(
+      listId,
+      symbols.filter((item) => item !== symbol),
+    );
+    return true;
   }
 
   async getSymbolColor(symbol: string): Promise<ColorName | null> {
@@ -382,6 +445,15 @@ export class WatchList {
     }
 
     return members;
+  }
+
+  private async activeHostListId(): Promise<string> {
+    const id = await this.getActiveListId();
+    if (!id) throw new Error("No active watchlist.");
+
+    const combos = await this.loadCombos();
+    if (combos[id]) throw new Error("Combo lists are read-only.");
+    return id;
   }
 
   private async assertHostList(id: string): Promise<void> {

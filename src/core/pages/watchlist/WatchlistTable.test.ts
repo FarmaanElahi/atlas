@@ -37,6 +37,8 @@ describe("WatchlistTable", () => {
       error: "",
       rows,
       activeSymbol: null,
+      showLogos: true,
+      showQuotes: true,
       onSelectSymbol: vi.fn(),
       onToggleSection: vi.fn(),
       ...overrides,

@@ -5,11 +5,13 @@
   interface Props {
     symbol: string;
     activeSymbol: string | null;
+    showLogos: boolean;
+    showQuotes: boolean;
     onSelect: (symbol: string) => void;
     onNavigate: (event: KeyboardEvent) => void;
   }
 
-  let { symbol, activeSymbol, onSelect, onNavigate }: Props = $props();
+  let { symbol, activeSymbol, showLogos, showQuotes, onSelect, onNavigate }: Props = $props();
 
   let resolved = $state<SymbolInfo | null>(null);
   let quote = $state<QuoteData | null>(null);
@@ -100,6 +102,7 @@
   <button
     class="atlas-watchlist__row"
     class:is-selected={selected}
+    class:is-no-quotes={!showQuotes}
     type="button"
     data-symbol={symbol}
     aria-current={selected ? "true" : undefined}
@@ -108,18 +111,20 @@
     onkeydown={onNavigate}
   >
     <span class="atlas-watchlist__symbol-cell">
-      {#if logo && !logoFailed}
-        <img
-          class="atlas-watchlist__logo"
-          src={logo}
-          alt=""
-          loading="lazy"
-          onerror={() => (logoFailed = true)}
-        />
-      {:else}
-        <span class="atlas-watchlist__monogram" aria-hidden="true">
-          {initial(resolved?.name ?? symbol)}
-        </span>
+      {#if showLogos}
+        {#if logo && !logoFailed}
+          <img
+            class="atlas-watchlist__logo"
+            src={logo}
+            alt=""
+            loading="lazy"
+            onerror={() => (logoFailed = true)}
+          />
+        {:else}
+          <span class="atlas-watchlist__monogram" aria-hidden="true">
+            {initial(resolved?.name ?? symbol)}
+          </span>
+        {/if}
       {/if}
       <span class="atlas-watchlist__name">{resolved?.name ?? symbol}</span>
     </span>

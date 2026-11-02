@@ -1,9 +1,15 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
-  import type { WatchList } from "@atlas/core/lib/watchlist/watchlist";
+  import {
+    DEFAULT_WATCHLIST_SETTINGS,
+    type WatchList,
+    type WatchlistSettings,
+  } from "@atlas/core/lib/watchlist/watchlist";
+  import WatchlistAddSymbol from "./WatchlistAddSymbol.svelte";
   import WatchlistFavorites from "./WatchlistFavorites.svelte";
   import WatchlistHeader from "./WatchlistHeader.svelte";
+  import WatchlistSettingsPanel from "./WatchlistSettings.svelte";
   import WatchlistTable from "./WatchlistTable.svelte";
   import type { WatchlistRow, WatchlistStatus } from "./types";
 
@@ -16,6 +22,9 @@
   let menuOpen = $state(false);
   let activeSymbol = $state<string | null>(null);
   let favorites = $state<string[]>([]);
+  let settings = $state<WatchlistSettings>(DEFAULT_WATCHLIST_SETTINGS);
+  let addOpen = $state(false);
+  let settingsOpen = $state(false);
 
   const collapsedByList = new SvelteMap<string, SvelteSet<string>>();
   const emptyCollapsed = new SvelteSet<string>();
@@ -134,6 +143,38 @@
     }
   }
 
+  async function loadSettings(): Promise<void> {
+    const watchlist = api();
+    if (!watchlist) return;
+
+    try {
+      settings = await watchlist.getSettings();
+    } catch (error) {
+      console.warn("[atlas:watchlist] Could not load settings", error);
+    }
+  }
+
+  async function updateSettings(patch: Partial<WatchlistSettings>): Promise<void> {
+    const watchlist = api();
+    if (!watchlist) return;
+
+    try {
+      settings = await watchlist.updateSettings(patch);
+    } catch (reason) {
+      error = reason instanceof Error ? reason.message : "Could not update settings.";
+    }
+  }
+
+  function openAddSymbol(): void {
+    addOpen = true;
+    settingsOpen = false;
+  }
+
+  function openSettings(): void {
+    settingsOpen = true;
+    addOpen = false;
+  }
+
   async function loadFavorites(): Promise<void> {
     const watchlist = api();
     if (!watchlist) return;
@@ -250,14 +291,19 @@
     const favoritesCleanup = watchlist?.onFavoritesChanged((ids) => {
       favorites = ids;
     });
+    const settingsCleanup = watchlist?.onSettingsChanged((next) => {
+      settings = next;
+    });
 
     void loadPage();
     void loadFavorites();
+    void loadSettings();
 
     return () => {
       document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onKeydown);
       favoritesCleanup?.();
+      settingsCleanup?.();
       chartCleanup?.();
     };
   });
@@ -274,8 +320,22 @@
     onToggle={toggleMenu}
     onSelect={switchList}
     onToggleFavorite={toggleFavorite}
+    onAddSymbol={openAddSymbol}
+    onOpenSettings={openSettings}
     onClose={closeMenu}
   />
+
+  {#if addOpen}
+    <WatchlistAddSymbol onAdded={() => void loadPage()} onClose={() => (addOpen = false)} />
+  {/if}
+
+  {#if settingsOpen}
+    <WatchlistSettingsPanel
+      {settings}
+      onChange={(patch) => void updateSettings(patch)}
+      onClose={() => (settingsOpen = false)}
+    />
+  {/if}
 
   <WatchlistFavorites {lists} {favorites} {activeId} onSelect={switchList} />
 
@@ -285,6 +345,8 @@
       {error}
       {rows}
       {activeSymbol}
+      showLogos={settings.showLogos}
+      showQuotes={settings.showQuotes}
       onSelectSymbol={selectSymbol}
       onToggleSection={toggleSection}
     />

@@ -16,6 +16,7 @@ import {
 const COMBOS_KEY = watchlistStorageKey("combos");
 const FAVORITES_KEY = watchlistStorageKey("favorites");
 const LAST_COLOR_KEY = watchlistStorageKey("lastColor");
+const SETTINGS_KEY = watchlistStorageKey("settings");
 
 function createStorage(initial: Record<string, unknown> = {}) {
   const values = new Map(Object.entries(initial));
@@ -330,6 +331,58 @@ describe("Watchlist", () => {
     stopCombos();
     await watchlist.setFavorites(["red"]);
     expect(favoriteChanges).toHaveLength(1);
+  });
+
+  it("adds and removes symbols on the active host list", async () => {
+    const { watchlist, lists } = createWatchlist();
+
+    await expect(watchlist.addSymbol("NSE:NEW")).resolves.toBe(true);
+    expect(lists.default?.symbols).toEqual(["NSE:RELIANCE", "###Index", "NSE:NIFTY 50", "NSE:NEW"]);
+    await expect(watchlist.addSymbol("NSE:NEW")).resolves.toBe(false);
+
+    await expect(watchlist.removeSymbol("NSE:NEW")).resolves.toBe(true);
+    expect(lists.default?.symbols).not.toContain("NSE:NEW");
+    await expect(watchlist.removeSymbol("NSE:NEW")).resolves.toBe(false);
+  });
+
+  it("rejects symbol add and remove when the active list is a combo", async () => {
+    const combo = { id: "c1", title: "Combo", memberListIds: ["default"] };
+    const { watchlist } = createWatchlist(comboStorage(combo));
+    await watchlist.setActiveList("c1");
+
+    await expect(watchlist.addSymbol("NSE:NEW")).rejects.toThrow("Combo lists are read-only.");
+    await expect(watchlist.removeSymbol("NSE:RELIANCE")).rejects.toThrow(
+      "Combo lists are read-only.",
+    );
+  });
+
+  it("reads and updates watchlist settings", async () => {
+    const { watchlist, values } = createWatchlist({
+      [SETTINGS_KEY]: { showQuotes: false },
+    });
+
+    await expect(watchlist.getSettings()).resolves.toEqual({
+      showLogos: true,
+      showQuotes: false,
+    });
+
+    await expect(watchlist.updateSettings({ showLogos: false })).resolves.toEqual({
+      showLogos: false,
+      showQuotes: false,
+    });
+    expect(values.get(SETTINGS_KEY)).toEqual({ showLogos: false, showQuotes: false });
+  });
+
+  it("notifies settings subscribers of storage changes", async () => {
+    const { watchlist } = createWatchlist();
+    const seen: unknown[] = [];
+    const stop = watchlist.onSettingsChanged((settings) => seen.push(settings));
+
+    await watchlist.updateSettings({ showQuotes: false });
+    stop();
+    await watchlist.updateSettings({ showLogos: false });
+
+    expect(seen).toEqual([{ showLogos: true, showQuotes: false }]);
   });
 
   it("writes host lists through create, update, rename, save, and delete", async () => {

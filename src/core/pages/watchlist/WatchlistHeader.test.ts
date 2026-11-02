@@ -42,6 +42,8 @@ describe("WatchlistHeader", () => {
       onToggle: vi.fn(),
       onSelect,
       onToggleFavorite: vi.fn(),
+      onAddSymbol: vi.fn(),
+      onOpenSettings: vi.fn(),
       onClose: vi.fn(),
     });
 
@@ -62,6 +64,8 @@ describe("WatchlistHeader", () => {
       onToggle: vi.fn(),
       onSelect: vi.fn(),
       onToggleFavorite: vi.fn(),
+      onAddSymbol: vi.fn(),
+      onOpenSettings: vi.fn(),
       onClose: vi.fn(),
     });
 
@@ -87,6 +91,31 @@ describe("WatchlistHeader", () => {
     expect(root.ownerDocument.activeElement).toBe(items[0]);
   });
 
+  it("opens add-symbol and settings actions", () => {
+    const onAddSymbol = vi.fn();
+    const onOpenSettings = vi.fn();
+    const root = render({
+      title: "A",
+      lists,
+      activeId: "a",
+      favorites: [],
+      menuOpen: false,
+      disabled: false,
+      onToggle: vi.fn(),
+      onSelect: vi.fn(),
+      onToggleFavorite: vi.fn(),
+      onAddSymbol,
+      onOpenSettings,
+      onClose: vi.fn(),
+    });
+
+    root.querySelector<HTMLButtonElement>('[aria-label="Add symbol"]')?.click();
+    root.querySelector<HTMLButtonElement>('[aria-label="Watchlist settings"]')?.click();
+
+    expect(onAddSymbol).toHaveBeenCalledTimes(1);
+    expect(onOpenSettings).toHaveBeenCalledTimes(1);
+  });
+
   it("toggles a favorite from a menu row", () => {
     const onToggleFavorite = vi.fn();
     const root = render({
@@ -99,6 +128,8 @@ describe("WatchlistHeader", () => {
       onToggle: vi.fn(),
       onSelect: vi.fn(),
       onToggleFavorite,
+      onAddSymbol: vi.fn(),
+      onOpenSettings: vi.fn(),
       onClose: vi.fn(),
     });
 
@@ -122,6 +153,8 @@ describe("WatchlistHeader", () => {
       onToggle: vi.fn(),
       onSelect: vi.fn(),
       onToggleFavorite: vi.fn(),
+      onAddSymbol: vi.fn(),
+      onOpenSettings: vi.fn(),
       onClose,
     });
 

@@ -35,6 +35,15 @@ function createApi(aSymbols = ["###Section", "A"], initialFavorites: string[] = 
       favorites = [...ids];
     }),
     onFavoritesChanged: vi.fn(() => () => {}),
+    getSettings: vi.fn(async () => ({ showLogos: true, showQuotes: true })),
+    updateSettings: vi.fn(async (patch: Record<string, boolean>) => ({
+      showLogos: true,
+      showQuotes: true,
+      ...patch,
+    })),
+    onSettingsChanged: vi.fn(() => () => {}),
+    addSymbol: vi.fn(async () => true),
+    removeSymbol: vi.fn(async () => true),
     getSymbolColor: vi.fn(async () => null),
     setSymbolColor: vi.fn(async () => {}),
     getLastColor: vi.fn(async () => null),

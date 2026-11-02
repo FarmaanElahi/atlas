@@ -8,11 +8,22 @@
     error: string;
     rows: WatchlistRow[];
     activeSymbol: string | null;
+    showLogos: boolean;
+    showQuotes: boolean;
     onSelectSymbol: (symbol: string) => void;
     onToggleSection: (key: string) => void;
   }
 
-  let { status, error, rows, activeSymbol, onSelectSymbol, onToggleSection }: Props = $props();
+  let {
+    status,
+    error,
+    rows,
+    activeSymbol,
+    showLogos,
+    showQuotes,
+    onSelectSymbol,
+    onToggleSection,
+  }: Props = $props();
 
   // Index keys tolerate duplicate host sections/symbols. PR2 can switch to
   // stable occurrence keys when quote rows gain local state.
@@ -61,11 +72,13 @@
   {:else if status === "no-active"}
     <div class="atlas-watchlist__state">No active watchlist.</div>
   {:else}
-    <div class="atlas-watchlist__columns">
+    <div class="atlas-watchlist__columns" class:is-no-quotes={!showQuotes}>
       <span>Symbol</span>
-      <span class="is-right">Last</span>
-      <span class="is-right">Chg</span>
-      <span class="is-right">Chg%</span>
+      {#if showQuotes}
+        <span class="is-right">Last</span>
+        <span class="is-right">Chg</span>
+        <span class="is-right">Chg%</span>
+      {/if}
     </div>
 
     <div class="atlas-watchlist__rows" id="atlas-watchlist-rows">
@@ -84,6 +97,8 @@
             <WatchlistRowView
               symbol={row.symbol}
               {activeSymbol}
+              {showLogos}
+              {showQuotes}
               onSelect={onSelectSymbol}
               onNavigate={navigate}
             />

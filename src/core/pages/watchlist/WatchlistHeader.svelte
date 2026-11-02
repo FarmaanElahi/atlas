@@ -12,6 +12,8 @@
     onToggle: () => void;
     onSelect: (id: string) => void;
     onToggleFavorite: (id: string) => void;
+    onAddSymbol: () => void;
+    onOpenSettings: () => void;
     onClose: (restoreFocus?: boolean) => void;
   }
 
@@ -25,6 +27,8 @@
     onToggle,
     onSelect,
     onToggleFavorite,
+    onAddSymbol,
+    onOpenSettings,
     onClose,
   }: Props = $props();
 
@@ -181,5 +185,66 @@
         {/each}
       </div>
     {/if}
+  </div>
+
+  <div class="atlas-watchlist__header-actions">
+    <button
+      class="atlas-watchlist__header-action"
+      type="button"
+      title="Add symbol"
+      aria-label="Add symbol"
+      onclick={onAddSymbol}
+    >
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path
+          d="M8 3v10M3 8h10"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+        ></path>
+      </svg>
+    </button>
+    <button
+      class="atlas-watchlist__header-action"
+      type="button"
+      title="Watchlist settings"
+      aria-label="Watchlist settings"
+      onclick={onOpenSettings}
+    >
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path
+          d="M2 4h12M2 8h12M2 12h12"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.3"
+          stroke-linecap="round"
+        ></path>
+        <circle
+          cx="6"
+          cy="4"
+          r="1.4"
+          fill="var(--atlas-bg)"
+          stroke="currentColor"
+          stroke-width="1.2"
+        ></circle>
+        <circle
+          cx="10"
+          cy="8"
+          r="1.4"
+          fill="var(--atlas-bg)"
+          stroke="currentColor"
+          stroke-width="1.2"
+        ></circle>
+        <circle
+          cx="7"
+          cy="12"
+          r="1.4"
+          fill="var(--atlas-bg)"
+          stroke="currentColor"
+          stroke-width="1.2"
+        ></circle>
+      </svg>
+    </button>
   </div>
 </header>
