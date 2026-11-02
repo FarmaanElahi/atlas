@@ -11,6 +11,7 @@
     onDelete: (symbol: string) => void;
     onSelect: (symbol: string) => void;
     onNavigate: (event: KeyboardEvent) => void;
+    onContextMenu: (event: MouseEvent) => void;
   }
 
   let {
@@ -22,6 +23,7 @@
     onDelete,
     onSelect,
     onNavigate,
+    onContextMenu,
   }: Props = $props();
 
   let resolved = $state<SymbolInfo | null>(null);
@@ -131,6 +133,7 @@
     title={resolved?.description || symbol}
     onclick={() => onSelect(symbol)}
     onkeydown={onKeydown}
+    oncontextmenu={onContextMenu}
   >
     <span class="atlas-watchlist__symbol-cell">
       {#if showLogos}

@@ -458,6 +458,103 @@
   flex: 0 0 auto;
 }
 
+.atlas-watchlist__context {
+  position: fixed;
+  z-index: 1001;
+  width: 230px;
+  padding: 4px;
+  border: 1px solid var(--atlas-border);
+  border-radius: 6px;
+  background: var(--atlas-bg);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.atlas-watchlist__context-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--atlas-fg);
+  font: 500 12px/1.2 var(--atlas-font);
+  text-align: left;
+  cursor: pointer;
+}
+
+.atlas-watchlist__context-item:hover:not(:disabled) {
+  background: var(--atlas-hover);
+}
+
+.atlas-watchlist__context-item:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.atlas-watchlist__context-item.is-current {
+  color: var(--atlas-accent);
+}
+
+.atlas-watchlist__context-item.is-danger {
+  color: var(--atlas-down);
+}
+
+.atlas-watchlist__context-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.atlas-watchlist__context-dot {
+  width: 10px;
+  height: 10px;
+  flex: 0 0 10px;
+  border-radius: 50%;
+}
+
+.atlas-watchlist__context-chevron {
+  color: var(--atlas-muted);
+  font-size: 16px;
+  line-height: 1;
+}
+
+.atlas-watchlist__context-check {
+  color: var(--atlas-accent);
+  font-size: 12px;
+}
+
+.atlas-watchlist__context-submenu {
+  max-height: 240px;
+  overflow-y: auto;
+  margin: 2px 0 2px 12px;
+  padding-left: 4px;
+  border-left: 1px solid var(--atlas-border);
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.atlas-watchlist__context-submenu::-webkit-scrollbar {
+  display: none;
+}
+
+.atlas-watchlist__context-list-menu {
+  max-height: 260px;
+}
+
+.atlas-watchlist__context-divider {
+  height: 1px;
+  margin: 4px;
+  background: var(--atlas-border);
+}
+
 .atlas-watchlist__dialog {
   width: min(840px, calc(100vw - 32px));
   height: min(680px, calc(100vh - 32px));

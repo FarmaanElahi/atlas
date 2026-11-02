@@ -42,6 +42,7 @@ describe("WatchlistTable", () => {
       canDeleteSymbols: true,
       onDeleteSymbol: vi.fn(),
       onSelectSymbol: vi.fn(),
+      onContextMenu: vi.fn(),
       onToggleSection: vi.fn(),
       ...overrides,
     };

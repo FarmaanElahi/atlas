@@ -13,6 +13,7 @@
     canDeleteSymbols: boolean;
     onDeleteSymbol: (symbol: string) => void;
     onSelectSymbol: (symbol: string) => void;
+    onContextMenu: (event: MouseEvent, symbol: string) => void;
     onToggleSection: (key: string) => void;
   }
 
@@ -26,6 +27,7 @@
     canDeleteSymbols,
     onDeleteSymbol,
     onSelectSymbol,
+    onContextMenu,
     onToggleSection,
   }: Props = $props();
 
@@ -106,6 +108,7 @@
               onDelete={onDeleteSymbol}
               onSelect={onSelectSymbol}
               onNavigate={navigate}
+              onContextMenu={(event) => onContextMenu(event, row.symbol)}
             />
           {/if}
         {/each}

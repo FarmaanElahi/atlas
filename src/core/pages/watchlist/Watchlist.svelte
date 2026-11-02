@@ -7,6 +7,7 @@
     type WatchlistSettings,
   } from "@atlas/core/lib/watchlist/watchlist";
   import WatchlistAddSymbol from "./WatchlistAddSymbol.svelte";
+  import WatchlistContextMenu from "./WatchlistContextMenu.svelte";
   import WatchlistFavorites from "./WatchlistFavorites.svelte";
   import WatchlistHeader from "./WatchlistHeader.svelte";
   import WatchlistSettingsPanel from "./WatchlistSettings.svelte";
@@ -25,6 +26,7 @@
   let settings = $state<WatchlistSettings>(DEFAULT_WATCHLIST_SETTINGS);
   let addOpen = $state(false);
   let settingsOpen = $state(false);
+  let contextMenu = $state<{ symbol: string; x: number; y: number } | null>(null);
 
   const collapsedByList = new SvelteMap<string, SvelteSet<string>>();
   const emptyCollapsed = new SvelteSet<string>();
@@ -180,12 +182,73 @@
     addOpen = false;
   }
 
+  function syncActiveListSymbols(): void {
+    if (!activeId) return;
+
+    const summary = lists[activeId];
+    if (!summary) return;
+
+    lists = {
+      ...lists,
+      [activeId]: { ...summary, symbols: [...symbols] },
+    };
+  }
+
   function addSymbolToPage(symbol: string): void {
     if (!symbols.includes(symbol)) symbols = [...symbols, symbol];
+    syncActiveListSymbols();
   }
 
   function removeSymbolFromPage(symbol: string): void {
     symbols = symbols.filter((item) => item !== symbol);
+    syncActiveListSymbols();
+  }
+
+  async function addSymbolToList(listId: string, symbol: string): Promise<void> {
+    const watchlist = api();
+    if (!watchlist) throw new Error("Watchlist API is not available.");
+
+    try {
+      await watchlist.addSymbolToList(listId, symbol);
+
+      const target = lists[listId];
+      const nextSymbols = await watchlist.getList(listId);
+      if (target && nextSymbols) {
+        lists = {
+          ...lists,
+          [listId]: { ...target, symbols: nextSymbols },
+        };
+      }
+
+      if (activeId) {
+        const nextActive = await watchlist.getList(activeId);
+        symbols = nextActive ?? [];
+      }
+    } catch (error) {
+      console.warn("[atlas:watchlist] Could not add symbol to list", error);
+      throw error;
+    }
+  }
+
+  function openContextMenu(event: MouseEvent, symbol: string): void {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!canDeleteSymbols) return;
+
+    contextMenu = {
+      symbol,
+      x: event.clientX,
+      y: event.clientY,
+    };
+  }
+
+  function addContextSymbolToList(listId: string): Promise<void> {
+    if (!contextMenu) return Promise.resolve();
+    return addSymbolToList(listId, contextMenu.symbol);
+  }
+
+  function deleteContextSymbol(): void {
+    if (contextMenu) void deleteSymbol(contextMenu.symbol);
   }
 
   async function deleteSymbol(symbol: string): Promise<void> {
@@ -392,6 +455,19 @@
     />
   {/if}
 
+  {#if contextMenu}
+    <WatchlistContextMenu
+      symbol={contextMenu.symbol}
+      x={contextMenu.x}
+      y={contextMenu.y}
+      {lists}
+      {activeId}
+      onAddToList={addContextSymbolToList}
+      onDelete={deleteContextSymbol}
+      onClose={() => (contextMenu = null)}
+    />
+  {/if}
+
   <WatchlistFavorites {lists} {favorites} {activeId} onSelect={switchList} />
 
   <div class="atlas-watchlist__body">
@@ -405,6 +481,7 @@
       {canDeleteSymbols}
       onDeleteSymbol={deleteSymbol}
       onSelectSymbol={selectSymbol}
+      onContextMenu={openContextMenu}
       onToggleSection={toggleSection}
     />
   </div>

@@ -64,10 +64,13 @@ used again.
 
 ```ts
 addSymbol(symbol): Promise<boolean>;
+addSymbolToList(listId, symbol): Promise<boolean>;
 removeSymbol(symbol): Promise<boolean>;
 ```
 
-- Both operate only on the host active list.
+- `addSymbol` and `removeSymbol` operate only on the host active list.
+- `addSymbolToList` targets a specific host list, rejecting combos. For a colored
+  list it uses the one-color rule.
 - Adding appends the host symbol ID; duplicates return `false`.
 - Removing removes the symbol; missing symbols return `false`.
 - Combo active lists reject both operations.
@@ -142,6 +145,17 @@ The page shows favorites in a horizontal rail below the switcher. Each favorite
 is a round chip containing only the first grapheme of the list title; there is no
 text label. The chip background follows the Atlas theme. Each dropdown row has a
 star toggle.
+
+## Symbol context menu
+
+Right-clicking a symbol row opens a menu with:
+
+- `Flag` submenu: choose or remove a symbol color.
+- `Add to a watch list` submenu: every host list, with a tick for lists already
+  containing the symbol. Selecting a list adds the symbol there.
+- `Delete`: removes the symbol from the active list.
+
+The context menu is not available on read-only combos.
 
 ## Symbol row deletion
 

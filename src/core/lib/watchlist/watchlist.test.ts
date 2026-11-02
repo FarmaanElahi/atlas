@@ -345,6 +345,25 @@ describe("Watchlist", () => {
     await expect(watchlist.removeSymbol("NSE:NEW")).resolves.toBe(false);
   });
 
+  it("adds a symbol to a specific host list", async () => {
+    const { watchlist, lists } = createWatchlist();
+
+    await expect(watchlist.addSymbolToList("red", "NSE:TCS")).resolves.toBe(false);
+    await expect(watchlist.addSymbolToList("red", "NSE:NEW")).resolves.toBe(true);
+    expect(lists.red?.symbols).toEqual(["NSE:TCS", "NSE:NEW"]);
+
+    await expect(watchlist.addSymbolToList("missing", "NSE:NEW")).resolves.toBe(false);
+  });
+
+  it("adds to a colored list through the one-color rule", async () => {
+    const { watchlist, lists } = createWatchlist();
+    await watchlist.setSymbolColor("NSE:SBIN", "Green");
+
+    await expect(watchlist.addSymbolToList("created-1", "NSE:TCS")).resolves.toBe(true);
+    expect(lists.red?.symbols).toEqual([]);
+    expect(lists["created-1"]?.symbols).toEqual(["NSE:SBIN", "NSE:TCS"]);
+  });
+
   it("rejects symbol add and remove when the active list is a combo", async () => {
     const combo = { id: "c1", title: "Combo", memberListIds: ["default"] };
     const { watchlist } = createWatchlist(comboStorage(combo));
