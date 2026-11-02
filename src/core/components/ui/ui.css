@@ -568,7 +568,7 @@
   top: 50%;
   left: 0;
   width: 14px;
-  height: 12px;
+  height: 16px;
   transform: translateY(-50%);
 }
 
@@ -577,7 +577,7 @@
   align-items: center;
   justify-content: center;
   width: 14px;
-  height: 12px;
+  height: 16px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -593,7 +593,7 @@
 .atlas-symbol-color-ribbon .atlas-color-ribbon {
   display: block;
   width: 14px;
-  height: 12px;
+  height: 16px;
 }
 
 .atlas-symbol-color-ribbon.is-empty .atlas-color-ribbon {
