@@ -1329,6 +1329,7 @@
 .atlas-watchlist__column {
   position: relative;
   min-width: 0;
+  padding: 0 2px;
 }
 
 .atlas-watchlist__column-resizer {
