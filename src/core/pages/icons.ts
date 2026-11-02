@@ -1,6 +1,3 @@
-export const WATCHLIST_ICON =
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44"><path fill="currentColor" d="M12 10h20v25l-10-5-10 5V10Zm2 2v19.5l8-4 8 4V12H14Z"></path><path fill="currentColor" d="M17 16h10v2H17zM17 21h10v2H17z"></path></svg>';
-
 export const EARNINGS_ICON =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44"><path fill="currentColor" d="M14 9h2v3h12V9h2v3h3v23H11V12h3V9Zm15 8H12v16h20V17H29Z"></path><path fill="currentColor" d="M17 21h2v8h-2zM22 19h2v10h-2zM27 23h2v6h-2z"></path></svg>';
 
