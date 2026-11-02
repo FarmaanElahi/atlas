@@ -608,8 +608,8 @@
 .atlas-symbol-color-ribbon__palette {
   position: fixed;
   z-index: 1000;
-  width: 258px;
-  padding: 6px;
+  width: 262px;
+  padding: 8px;
   border: 1px solid var(--atlas-border);
   border-radius: 6px;
   background: var(--atlas-bg);
@@ -617,7 +617,7 @@
 }
 
 .atlas-symbol-color-ribbon__header {
-  padding: 6px 10px 8px;
+  padding: 0 0 8px;
   color: var(--atlas-fg);
   font: 500 14px/1.2 var(--atlas-font);
   white-space: nowrap;
@@ -627,7 +627,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 2px 8px 6px;
+  padding: 0;
 }
 
 .atlas-symbol-color-ribbon__choice {
