@@ -21,12 +21,13 @@ Four invariants:
 
 ## API map
 
-Each API has its own contract and decision record. This document only maps the
-system and points to them.
+Each API has its own contract document. This document only maps the system and
+points to them.
 
 | API        | Status      | Document                                    |
 | ---------- | ----------- | ------------------------------------------- |
 | Widget bar | Internal v1 | [docs/api/widget-bar.md](api/widget-bar.md) |
+| Indicators | Internal v1 | [docs/api/indicators.md](api/indicators.md) |
 
 When adding an API, create one document under `docs/api/` and add one row here.
 
@@ -38,12 +39,14 @@ Broker page
 ├─ main.js — MAIN world, document_start
 │  ├─ TradingView.widget capture
 │  ├─ WidgetBar API (window.atlasWidgetBar)
+│  ├─ Indicator getter injection
 │  └─ findWidgetBar discovery
 │
 └─ chart iframe — same-origin
    └─ host widget bar
       ├─ host tabs and pages
       └─ Atlas tabs and page roots
+         └─ Indicators editor
 ```
 
 The top-level page owns the API. The chart iframe owns the DOM. Same-origin
@@ -63,5 +66,5 @@ access and `findWidgetBar()` connect the two.
 - Widget-bar contract, lifecycle, and rationale:
   [docs/api/widget-bar.md](api/widget-bar.md)
 - Indicator authoring, storage, and injection contract:
-  [docs/indicators.md](indicators.md)
+  [docs/api/indicators.md](api/indicators.md)
 - Repository instructions and commands: [AGENTS.md](../AGENTS.md)
