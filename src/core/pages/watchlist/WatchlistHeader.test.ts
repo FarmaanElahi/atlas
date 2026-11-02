@@ -38,12 +38,16 @@ describe("WatchlistHeader", () => {
       activeId: "a",
       favorites: [],
       menuOpen: true,
+      overflowOpen: false,
       disabled: false,
       addSymbolDisabled: false,
       onToggle: vi.fn(),
+      onToggleOverflow: vi.fn(),
       onSelect,
       onToggleFavorite: vi.fn(),
       onAddSymbol: vi.fn(),
+      onAddList: vi.fn(),
+      onAddCombo: vi.fn(),
       onOpenSettings: vi.fn(),
       onClose: vi.fn(),
     });
@@ -61,12 +65,16 @@ describe("WatchlistHeader", () => {
       activeId: "a",
       favorites: [],
       menuOpen: true,
+      overflowOpen: false,
       disabled: false,
       addSymbolDisabled: false,
       onToggle: vi.fn(),
+      onToggleOverflow: vi.fn(),
       onSelect: vi.fn(),
       onToggleFavorite: vi.fn(),
       onAddSymbol: vi.fn(),
+      onAddList: vi.fn(),
+      onAddCombo: vi.fn(),
       onOpenSettings: vi.fn(),
       onClose: vi.fn(),
     });
@@ -100,12 +108,16 @@ describe("WatchlistHeader", () => {
       activeId: "a",
       favorites: [],
       menuOpen: false,
+      overflowOpen: false,
       disabled: false,
       addSymbolDisabled: true,
       onToggle: vi.fn(),
+      onToggleOverflow: vi.fn(),
       onSelect: vi.fn(),
       onToggleFavorite: vi.fn(),
       onAddSymbol: vi.fn(),
+      onAddList: vi.fn(),
+      onAddCombo: vi.fn(),
       onOpenSettings: vi.fn(),
       onClose: vi.fn(),
     });
@@ -115,8 +127,37 @@ describe("WatchlistHeader", () => {
     expect(button?.title).toBe("Combos are read-only");
   });
 
-  it("opens add-symbol and settings actions", () => {
+  it("toggles the overflow menu", () => {
+    const onToggleOverflow = vi.fn();
+    const root = render({
+      title: "A",
+      lists,
+      activeId: "a",
+      favorites: [],
+      menuOpen: false,
+      overflowOpen: false,
+      disabled: false,
+      addSymbolDisabled: false,
+      onToggle: vi.fn(),
+      onToggleOverflow,
+      onSelect: vi.fn(),
+      onToggleFavorite: vi.fn(),
+      onAddSymbol: vi.fn(),
+      onAddList: vi.fn(),
+      onAddCombo: vi.fn(),
+      onOpenSettings: vi.fn(),
+      onClose: vi.fn(),
+    });
+
+    root.querySelector<HTMLButtonElement>(".atlas-watchlist__overflow-button")?.click();
+    expect(onToggleOverflow).toHaveBeenCalledTimes(1);
+    expect(root.querySelector(".atlas-watchlist__overflow-menu")).toBeNull();
+  });
+
+  it("opens add-symbol and overflow actions", () => {
     const onAddSymbol = vi.fn();
+    const onAddList = vi.fn();
+    const onAddCombo = vi.fn();
     const onOpenSettings = vi.fn();
     const root = render({
       title: "A",
@@ -124,20 +165,29 @@ describe("WatchlistHeader", () => {
       activeId: "a",
       favorites: [],
       menuOpen: false,
+      overflowOpen: true,
       disabled: false,
       addSymbolDisabled: false,
       onToggle: vi.fn(),
+      onToggleOverflow: vi.fn(),
       onSelect: vi.fn(),
       onToggleFavorite: vi.fn(),
       onAddSymbol,
+      onAddList,
+      onAddCombo,
       onOpenSettings,
       onClose: vi.fn(),
     });
 
     root.querySelector<HTMLButtonElement>('[aria-label="Add symbol"]')?.click();
-    root.querySelector<HTMLButtonElement>('[aria-label="Watchlist settings"]')?.click();
+    const items = [...root.querySelectorAll<HTMLButtonElement>(".atlas-watchlist__overflow-item")];
+    items[0]?.click();
+    items[1]?.click();
+    items[2]?.click();
 
     expect(onAddSymbol).toHaveBeenCalledTimes(1);
+    expect(onAddList).toHaveBeenCalledTimes(1);
+    expect(onAddCombo).toHaveBeenCalledTimes(1);
     expect(onOpenSettings).toHaveBeenCalledTimes(1);
   });
 
@@ -149,12 +199,16 @@ describe("WatchlistHeader", () => {
       activeId: "a",
       favorites: ["b"],
       menuOpen: true,
+      overflowOpen: false,
       disabled: false,
       addSymbolDisabled: false,
       onToggle: vi.fn(),
+      onToggleOverflow: vi.fn(),
       onSelect: vi.fn(),
       onToggleFavorite,
       onAddSymbol: vi.fn(),
+      onAddList: vi.fn(),
+      onAddCombo: vi.fn(),
       onOpenSettings: vi.fn(),
       onClose: vi.fn(),
     });
@@ -175,12 +229,16 @@ describe("WatchlistHeader", () => {
       activeId: "a",
       favorites: [],
       menuOpen: true,
+      overflowOpen: false,
       disabled: false,
       addSymbolDisabled: false,
       onToggle: vi.fn(),
+      onToggleOverflow: vi.fn(),
       onSelect: vi.fn(),
       onToggleFavorite: vi.fn(),
       onAddSymbol: vi.fn(),
+      onAddList: vi.fn(),
+      onAddCombo: vi.fn(),
       onOpenSettings: vi.fn(),
       onClose,
     });

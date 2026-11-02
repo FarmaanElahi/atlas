@@ -13,8 +13,8 @@ let target: HTMLDivElement | undefined;
 
 function createApi(aSymbols = ["###Section", "A"], initialFavorites: string[] = []) {
   const lists = {
-    a: { id: "a", title: "A" },
-    b: { id: "b", title: "B", color: "Blue" },
+    a: { id: "a", title: "A", kind: "host" },
+    b: { id: "b", title: "B", kind: "host", color: "Blue" },
   };
   const snapshots: Record<string, string[]> = {
     a: aSymbols,
@@ -22,6 +22,7 @@ function createApi(aSymbols = ["###Section", "A"], initialFavorites: string[] = 
   };
   let active = "a";
   let favorites = [...initialFavorites];
+  let created = 0;
 
   const api = {
     getAllLists: vi.fn(async () => lists),
@@ -30,6 +31,20 @@ function createApi(aSymbols = ["###Section", "A"], initialFavorites: string[] = 
       active = id;
     }),
     getList: vi.fn(async (id: string) => snapshots[id] ?? null),
+    createList: vi.fn(async (title: string) => {
+      const id = `created-${++created}`;
+      const list = { id, title, kind: "host" };
+      lists[id as keyof typeof lists] = list as never;
+      snapshots[id] = [];
+      return list;
+    }),
+    createCombo: vi.fn(async (title: string, memberListIds: string[]) => {
+      const id = `combo-${++created}`;
+      const combo = { id, title, memberListIds: [...memberListIds] };
+      lists[id as keyof typeof lists] = { id, title, kind: "combo" } as never;
+      snapshots[id] = memberListIds.flatMap((memberId) => snapshots[memberId] ?? []);
+      return combo;
+    }),
     getFavorites: vi.fn(async () => favorites),
     setFavorites: vi.fn(async (ids: string[]) => {
       favorites = [...ids];
@@ -118,6 +133,14 @@ async function openMenu(root: HTMLDivElement): Promise<HTMLButtonElement[]> {
   return [...root.querySelectorAll<HTMLButtonElement>(".atlas-watchlist__menu-item")];
 }
 
+async function openOverflow(root: HTMLDivElement): Promise<HTMLButtonElement[]> {
+  root.querySelector<HTMLButtonElement>(".atlas-watchlist__overflow-button")?.click();
+  await vi.waitFor(() => {
+    expect(root.querySelector(".atlas-watchlist__overflow-menu")).not.toBeNull();
+  });
+  return [...root.querySelectorAll<HTMLButtonElement>(".atlas-watchlist__overflow-item")];
+}
+
 afterEach(() => {
   if (component) unmount(component);
   target?.remove();
@@ -132,6 +155,13 @@ afterEach(() => {
 describe("Watchlist page", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    HTMLDialogElement.prototype.showModal = function showModal() {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close = function close() {
+      this.open = false;
+      this.dispatchEvent(new Event("close"));
+    };
   });
 
   it("switches the rendered list through the header menu", async () => {
@@ -301,6 +331,74 @@ describe("Watchlist page", () => {
       ).toHaveBeenCalledWith(["a"]);
       expect(root.querySelectorAll(".atlas-watchlist__favorite")).toHaveLength(1);
     });
+  });
+
+  it("creates a list from the overflow menu and switches to it", async () => {
+    const root = await render();
+    await vi.waitFor(() => {
+      expect(root.querySelector(".atlas-watchlist__switcher-title")?.textContent).toBe("A");
+    });
+
+    const items = await openOverflow(root);
+    items[0]?.click();
+    await vi.waitFor(() => {
+      expect(root.querySelector('dialog[aria-label="Add new list"]')).not.toBeNull();
+    });
+    expect(
+      root.querySelector(".atlas-watchlist__overflow-button")?.getAttribute("aria-expanded"),
+    ).toBe("false");
+    expect(root.querySelector(".atlas-watchlist__overflow-menu")).toBeNull();
+
+    const dialog = root.querySelector<HTMLDialogElement>('dialog[aria-label="Add new list"]');
+    const input = dialog?.querySelector<HTMLInputElement>("input");
+    if (!input) throw new Error("List name input missing");
+    input.value = "My list";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    dialog?.querySelector("form")?.dispatchEvent(new SubmitEvent("submit", { bubbles: true }));
+
+    await vi.waitFor(() => {
+      expect(root.querySelector(".atlas-watchlist__switcher-title")?.textContent).toBe("My list");
+    });
+    expect(
+      (window.atlasWatchlist as unknown as { createList: ReturnType<typeof vi.fn> }).createList,
+    ).toHaveBeenCalledWith("My list");
+  });
+
+  it("creates a combo from selected host lists and switches to it", async () => {
+    const root = await render();
+    await vi.waitFor(() => {
+      expect(root.querySelector(".atlas-watchlist__switcher-title")?.textContent).toBe("A");
+    });
+
+    const items = await openOverflow(root);
+    items[1]?.click();
+    await vi.waitFor(() => {
+      expect(root.querySelector('dialog[aria-label="Add combo list"]')).not.toBeNull();
+    });
+    expect(root.querySelector(".atlas-watchlist__overflow-menu")).toBeNull();
+
+    const dialog = root.querySelector<HTMLDialogElement>('dialog[aria-label="Add combo list"]');
+    const input = dialog?.querySelector<HTMLInputElement>("input");
+    if (!input) throw new Error("Combo name input missing");
+    input.value = "My combo";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    const checks = [
+      ...(dialog?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]') ?? []),
+    ];
+    checks[0]?.click();
+    checks[1]?.click();
+    await tick();
+    dialog?.querySelector("form")?.dispatchEvent(new SubmitEvent("submit", { bubbles: true }));
+
+    await vi.waitFor(() => {
+      expect(root.querySelector(".atlas-watchlist__switcher-title")?.textContent).toBe("My combo");
+    });
+    expect(
+      (window.atlasWatchlist as unknown as { createCombo: ReturnType<typeof vi.fn> }).createCombo,
+    ).toHaveBeenCalledWith("My combo", ["a", "b"]);
+    expect(
+      root.querySelector<HTMLButtonElement>('[aria-label="Combos are read-only"]')?.disabled,
+    ).toBe(true);
   });
 
   it("shows the quote columns in the header", async () => {

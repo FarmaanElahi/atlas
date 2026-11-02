@@ -8,12 +8,16 @@
     activeId: string | null;
     favorites: string[];
     menuOpen: boolean;
+    overflowOpen: boolean;
     disabled: boolean;
     addSymbolDisabled: boolean;
     onToggle: () => void;
+    onToggleOverflow: () => void;
     onSelect: (id: string) => void;
     onToggleFavorite: (id: string) => void;
     onAddSymbol: () => void;
+    onAddList: () => void;
+    onAddCombo: () => void;
     onOpenSettings: () => void;
     onClose: (restoreFocus?: boolean) => void;
   }
@@ -24,18 +28,23 @@
     activeId,
     favorites,
     menuOpen,
+    overflowOpen,
     disabled,
     addSymbolDisabled,
     onToggle,
+    onToggleOverflow,
     onSelect,
     onToggleFavorite,
     onAddSymbol,
+    onAddList,
+    onAddCombo,
     onOpenSettings,
     onClose,
   }: Props = $props();
 
   let trigger: HTMLButtonElement;
   let menu = $state<HTMLDivElement>();
+  let overflowMenu = $state<HTMLDivElement>();
 
   $effect(() => {
     if (!menuOpen) return;
@@ -46,6 +55,20 @@
       const active = menu?.querySelector<HTMLButtonElement>('[aria-current="true"]');
       const first = menu?.querySelector<HTMLButtonElement>(".atlas-watchlist__menu-item");
       (active ?? first)?.focus();
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  });
+
+  $effect(() => {
+    if (!overflowOpen) return;
+
+    let cancelled = false;
+    void tick().then(() => {
+      if (cancelled || !overflowOpen) return;
+      overflowMenu?.querySelector<HTMLButtonElement>(".atlas-watchlist__overflow-item")?.focus();
     });
 
     return () => {
@@ -208,46 +231,57 @@
         ></path>
       </svg>
     </button>
-    <button
-      class="atlas-watchlist__header-action"
-      type="button"
-      title="Watchlist settings"
-      aria-label="Watchlist settings"
-      onclick={onOpenSettings}
-    >
-      <svg viewBox="0 0 16 16" aria-hidden="true">
-        <path
-          d="M2 4h12M2 8h12M2 12h12"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.3"
-          stroke-linecap="round"
-        ></path>
-        <circle
-          cx="6"
-          cy="4"
-          r="1.4"
-          fill="var(--atlas-bg)"
-          stroke="currentColor"
-          stroke-width="1.2"
-        ></circle>
-        <circle
-          cx="10"
-          cy="8"
-          r="1.4"
-          fill="var(--atlas-bg)"
-          stroke="currentColor"
-          stroke-width="1.2"
-        ></circle>
-        <circle
-          cx="7"
-          cy="12"
-          r="1.4"
-          fill="var(--atlas-bg)"
-          stroke="currentColor"
-          stroke-width="1.2"
-        ></circle>
-      </svg>
-    </button>
+    <div class="atlas-watchlist__overflow">
+      <button
+        class="atlas-watchlist__header-action atlas-watchlist__overflow-button"
+        type="button"
+        title="More watchlist actions"
+        aria-label="More watchlist actions"
+        aria-haspopup="menu"
+        aria-expanded={overflowOpen}
+        onclick={onToggleOverflow}
+      >
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <circle cx="3.2" cy="8" r="1.25" fill="currentColor"></circle>
+          <circle cx="8" cy="8" r="1.25" fill="currentColor"></circle>
+          <circle cx="12.8" cy="8" r="1.25" fill="currentColor"></circle>
+        </svg>
+      </button>
+
+      {#if overflowOpen}
+        <div
+          class="atlas-watchlist__overflow-menu"
+          role="menu"
+          aria-label="Watchlist actions"
+          bind:this={overflowMenu}
+        >
+          <button
+            class="atlas-watchlist__menu-item atlas-watchlist__overflow-item"
+            type="button"
+            role="menuitem"
+            onclick={onAddList}
+          >
+            Add new list
+          </button>
+          <button
+            class="atlas-watchlist__menu-item atlas-watchlist__overflow-item"
+            type="button"
+            role="menuitem"
+            onclick={onAddCombo}
+          >
+            Add combo list
+          </button>
+          <div class="atlas-watchlist__menu-divider"></div>
+          <button
+            class="atlas-watchlist__menu-item atlas-watchlist__overflow-item"
+            type="button"
+            role="menuitem"
+            onclick={onOpenSettings}
+          >
+            Watchlist settings
+          </button>
+        </div>
+      {/if}
+    </div>
   </div>
 </header>

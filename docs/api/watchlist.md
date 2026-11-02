@@ -146,6 +146,20 @@ is a round chip containing only the first grapheme of the list title; there is n
 text label. The chip background follows the Atlas theme. Each dropdown row has a
 star toggle.
 
+## Header actions
+
+The `+` action adds a symbol to the active host list. The overflow menu contains:
+
+- `Add new list`: opens a name dialog. Creating the list makes it the active
+  watchlist.
+- `Add combo list`: opens a dialog with a name field and every host list as an
+  optional member. Saving requires a name and at least one member, creates the
+  combo, and switches to it.
+- `Watchlist settings`: opens the logo and quote-column settings.
+
+Combo members are host lists only; combos cannot be nested. Newly created combos
+are read-only, like existing combos.
+
 ## Symbol context menu
 
 Right-clicking a symbol row opens a menu with:
@@ -237,7 +251,8 @@ onSettingsChanged(listener): () => void;
 
 Settings are Atlas-owned, host-scoped, and stored in `chrome.storage.sync`.
 `showLogos` controls row logos and `showQuotes` controls the Last/Chg/Chg%
-columns. The header settings button exposes both toggles.
+columns. The header overflow menu exposes both toggles under `Watchlist
+settings`.
 
 `columnWidths` stores the four data-column weight values. The table grid uses
 those values as `fr` tracks, so a resize adjusts the boundary between two

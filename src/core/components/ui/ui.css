@@ -271,6 +271,10 @@
   margin-left: auto;
 }
 
+.atlas-watchlist__overflow {
+  position: relative;
+}
+
 .atlas-watchlist__header-action {
   display: inline-flex;
   align-items: center;
@@ -351,6 +355,17 @@
   transform: rotate(180deg);
 }
 
+.atlas-watchlist__menu,
+.atlas-watchlist__overflow-menu {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.atlas-watchlist__menu::-webkit-scrollbar,
+.atlas-watchlist__overflow-menu::-webkit-scrollbar {
+  display: none;
+}
+
 .atlas-watchlist__menu {
   position: absolute;
   z-index: 10;
@@ -365,6 +380,31 @@
   border-radius: 6px;
   background: var(--atlas-bg);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
+}
+
+.atlas-watchlist__overflow-menu {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 4px);
+  right: 0;
+  min-width: 190px;
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--atlas-border);
+  border-radius: 6px;
+  background: var(--atlas-bg);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
+}
+
+.atlas-watchlist__overflow-item {
+  width: 100%;
+}
+
+.atlas-watchlist__menu-divider {
+  height: 1px;
+  margin: 4px;
+  background: var(--atlas-border);
 }
 
 .atlas-watchlist__menu-row {
@@ -433,8 +473,8 @@
 }
 
 .atlas-watchlist__favorite-toggle svg {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
 }
 
 .atlas-watchlist__menu-item.is-active {
@@ -579,6 +619,134 @@
   height: 100%;
   min-height: 0;
   padding: 0;
+}
+
+.atlas-watchlist__dialog.is-compact {
+  width: min(440px, calc(100vw - 32px));
+  height: auto;
+  max-height: min(680px, calc(100vh - 32px));
+}
+
+.atlas-watchlist__form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: min(680px, calc(100vh - 32px));
+}
+
+.atlas-watchlist__form-body {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 20px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.atlas-watchlist__form-body::-webkit-scrollbar {
+  display: none;
+}
+
+.atlas-watchlist__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--atlas-muted);
+  font: 500 12px/1.2 var(--atlas-font);
+}
+
+.atlas-watchlist__field-input {
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--atlas-border);
+  border-radius: 4px;
+  outline: 0;
+  background: var(--atlas-bg);
+  color: var(--atlas-fg);
+  font: 500 13px/1.2 var(--atlas-font);
+}
+
+.atlas-watchlist__field-input:focus {
+  border-color: var(--atlas-accent);
+}
+
+.atlas-watchlist__combo-lists {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  max-height: 300px;
+  overflow-y: auto;
+  margin-top: 16px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.atlas-watchlist__combo-lists::-webkit-scrollbar {
+  display: none;
+}
+
+.atlas-watchlist__field-label {
+  margin-bottom: 6px;
+  color: var(--atlas-muted);
+  font: 500 12px/1.2 var(--atlas-font);
+}
+
+.atlas-watchlist__combo-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 0 6px;
+  border-radius: 4px;
+  color: var(--atlas-fg);
+  font: 500 12px/1.2 var(--atlas-font);
+  cursor: pointer;
+}
+
+.atlas-watchlist__combo-option:hover {
+  background: var(--atlas-hover);
+}
+
+.atlas-watchlist__combo-option input {
+  accent-color: var(--atlas-accent);
+}
+
+.atlas-watchlist__form-actions {
+  display: flex;
+  flex: 0 0 auto;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--atlas-border);
+}
+
+.atlas-watchlist__button {
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--atlas-border);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--atlas-fg);
+  font: 500 12px/1 var(--atlas-font);
+  cursor: pointer;
+}
+
+.atlas-watchlist__button:hover:not(:disabled) {
+  background: var(--atlas-hover);
+}
+
+.atlas-watchlist__button.is-primary {
+  border-color: var(--atlas-accent);
+  background: var(--atlas-accent);
+  color: var(--atlas-bg);
+}
+
+.atlas-watchlist__button.is-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--atlas-accent) 82%, white);
+}
+
+.atlas-watchlist__button:disabled {
+  cursor: default;
+  opacity: 0.55;
 }
 
 .atlas-watchlist__dialog .atlas-watchlist__panel-header {
@@ -917,9 +1085,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
-  flex: 0 0 30px;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
   padding: 0;
   border: 1px solid var(--atlas-border);
   border-radius: 50%;
@@ -944,7 +1112,7 @@
 }
 
 .atlas-watchlist__favorite-initial {
-  font: 600 13px/1 var(--atlas-font);
+  font: 600 9px/1 var(--atlas-font);
 }
 
 .atlas-watchlist__body {

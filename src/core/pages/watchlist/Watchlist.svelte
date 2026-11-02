@@ -9,6 +9,8 @@
   } from "@atlas/core/lib/watchlist/watchlist";
   import WatchlistAddSymbol from "./WatchlistAddSymbol.svelte";
   import WatchlistContextMenu from "./WatchlistContextMenu.svelte";
+  import WatchlistCreateCombo from "./WatchlistCreateCombo.svelte";
+  import WatchlistCreateList from "./WatchlistCreateList.svelte";
   import WatchlistFavorites from "./WatchlistFavorites.svelte";
   import WatchlistHeader from "./WatchlistHeader.svelte";
   import WatchlistSettingsPanel from "./WatchlistSettings.svelte";
@@ -22,6 +24,9 @@
   let loading = $state(true);
   let error = $state("");
   let menuOpen = $state(false);
+  let overflowOpen = $state(false);
+  let createListOpen = $state(false);
+  let createComboOpen = $state(false);
   let activeSymbol = $state<string | null>(null);
   let favorites = $state<string[]>([]);
   let settings = $state<WatchlistSettings>(DEFAULT_WATCHLIST_SETTINGS);
@@ -183,11 +188,68 @@
   function openAddSymbol(): void {
     addOpen = true;
     settingsOpen = false;
+    overflowOpen = false;
+    createListOpen = false;
+    createComboOpen = false;
   }
 
   function openSettings(): void {
     settingsOpen = true;
     addOpen = false;
+    overflowOpen = false;
+    createListOpen = false;
+    createComboOpen = false;
+  }
+
+  function toggleOverflow(): void {
+    const opening = !overflowOpen;
+    overflowOpen = opening;
+    if (opening) menuOpen = false;
+  }
+
+  function closeOverflow(restoreFocus = false): void {
+    overflowOpen = false;
+    if (restoreFocus) {
+      root.querySelector<HTMLButtonElement>(".atlas-watchlist__overflow-button")?.focus();
+    }
+  }
+
+  function openCreateList(): void {
+    overflowOpen = false;
+    menuOpen = false;
+    addOpen = false;
+    settingsOpen = false;
+    createComboOpen = false;
+    createListOpen = true;
+  }
+
+  function openCreateCombo(): void {
+    overflowOpen = false;
+    menuOpen = false;
+    addOpen = false;
+    settingsOpen = false;
+    createListOpen = false;
+    createComboOpen = true;
+  }
+
+  async function createList(title: string): Promise<void> {
+    const watchlist = api();
+    if (!watchlist) throw new Error("Watchlist API is not available.");
+
+    const created = await watchlist.createList(title);
+    if (!created) throw new Error("Could not create the watchlist.");
+
+    await watchlist.setActiveList(created.id);
+    await loadPage(created.id);
+  }
+
+  async function createCombo(title: string, memberListIds: string[]): Promise<void> {
+    const watchlist = api();
+    if (!watchlist) throw new Error("Watchlist API is not available.");
+
+    const created = await watchlist.createCombo(title, memberListIds);
+    await watchlist.setActiveList(created.id);
+    await loadPage(created.id);
   }
 
   function syncActiveListSymbols(): void {
@@ -325,7 +387,10 @@
     if (!Object.keys(lists).length) return;
     const opening = !menuOpen;
     menuOpen = opening;
-    if (opening) void loadPage();
+    if (opening) {
+      overflowOpen = false;
+      void loadPage();
+    }
   }
 
   function closeMenu(restoreFocus = false): void {
@@ -345,6 +410,7 @@
     }
 
     menuOpen = false;
+    overflowOpen = false;
 
     try {
       await watchlist.setActiveList(id);
@@ -370,15 +436,18 @@
     const document = root.ownerDocument;
     const switcher = root.querySelector<HTMLElement>(".atlas-watchlist__switcher");
 
+    const overflow = root.querySelector<HTMLElement>(".atlas-watchlist__overflow");
+
     const onPointerDown = (event: PointerEvent): void => {
-      if (!menuOpen) return;
       const target = event.target as Node | null;
-      if (target && switcher?.contains(target)) return;
-      closeMenu();
+      if (menuOpen && !switcher?.contains(target)) closeMenu();
+      if (overflowOpen && !overflow?.contains(target)) closeOverflow();
     };
 
     const onKeydown = (event: KeyboardEvent): void => {
-      if (event.key === "Escape" && menuOpen) closeMenu(true);
+      if (event.key !== "Escape") return;
+      if (menuOpen) closeMenu(true);
+      else if (overflowOpen) closeOverflow(true);
     };
 
     document.addEventListener("pointerdown", onPointerDown);
@@ -435,15 +504,27 @@
     {activeId}
     {favorites}
     {menuOpen}
+    {overflowOpen}
     disabled={Object.keys(lists).length === 0}
     {addSymbolDisabled}
     onToggle={toggleMenu}
+    onToggleOverflow={toggleOverflow}
     onSelect={switchList}
     onToggleFavorite={toggleFavorite}
     onAddSymbol={openAddSymbol}
+    onAddList={openCreateList}
+    onAddCombo={openCreateCombo}
     onOpenSettings={openSettings}
     onClose={closeMenu}
   />
+
+  {#if createListOpen}
+    <WatchlistCreateList onSave={createList} onClose={() => (createListOpen = false)} />
+  {/if}
+
+  {#if createComboOpen}
+    <WatchlistCreateCombo {lists} onSave={createCombo} onClose={() => (createComboOpen = false)} />
+  {/if}
 
   {#if addOpen}
     <WatchlistAddSymbol
