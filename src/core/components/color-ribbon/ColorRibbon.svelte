@@ -7,13 +7,19 @@
   }
 
   let { color }: Props = $props();
+  let colorValue = $derived(color ? COLOR_HEX[color] : undefined);
 </script>
 
-<svg class="atlas-color-ribbon" viewBox="0 0 10 16" aria-hidden="true">
-  <path
-    d="M0 0h10L6.5 8 10 16H0Z"
-    fill={color ? COLOR_HEX[color] : "none"}
-    stroke={color ? "none" : "currentColor"}
-    stroke-width={color ? 0 : 1}
-  ></path>
+<svg
+  class="atlas-color-ribbon"
+  viewBox="0 0 14 12"
+  width="14"
+  height="12"
+  fill="currentColor"
+  focusable="false"
+  preserveAspectRatio="none"
+  aria-hidden="true"
+  style:color={colorValue}
+>
+  <path d="M14 12l-4-6 4-6H0v12z"></path>
 </svg>

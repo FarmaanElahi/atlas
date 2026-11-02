@@ -466,8 +466,8 @@
 }
 
 .atlas-watchlist__favorite-icon.has-color .atlas-color-ribbon {
-  width: 9px;
-  height: 14px;
+  width: 14px;
+  height: 12px;
 }
 
 .atlas-watchlist__favorite-title {
@@ -567,7 +567,7 @@
   z-index: 1;
   top: 0;
   left: 0;
-  width: 12px;
+  width: 14px;
   height: 100%;
 }
 
@@ -591,7 +591,7 @@
 
 .atlas-symbol-color-ribbon .atlas-color-ribbon {
   display: block;
-  width: 10px;
+  width: 14px;
   height: 100%;
 }
 
