@@ -1,14 +1,14 @@
 import type { Symbols } from "../src/core/lib/symbols/symbols";
 import type { WatchList } from "../src/core/lib/watchlist/watchlist";
-import type { WidgetBarApi } from "./widgetbar";
+import type { WidgetBar } from "../src/core/components/widget-bar/widgetbar";
 
 declare global {
   interface Window {
     __atlas_tv?: any;
     TradingView?: any;
-    atlasWidgetBar?: WidgetBarApi;
+    atlasWidgetBar?: WidgetBar;
     atlasWatchlist?: WatchList;
     atlasSymbols?: Symbols;
-    findWidgetBar?: () => WidgetBarApi | null;
+    findWidgetBar?: () => WidgetBar | null;
   }
 }

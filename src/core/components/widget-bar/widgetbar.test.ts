@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { MountContext, WidgetBarApi, WidgetDefinition } from "../../../../types/widgetbar";
+import type { MountContext, WidgetDefinition } from "./widgetbar";
 import { installFindWidgetBarDiscovery } from "./find-widget-bar";
 
 vi.mock("../../pages", () => ({ pages: [] }));
@@ -227,15 +227,7 @@ describe("WidgetBar", () => {
 
 describe("findWidgetBar discovery", () => {
   it("injects into existing and later same-origin frames", async () => {
-    const api: WidgetBarApi = {
-      registerWidget() {},
-      openWidget() {},
-      toggleWidget() {},
-      closeWidget() {},
-      getActiveWidget() {
-        return null;
-      },
-    };
+    const api = new WidgetBar();
     const existing = document.createElement("iframe");
     document.body.append(existing);
 

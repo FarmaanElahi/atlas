@@ -1,9 +1,24 @@
 import { pages } from "../../pages";
 import { installFindWidgetBar } from "./find-widget-bar";
 import type { ChartWidget } from "../../../../types/chart";
-import type { WidgetBarApi, WidgetDefinition } from "../../../../types/widgetbar";
 
-export class WidgetBar implements WidgetBarApi {
+export type AtlasTheme = "light" | "dark";
+
+export interface MountContext {
+  parent: HTMLElement;
+  document: Document;
+  window: Window;
+  getTheme: () => AtlasTheme;
+}
+
+export interface WidgetDefinition {
+  id: string;
+  name: string;
+  icon: string;
+  mount: (context: MountContext) => void;
+}
+
+export class WidgetBar {
   private readonly widgets = new Map<string, WidgetDefinition>();
   private readonly pages = new Map<
     string,

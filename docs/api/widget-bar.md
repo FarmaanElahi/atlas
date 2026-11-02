@@ -6,7 +6,6 @@ Code:
 
 - `src/core/components/widget-bar/widgetbar.ts`
 - `src/core/components/widget-bar/find-widget-bar.ts`
-- `types/widgetbar.d.ts`
 
 Related: [Atlas architecture](../architecture.md).
 
@@ -37,18 +36,16 @@ interface WidgetDefinition {
   icon: string;
   mount: (context: MountContext) => void;
 }
-
-interface WidgetBarApi {
-  registerWidget(definition: WidgetDefinition): void;
-  openWidget(id: string): void;
-  toggleWidget(id: string): void;
-  closeWidget(): void;
-  getActiveWidget(): string | null;
-}
 ```
 
-The single API instance is available at `window.atlasWidgetBar`. It is the
-`WidgetBar` class instance, not a separate facade.
+The single API instance is available at `window.atlasWidgetBar` and is the
+`WidgetBar` class instance itself:
+
+- `registerWidget(definition)`
+- `openWidget(id)`
+- `toggleWidget(id)`
+- `closeWidget()`
+- `getActiveWidget()`
 
 `WidgetDefinition` fields:
 
@@ -253,7 +250,7 @@ widget-bar DOM.
 `findWidgetBar()` is installed in same-origin frames:
 
 ```ts
-findWidgetBar(): WidgetBarApi | null
+findWidgetBar(): WidgetBar | null
 ```
 
 It walks up the parent chain until it finds `atlasWidgetBar` or reaches the top.

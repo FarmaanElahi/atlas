@@ -1,6 +1,6 @@
 import { mount } from "svelte";
 import type { Component } from "svelte";
-import type { WidgetDefinition } from "../../../types/widgetbar";
+import type { WidgetDefinition } from "../components/widget-bar/widgetbar";
 import { applyTheme, ensureStyles } from "../components/ui/styles";
 import Earnings from "./earnings/Earnings.svelte";
 import { EARNINGS_ICON, PINE_JS_ICON, SCANNER_ICON, WATCHLIST_ICON } from "./icons";
