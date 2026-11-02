@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import type { ListSummary } from "../../../../types/watchlist";
+  import type { ListSummary } from "../../lib/watchlist/watchlist";
 
   interface Props {
     title: string;

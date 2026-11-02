@@ -1,6 +1,14 @@
 import type { ChartWidget, Datafeed } from "../../../../types/chart";
-import type { ResolvedSymbol } from "../../../../types/symbols";
 import { onChartWidget } from "../../patch/tradingview";
+
+export interface ResolvedSymbol {
+  symbol: string;
+  name: string;
+  ticker: string;
+  description: string;
+  logoUrl: string | null;
+  resolved: boolean;
+}
 
 /** Host datafeed proxy exposed at `window.atlasSymbols`. */
 export class Symbols {

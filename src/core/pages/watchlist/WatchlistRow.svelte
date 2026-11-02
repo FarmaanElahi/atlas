@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { ResolvedSymbol } from "../../../../types/symbols";
+  import type { ResolvedSymbol } from "../../lib/symbols/symbols";
 
   interface Props {
     symbol: string;

@@ -1,6 +1,20 @@
 import type { HostWatchlist } from "../../../../types/chart";
-import type { ListSnapshot, ListSummary, WatchlistPageData } from "../../../../types/watchlist";
 import { onChartWidget } from "../../patch/tradingview";
+
+export interface ListSummary {
+  id: string;
+  title: string;
+}
+
+export interface ListSnapshot extends ListSummary {
+  symbols: string[];
+}
+
+export interface WatchlistPageData {
+  lists: Record<string, ListSummary>;
+  activeId: string | null;
+  snapshot: ListSnapshot | null;
+}
 
 /** Host-read API exposed at `window.atlasWatchlist`. */
 export class Watchlist {

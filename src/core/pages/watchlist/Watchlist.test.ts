@@ -1,6 +1,6 @@
 import { mount, tick, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ListSnapshot, ListSummary, WatchlistPageData } from "../../../../types/watchlist";
+import type { ListSnapshot, ListSummary, WatchlistPageData } from "../../lib/watchlist/watchlist";
 import Watchlist from "./Watchlist.svelte";
 
 type Component = ReturnType<typeof mount>;
