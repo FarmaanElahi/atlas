@@ -175,6 +175,9 @@ Right-clicking a symbol row opens a TradingView-style menu with:
   `Focus`, and `Create new list…`. Checking adds the symbol; unchecking removes
   it. `Create new list…` creates a new list containing the symbol and switches
   to it.
+- `Add a section`: opens a section-name dialog and inserts the new `###` section
+  immediately below the selected symbol. Available on host lists, including
+  colored lists; not on combos.
 - `Delete SYMBOL`: removes the symbol from the active list.
 - `Add symbol`: opens the add-symbol dialog.
 

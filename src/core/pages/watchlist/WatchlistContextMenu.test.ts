@@ -23,6 +23,7 @@ describe("WatchlistContextMenu", () => {
     const onFocus = vi.fn();
     const onAddSymbol = vi.fn();
     const onCreateList = vi.fn();
+    const onAddSection = vi.fn();
     const onDelete = vi.fn();
     window.atlasWatchlist = {
       getSymbolColor: vi.fn(async () => "Red"),
@@ -46,6 +47,7 @@ describe("WatchlistContextMenu", () => {
         onFocus,
         onAddSymbol,
         onCreateList,
+        onAddSection,
         onDelete,
         onClose: vi.fn(),
       },
@@ -89,6 +91,9 @@ describe("WatchlistContextMenu", () => {
     focusButton?.click();
     await tick();
     expect(onFocus).toHaveBeenCalledTimes(1);
+
+    buttons.find((button) => button.textContent.trim() === "Add a section")?.click();
+    expect(onAddSection).toHaveBeenCalledTimes(1);
 
     buttons.find((button) => button.textContent.trim() === "Add symbol")?.click();
     expect(onAddSymbol).toHaveBeenCalledTimes(1);

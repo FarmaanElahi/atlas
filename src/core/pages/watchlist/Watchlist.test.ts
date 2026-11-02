@@ -31,6 +31,15 @@ function createApi(aSymbols = ["###Section", "A"], initialFavorites: string[] = 
       active = id;
     }),
     getList: vi.fn(async (id: string) => snapshots[id] ?? null),
+    updateList: vi.fn(async (id: string, symbols: string[]) => {
+      snapshots[id] = [...symbols];
+    }),
+    removeSymbolFromList: vi.fn(async (id: string, symbol: string) => {
+      const symbols = snapshots[id] ?? [];
+      if (!symbols.includes(symbol)) return false;
+      snapshots[id] = symbols.filter((item) => item !== symbol);
+      return true;
+    }),
     createList: vi.fn(async (title: string) => {
       const id = `created-${++created}`;
       const list = { id, title, kind: "host" };
@@ -342,6 +351,50 @@ describe("Watchlist page", () => {
           .setFavorites,
       ).toHaveBeenCalledWith(["a"]);
       expect(root.querySelectorAll(".atlas-watchlist__favorite")).toHaveLength(1);
+    });
+  });
+
+  it("adds a section immediately after the selected symbol", async () => {
+    const root = await render({ aSymbols: ["A", "B"] });
+    await vi.waitFor(() => {
+      expect(root.querySelectorAll(".atlas-watchlist__row")).toHaveLength(2);
+    });
+
+    const firstRow = root.querySelector<HTMLButtonElement>(".atlas-watchlist__row");
+    if (!firstRow) throw new Error("First row missing");
+    firstRow.dispatchEvent(
+      new MouseEvent("contextmenu", {
+        bubbles: true,
+        cancelable: true,
+        clientX: 20,
+        clientY: 20,
+      }),
+    );
+    await vi.waitFor(() => {
+      expect(root.querySelector(".atlas-watchlist__context")).not.toBeNull();
+    });
+
+    const menuItems = [
+      ...root.querySelectorAll<HTMLButtonElement>(".atlas-watchlist__context-item"),
+    ];
+    menuItems.find((item) => item.textContent.trim() === "Add a section")?.click();
+    await vi.waitFor(() => {
+      expect(root.querySelector('dialog[aria-label="Add section"]')).not.toBeNull();
+    });
+
+    const dialog = root.querySelector<HTMLDialogElement>('dialog[aria-label="Add section"]');
+    const input = dialog?.querySelector<HTMLInputElement>("input");
+    if (!input) throw new Error("Section name input missing");
+    input.value = "After A";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    dialog?.querySelector("form")?.dispatchEvent(new SubmitEvent("submit", { bubbles: true }));
+
+    await vi.waitFor(() => {
+      expect(
+        (window.atlasWatchlist as unknown as { updateList: ReturnType<typeof vi.fn> }).updateList,
+      ).toHaveBeenCalledWith("a", ["A", "###After A", "B"]);
+      expect(root.querySelectorAll(".atlas-watchlist__section")).toHaveLength(1);
+      expect(root.textContent).toContain("After A");
     });
   });
 

@@ -8,6 +8,7 @@
     type WatchlistColumnWidths,
     type WatchlistSettings,
   } from "@atlas/core/lib/watchlist/watchlist";
+  import WatchlistAddSection from "./WatchlistAddSection.svelte";
   import WatchlistAddSymbol from "./WatchlistAddSymbol.svelte";
   import WatchlistContextMenu from "./WatchlistContextMenu.svelte";
   import WatchlistCreateCombo from "./WatchlistCreateCombo.svelte";
@@ -29,6 +30,8 @@
   let createListOpen = $state(false);
   let createComboOpen = $state(false);
   let createListSymbol: string | null = null;
+  let addSectionOpen = $state(false);
+  let sectionAfterSymbol: string | null = null;
   let activeSymbol = $state<string | null>(null);
   let favorites = $state<string[]>([]);
   let settings = $state<WatchlistSettings>(DEFAULT_WATCHLIST_SETTINGS);
@@ -347,6 +350,37 @@
     };
   }
 
+  function addSectionFromContext(): void {
+    if (!contextMenu) return;
+    sectionAfterSymbol = contextMenu.symbol;
+    addSectionOpen = true;
+  }
+
+  async function createSection(title: string): Promise<void> {
+    const watchlist = api();
+    if (!watchlist) throw new Error("Watchlist API is not available.");
+    if (!activeId) throw new Error("No active watchlist.");
+    if (!sectionAfterSymbol) throw new Error("No symbol selected for the section.");
+
+    const current = await watchlist.getList(activeId);
+    if (!current) throw new Error("Could not read the active watchlist.");
+
+    const symbolIndex = current.indexOf(sectionAfterSymbol);
+    if (symbolIndex < 0) throw new Error("The selected symbol is no longer in this list.");
+
+    const name = title.trim().replace(/^#+\s*/, "") || "New section";
+    const next = [
+      ...current.slice(0, symbolIndex + 1),
+      `###${name}`,
+      ...current.slice(symbolIndex + 1),
+    ];
+
+    await watchlist.updateList(activeId, next);
+    symbols = next;
+    syncActiveListSymbols();
+    sectionAfterSymbol = null;
+  }
+
   function addContextSymbolToList(listId: string): Promise<void> {
     if (!contextMenu) return Promise.resolve();
     return addSymbolToList(listId, contextMenu.symbol);
@@ -587,6 +621,16 @@
     <WatchlistCreateCombo {lists} onSave={createCombo} onClose={() => (createComboOpen = false)} />
   {/if}
 
+  {#if addSectionOpen}
+    <WatchlistAddSection
+      onSave={createSection}
+      onClose={() => {
+        addSectionOpen = false;
+        sectionAfterSymbol = null;
+      }}
+    />
+  {/if}
+
   {#if addOpen}
     <WatchlistAddSymbol
       existingSymbols={symbols}
@@ -617,6 +661,7 @@
       onFocus={focusContextSymbol}
       onAddSymbol={openAddSymbol}
       onCreateList={createListFromContext}
+      onAddSection={addSectionFromContext}
       onDelete={deleteContextSymbol}
       onClose={() => (contextMenu = null)}
     />

@@ -18,6 +18,7 @@
     onFocus: () => void;
     onAddSymbol: () => void;
     onCreateList: () => void;
+    onAddSection: () => void;
     onDelete: () => void;
     onClose: () => void;
   }
@@ -33,6 +34,7 @@
     onFocus,
     onAddSymbol,
     onCreateList,
+    onAddSection,
     onDelete,
     onClose,
   }: Props = $props();
@@ -142,6 +144,11 @@
 
   function createList(): void {
     onCreateList();
+    onClose();
+  }
+
+  function addSection(): void {
+    onAddSection();
     onClose();
   }
 </script>
@@ -315,6 +322,47 @@
   <div class="atlas-watchlist__context-divider"></div>
 
   <button
+    class="atlas-watchlist__context-item"
+    type="button"
+    role="menuitem"
+    disabled={busy}
+    onclick={addSection}
+  >
+    <svg class="atlas-watchlist__context-icon" viewBox="0 0 18 18" aria-hidden="true">
+      <path
+        d="M3 4h9M3 8h9M3 12h5"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.2"
+        stroke-linecap="round"
+      ></path>
+      <path
+        d="M12.5 10v6M9.5 13h6"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.2"
+        stroke-linecap="round"
+      ></path>
+    </svg>
+    <span class="atlas-watchlist__context-label">Add a section</span>
+  </button>
+
+  <button class="atlas-watchlist__context-item" type="button" role="menuitem" onclick={addSymbol}>
+    <svg class="atlas-watchlist__context-icon" viewBox="0 0 18 18" aria-hidden="true">
+      <path
+        d="M9 3v12M3 9h12"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.2"
+        stroke-linecap="round"
+      ></path>
+    </svg>
+    <span class="atlas-watchlist__context-label">Add symbol</span>
+  </button>
+
+  <div class="atlas-watchlist__context-divider"></div>
+
+  <button
     class="atlas-watchlist__context-item is-danger"
     type="button"
     role="menuitem"
@@ -335,20 +383,5 @@
       ></path>
     </svg>
     <span class="atlas-watchlist__context-label">Delete {shortName}</span>
-  </button>
-
-  <div class="atlas-watchlist__context-divider"></div>
-
-  <button class="atlas-watchlist__context-item" type="button" role="menuitem" onclick={addSymbol}>
-    <svg class="atlas-watchlist__context-icon" viewBox="0 0 18 18" aria-hidden="true">
-      <path
-        d="M9 3v12M3 9h12"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.2"
-        stroke-linecap="round"
-      ></path>
-    </svg>
-    <span class="atlas-watchlist__context-label">Add symbol</span>
   </button>
 </div>
