@@ -18,4 +18,4 @@ Combo lists are Atlas-only views, but they are still lists in the UI: they appea
 - Color metadata comes from the list summary/snapshot. `getSymbolColor` remains a symbol-level lookup, not a list read.
 - Combo definition edits use `createCombo`, `updateCombo`, and `deleteCombo`.
 - Switching to a combo leaves the host active list unchanged; switching back to a host list writes the host active list.
-- List reads are async because combo computation resolves symbols.
+- List reads are async because host and storage reads are asynchronous; combo dedup uses raw keys and does not resolve symbols.

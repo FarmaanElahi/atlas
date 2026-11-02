@@ -11,7 +11,7 @@ let target: HTMLDivElement | undefined;
 function render(props: Record<string, unknown>): HTMLDivElement {
   target = document.createElement("div");
   document.body.append(target);
-  component = mount(WatchlistTable, { target, props });
+  component = mount(WatchlistTable, { target, props: props as any });
   return target;
 }
 
@@ -47,6 +47,57 @@ describe("WatchlistTable", () => {
 
     expect(onSelectSymbol).toHaveBeenCalledWith("B");
     expect(root.ownerDocument.activeElement).toBe(buttons[1]);
+  });
+
+  it("renders duplicate section titles and duplicate symbols without duplicate keys", () => {
+    const duplicateRows: WatchlistRow[] = [
+      { kind: "section", key: "0:Index", title: "Index", collapsed: false },
+      { kind: "symbol", symbol: "A", resolved: null },
+      { kind: "section", key: "1:Index", title: "Index", collapsed: false },
+      { kind: "symbol", symbol: "A", resolved: null },
+    ];
+
+    const root = render({
+      status: "ready",
+      error: "",
+      rows: duplicateRows,
+      activeSymbol: null,
+      logoFailures: {},
+      onSelectSymbol: vi.fn(),
+      onLogoError: vi.fn(),
+      onToggleSection: vi.fn(),
+    });
+
+    expect(root.querySelectorAll(".atlas-watchlist__row")).toHaveLength(2);
+    expect(root.querySelectorAll(".atlas-watchlist__section")).toHaveLength(2);
+  });
+
+  it("selects a row when the chart symbol matches the resolved ticker", () => {
+    const root = render({
+      status: "ready",
+      error: "",
+      rows: [
+        {
+          kind: "symbol",
+          symbol: "123",
+          resolved: {
+            symbol: "123",
+            name: "RELIANCE",
+            ticker: "NSE:RELIANCE",
+            description: "",
+            logoUrl: null,
+            resolved: true,
+          },
+        },
+      ],
+      activeSymbol: "NSE:RELIANCE",
+      logoFailures: {},
+      onSelectSymbol: vi.fn(),
+      onLogoError: vi.fn(),
+      onToggleSection: vi.fn(),
+    });
+
+    expect(root.querySelectorAll(".atlas-watchlist__row.is-selected")).toHaveLength(1);
   });
 
   it("shows the no-active state", () => {

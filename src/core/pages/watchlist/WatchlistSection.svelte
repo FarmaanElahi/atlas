@@ -1,11 +1,12 @@
 <script lang="ts">
   interface Props {
+    sectionKey: string;
     title: string;
     collapsed: boolean;
-    onToggle: (title: string) => void;
+    onToggle: (key: string) => void;
   }
 
-  let { title, collapsed, onToggle }: Props = $props();
+  let { sectionKey, title, collapsed, onToggle }: Props = $props();
 </script>
 
 <button
@@ -13,7 +14,7 @@
   class:is-collapsed={collapsed}
   type="button"
   aria-expanded={!collapsed}
-  onclick={() => onToggle(title)}
+  onclick={() => onToggle(sectionKey)}
 >
   <svg class="atlas-watchlist__chevron" viewBox="0 0 12 12" aria-hidden="true">
     <path

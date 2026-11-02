@@ -54,13 +54,13 @@ The active list drives the rows: `getList()` with no ID reads the active list, w
 
 These methods apply to host lists only. Passing a combo ID throws.
 
-| Method                                  | Notes                                                                                                                                                                            |
-| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `updateList(id, symbols)`               | Raw native format                                                                                                                                                                |
-| `createList(title?, symbols?, listId?)` | Creates a host list; the host supports a custom `listId`. Some hosts re-key the id asynchronously; the returned snapshot may carry the provisional id until `onListAdded` lands. |
-| `renameList(id, title)`                 |                                                                                                                                                                                  |
-| `deleteList(id)`                        |                                                                                                                                                                                  |
-| `saveList(list)`                        |                                                                                                                                                                                  |
+| Method                                  | Notes                                                                                                                                                                                                                 |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `updateList(id, symbols)`               | Raw native format                                                                                                                                                                                                     |
+| `createList(title?, symbols?, listId?)` | Creates a host list; the host supports a custom `listId`. The provisional snapshot is returned immediately; the API reconciles a host re-key in the background, so the provisional id remains usable through the API. |
+| `renameList(id, title)`                 |                                                                                                                                                                                                                       |
+| `deleteList(id)`                        |                                                                                                                                                                                                                       |
+| `saveList(list)`                        |                                                                                                                                                                                                                       |
 
 PR1 implements all of them; the UI stays read-only until editing lands. Combo definitions use the methods below, not these.
 

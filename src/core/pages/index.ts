@@ -1,4 +1,5 @@
 import { mount } from "svelte";
+import type { Component } from "svelte";
 import type { WidgetDefinition } from "../../../types/widgetbar";
 import { applyTheme, ensureStyles } from "../components/ui/styles";
 import Earnings from "./earnings/Earnings.svelte";
@@ -11,7 +12,7 @@ function page(
   id: string,
   name: string,
   icon: string,
-  component: Parameters<typeof mount>[0],
+  component: Component<Record<string, never>>,
 ): WidgetDefinition {
   return {
     id,

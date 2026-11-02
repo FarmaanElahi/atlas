@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const chartHook = vi.hoisted(() => ({
   current: null as ((widget: any) => void) | null,
@@ -21,10 +21,6 @@ function trigger(widget: any): void {
 describe("Symbols", () => {
   beforeEach(() => {
     chartHook.current = null;
-  });
-
-  afterEach(() => {
-    delete (window as any).dhan_tvWidget;
   });
 
   it("resolves through the host datafeed", async () => {
@@ -187,6 +183,17 @@ describe("Symbols", () => {
     expect(flushes).toEqual([["A", "B", "C"]]);
   });
 
+  it("reads the datafeed from widget.options as well as widget._options", async () => {
+    const resolveSymbol = vi.fn((_symbol: string, onResolve: (info: any) => void) => {
+      onResolve({ name: "A", ticker: "A", description: "" });
+    });
+
+    const symbols = new Symbols();
+    trigger({ options: { datafeed: { resolveSymbol } } });
+
+    expect((await symbols.resolve("A")).resolved).toBe(true);
+  });
+
   it("falls back when no datafeed is available", async () => {
     const symbols = new Symbols();
     trigger({});
@@ -197,9 +204,9 @@ describe("Symbols", () => {
     expect(result.name).toBe("NSE:RELIANCE");
   });
 
-  it("keeps search unsupported until PR4", () => {
+  it("keeps search unsupported until PR4", async () => {
     const symbols = new Symbols();
 
-    expect(() => symbols.search("REL")).toThrow(UnsupportedError);
+    await expect(symbols.search("REL")).rejects.toBeInstanceOf(UnsupportedError);
   });
 });

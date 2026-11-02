@@ -11,7 +11,7 @@
     logoFailures: Record<string, boolean>;
     onSelectSymbol: (symbol: string) => void;
     onLogoError: (symbol: string) => void;
-    onToggleSection: (title: string) => void;
+    onToggleSection: (key: string) => void;
   }
 
   let {
@@ -25,8 +25,18 @@
     onToggleSection,
   }: Props = $props();
 
-  function rowKey(row: WatchlistRow): string {
-    return row.kind === "section" ? `s:${row.title}` : `r:${row.symbol}`;
+  function rowKey(row: WatchlistRow, index: number): string {
+    return row.kind === "section" ? `s:${index}:${row.key}` : `r:${index}:${row.symbol}`;
+  }
+
+  function isSelected(row: WatchlistRow, active: string | null): boolean {
+    if (row.kind !== "symbol" || !active) return false;
+
+    const current = active.trim();
+    if (row.symbol === active || row.symbol.trim() === current) return true;
+
+    const ticker = row.resolved?.ticker;
+    return !!ticker && (ticker === active || ticker.trim() === current);
   }
 
   function navigate(event: KeyboardEvent): void {
@@ -76,10 +86,11 @@
       {#if rows.length === 0}
         <div class="atlas-watchlist__state">This watchlist is empty.</div>
       {:else}
-        {#each rows as row (rowKey(row))}
+        {#each rows as row, index (rowKey(row, index))}
           {#if !row.hidden}
             {#if row.kind === "section"}
               <WatchlistSection
+                sectionKey={row.key}
                 title={row.title}
                 collapsed={row.collapsed}
                 onToggle={onToggleSection}
@@ -88,7 +99,7 @@
               <WatchlistRowView
                 symbol={row.symbol}
                 resolved={row.resolved}
-                selected={row.symbol === activeSymbol}
+                selected={isSelected(row, activeSymbol)}
                 logoFailed={!!logoFailures[row.symbol]}
                 onSelect={onSelectSymbol}
                 {onLogoError}

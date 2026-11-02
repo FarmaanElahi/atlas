@@ -39,8 +39,8 @@ export class Symbols {
     });
   }
 
-  search(query: string): never;
-  search(): never {
+  search(query: string): Promise<never>;
+  async search(): Promise<never> {
     throw new UnsupportedError("Symbol search is not implemented until PR4.");
   }
 

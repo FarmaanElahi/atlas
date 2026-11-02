@@ -47,7 +47,9 @@ Broker page
 ├─ main.js — MAIN world, document_start
 │  ├─ TradingView.widget capture
 │  ├─ WidgetBar API (window.atlasWidgetBar)
-│  └─ findWidgetBar discovery
+│  ├─ Watchlist API (window.atlasWatchlist)
+│  ├─ Symbols API (window.atlasSymbols)
+│  └─ findWidgetBar / findWatchlist / findSymbols discovery
 │
 └─ chart iframe — same-origin
    └─ host widget bar
@@ -55,8 +57,8 @@ Broker page
       └─ Atlas tabs and page roots
 ```
 
-The top-level page owns the API. The chart iframe owns the DOM. Same-origin
-access and `findWidgetBar()` connect the two.
+The top-level page owns the APIs. The chart iframe owns the DOM. Same-origin
+access and `findWidgetBar()` / `findWatchlist()` / `findSymbols()` connect the two.
 
 ## Shared constraints
 

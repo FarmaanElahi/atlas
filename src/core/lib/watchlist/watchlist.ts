@@ -13,6 +13,7 @@ export class Watchlist {
   private readonly ready: Promise<void>;
   private readonly markReady: () => void;
   private readonly combos = new Map<string, ComboDefinition>();
+  private readonly aliases = new Map<string, string>();
   private host: any = null;
   private attaching = false;
   private activeComboId: string | null = null;
@@ -64,7 +65,7 @@ export class Watchlist {
     const host = await this.ensureHost();
     if (!host) return;
 
-    host.setActiveList(id);
+    host.setActiveList(this.resolveId(id));
     this.activeComboId = null;
   }
 
@@ -74,7 +75,7 @@ export class Watchlist {
     const host = await this.ensureHost();
     if (!host) return;
 
-    host.updateList(id, symbols);
+    host.updateList(this.resolveId(id), symbols);
   }
 
   async createList(
@@ -85,44 +86,24 @@ export class Watchlist {
     const host = await this.ensureHost();
     if (!host) return null;
 
-    const before = new Set(Object.keys(host.getAllLists() ?? {}));
-    const added = waitForAdded(host);
     const created = host.createList(title, symbols, listId);
-
-    if (!created) {
-      added.cleanup();
-      return null;
-    }
+    if (!created) return null;
 
     const createdId = String(created.id);
-    await Promise.resolve();
-
-    const lists = this.hostLists(host);
-    let persisted =
-      Object.keys(lists).find((id) => !before.has(id) && id !== createdId) ??
-      (lists[createdId] ? createdId : "");
-
-    if (!persisted) {
-      const eventId = await added.promise;
-      if (eventId) persisted = eventId;
-    }
-    added.cleanup();
-
-    if (persisted) {
-      const snapshot = await this.snapshotFor(persisted, host, this.hostLists(host));
-      if (snapshot) return snapshot;
-    }
-
-    // Some hosts persist asynchronously and may not expose the final id immediately.
-    // PR4 reconciles this through onListAdded; until then this is the provisional host id.
-    const titleValue = normalizeTitle(created.title);
+    const titleValue = normalizeTitle(created.title ?? title);
     const color = colorForTitle(titleValue);
+    const createdSymbols = created.symbols ?? symbols ?? [];
+
+    // The host may publish this under the provisional id and re-key it later.
+    // Reconcile in the background and keep the provisional id usable through aliases.
+    this.reconcileCreatedList(host, createdId, titleValue, createdSymbols, listId);
+
     return {
       id: createdId,
       title: color ?? titleValue,
       kind: "host",
       color,
-      symbols: created.symbols ?? [],
+      symbols: createdSymbols,
     };
   }
 
@@ -134,7 +115,7 @@ export class Watchlist {
     const host = await this.ensureHost();
     if (!host) return;
 
-    host.renameList(id, title);
+    host.renameList(this.resolveId(id), title);
   }
 
   async deleteList(id: string): Promise<void> {
@@ -143,7 +124,8 @@ export class Watchlist {
     const host = await this.ensureHost();
     if (!host) return;
 
-    host.deleteList(id);
+    host.deleteList(this.resolveId(id));
+    this.aliases.delete(id);
   }
 
   async saveList(list: { id: string; title: string; symbols: string[] }): Promise<boolean> {
@@ -152,7 +134,7 @@ export class Watchlist {
     const host = await this.ensureHost();
     if (!host) return false;
 
-    return host.saveList(list) === true;
+    return host.saveList({ ...list, id: this.resolveId(list.id) }) === true;
   }
 
   async getCombo(id: string): Promise<ComboDefinition | null> {
@@ -240,6 +222,58 @@ export class Watchlist {
     return this.activeComboId ?? activeIdOf(host);
   }
 
+  private resolveId(id: string): string {
+    return this.aliases.get(id) ?? id;
+  }
+
+  private reconcileCreatedList(
+    host: any,
+    createdId: string,
+    title: string,
+    symbols: string[],
+    customId?: string,
+  ): void {
+    const subscription = host?.onListAdded?.();
+    if (!subscription?.subscribe) return;
+
+    const cleanup = (): void => {
+      try {
+        subscription.unsubscribe?.(null, listener);
+      } catch (error) {
+        console.warn("[atlas:watchlist] Could not unsubscribe from list-added events", error);
+      }
+    };
+
+    const listener = (): void => {
+      queueMicrotask(() => {
+        try {
+          const all = host.getAllLists() as Record<string, any> | null;
+          const candidates = Object.entries(all ?? {}).filter(([id, value]) => {
+            if (!value || id === createdId) return false;
+            if (customId && String(id) === String(customId)) return true;
+            return normalizeTitle(value.title) === title && sameSymbols(value.symbols, symbols);
+          });
+
+          if (candidates.length !== 1) return;
+
+          const persisted = candidates[0]?.[0];
+          if (!persisted) return;
+
+          this.aliases.set(createdId, String(persisted));
+          cleanup();
+        } catch (error) {
+          console.warn("[atlas:watchlist] Could not reconcile the created list", error);
+        }
+      });
+    };
+
+    try {
+      subscription.subscribe(null, listener);
+    } catch (error) {
+      console.warn("[atlas:watchlist] Could not subscribe to list-added events", error);
+    }
+  }
+
   private hostLists(host: any): Record<string, ListSummary> {
     const lists: Record<string, ListSummary> = {};
 
@@ -272,10 +306,13 @@ export class Watchlist {
     const combo = this.combos.get(listId);
     if (combo) return this.comboSnapshot(combo, host, lists);
 
-    const symbols = host?.getList?.(listId);
-    const summary = lists[listId];
+    const hostId = this.resolveId(listId);
+    const symbols = host?.getList?.(hostId);
+    const summary = lists[hostId] ?? lists[listId];
 
-    if (!summary && (symbols === null || symbols === undefined)) return null;
+    if (!summary && (symbols === null || symbols === undefined || symbols.length === 0)) {
+      return null;
+    }
 
     const base: ListSummary = summary ?? {
       id: listId,
@@ -285,6 +322,7 @@ export class Watchlist {
 
     return {
       ...base,
+      id: listId,
       symbols: symbols ?? [],
     };
   }
@@ -345,39 +383,9 @@ function colorForTitle(title: string): ColorName | undefined {
   return WATCHLIST_COLORS.find((color) => color.toLowerCase() === normalized);
 }
 
-function waitForAdded(host: any): { promise: Promise<string>; cleanup: () => void } {
-  let settle!: (id: string) => void;
-  const promise = new Promise<string>((resolve) => {
-    settle = resolve;
-  });
-
-  const subscription = host?.onListAdded?.();
-  if (!subscription?.subscribe) {
-    return { promise: Promise.resolve(""), cleanup: () => {} };
-  }
-
-  let done = false;
-  const finish = (id: string): void => {
-    if (done) return;
-    done = true;
-    try {
-      subscription.unsubscribe?.(null, listener);
-    } catch (error) {
-      console.warn("[atlas:watchlist] Could not unsubscribe from list-added events", error);
-    }
-    settle(id);
-  };
-
-  function listener(id: string): void {
-    finish(String(id));
-  }
-
-  subscription.subscribe(null, listener);
-
-  return {
-    promise,
-    cleanup: () => finish(""),
-  };
+function sameSymbols(value: unknown, symbols: string[]): boolean {
+  if (!Array.isArray(value) || value.length !== symbols.length) return false;
+  return value.every((item, index) => item === symbols[index]);
 }
 
 const WATCHLIST_COLORS: readonly ColorName[] = [

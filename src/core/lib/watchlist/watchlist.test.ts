@@ -57,6 +57,18 @@ describe("Watchlist", () => {
     chartHook.current = null;
   });
 
+  it("falls back to onChartReady when chartReady rejects", async () => {
+    const host = createHost();
+    const watchlist = new Watchlist();
+    trigger({
+      chartReady: () => Promise.reject(new Error("no chart")),
+      onChartReady: (callback: () => void) => callback(),
+      watchList: async () => host,
+    });
+
+    expect((await watchlist.getAllLists()).default?.title).toBe("Watchlist");
+  });
+
   it("reads host lists through one collection and marks colored lists", async () => {
     const host = createHost();
     const watchlist = new Watchlist();
@@ -131,13 +143,17 @@ describe("Watchlist", () => {
     expect(await watchlist.getList("missing")).toBeNull();
   });
 
-  it("normalizes numeric host ids to strings", async () => {
+  it("normalizes numeric host map keys to strings", async () => {
     const host = createHost();
-    (host.lists.default as any).id = 123;
+    host.getAllLists.mockReturnValue({
+      123: { id: 123, title: "Numeric", symbols: [] },
+    } as any);
     const watchlist = new Watchlist();
     trigger({ watchList: async () => host });
 
-    expect((await watchlist.getAllLists()).default?.id).toBe("default");
+    const lists = await watchlist.getAllLists();
+    expect(lists["123"]?.id).toBe("123");
+    expect(lists["123"]?.title).toBe("Numeric");
   });
 
   it("dedupes combo symbols by raw key before resolution", async () => {
@@ -207,32 +223,122 @@ describe("Watchlist", () => {
     expect(host.createList).toHaveBeenCalledWith("Red", ["NSE:TCS"], undefined);
   });
 
-  it("resolves a persisted id from onListAdded after create", async () => {
+  it("reconciles a visible provisional id after the host re-keys", async () => {
     const host = createHost();
-    let listener: ((id: string) => void) | null = null;
+    const listeners: Array<() => void> = [];
     const subscription = {
-      subscribe: vi.fn((_context: unknown, callback: (id: string) => void) => {
-        listener = callback;
+      subscribe: vi.fn((_context: unknown, callback: () => void) => {
+        listeners.push(callback);
       }),
       unsubscribe: vi.fn(),
     };
     host.onListAdded.mockReturnValue(subscription);
     host.createList.mockImplementation((title: string, listSymbols: string[]) => {
-      const provisional = { id: "temp", title, symbols: listSymbols };
-      queueMicrotask(() => {
-        host.lists.persisted = { id: "persisted", title, symbols: listSymbols };
-        listener?.("persisted");
-      });
-      return provisional;
+      host.lists.temp = { id: "temp", title, symbols: listSymbols };
+      return host.lists.temp;
     });
 
     const watchlist = new Watchlist();
     trigger({ watchList: async () => host });
 
     const created = await watchlist.createList("New", ["NSE:TCS"]);
+    expect(created?.id).toBe("temp");
 
-    expect(created?.id).toBe("persisted");
+    delete host.lists.temp;
+    host.lists.persisted = { id: "persisted", title: "New", symbols: ["NSE:TCS"] };
+    listeners[0]?.();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    const fetched = await watchlist.getList("temp");
+    expect(fetched?.id).toBe("temp");
+    expect(fetched?.symbols).toEqual(["NSE:TCS"]);
+    expect(host.getList).toHaveBeenCalledWith("persisted");
+  });
+
+  it("ignores an unrelated list addition before the created list is re-keyed", async () => {
+    const host = createHost();
+    const listeners: Array<() => void> = [];
+    const subscription = {
+      subscribe: vi.fn((_context: unknown, callback: () => void) => {
+        listeners.push(callback);
+      }),
+      unsubscribe: vi.fn(),
+    };
+    host.onListAdded.mockReturnValue(subscription);
+    host.createList.mockImplementation((title: string, listSymbols: string[]) => {
+      host.lists.temp = { id: "temp", title, symbols: listSymbols };
+      return host.lists.temp;
+    });
+
+    const watchlist = new Watchlist();
+    trigger({ watchList: async () => host });
+
+    const created = await watchlist.createList("New", ["NSE:TCS"]);
+    expect(created?.id).toBe("temp");
+
+    host.lists.other = { id: "other", title: "Other", symbols: ["NSE:INFY"] };
+    listeners[0]?.();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(host.getList).not.toHaveBeenCalledWith("other");
+
+    delete host.lists.temp;
+    host.lists.persisted = { id: "persisted", title: "New", symbols: ["NSE:TCS"] };
+    listeners[0]?.();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect((await watchlist.getList("temp"))?.symbols).toEqual(["NSE:TCS"]);
+    expect(host.getList).toHaveBeenCalledWith("persisted");
+  });
+
+  it("keeps the caller title and symbols when the host returns neither", async () => {
+    const host = createHost();
+    host.createList.mockReturnValue({ id: "temp" } as any);
+    const watchlist = new Watchlist();
+    trigger({ watchList: async () => host });
+
+    const created = await watchlist.createList("New", ["NSE:TCS"]);
+
     expect(created?.title).toBe("New");
+    expect(created?.symbols).toEqual(["NSE:TCS"]);
+  });
+
+  it("does not subscribe when createList throws", async () => {
+    const host = createHost();
+    const subscribe = vi.fn();
+    host.onListAdded.mockReturnValue({ subscribe, unsubscribe: vi.fn() });
+    host.createList.mockImplementation(() => {
+      throw new Error("create failed");
+    });
+
+    const watchlist = new Watchlist();
+    trigger({ watchList: async () => host });
+
+    await expect(watchlist.createList("New", ["NSE:TCS"])).rejects.toThrow("create failed");
+    expect(subscribe).not.toHaveBeenCalled();
+  });
+
+  it("returns immediately when the host never emits a list-added event", async () => {
+    const host = createHost();
+    const subscription = { subscribe: vi.fn(), unsubscribe: vi.fn() };
+    host.onListAdded.mockReturnValue(subscription);
+    host.createList.mockReturnValue({ id: "temp", title: "New", symbols: ["NSE:TCS"] });
+
+    const watchlist = new Watchlist();
+    trigger({ watchList: async () => host });
+
+    expect((await watchlist.createList("New", ["NSE:TCS"]))?.id).toBe("temp");
+  });
+
+  it("returns null for a missing id when the host returns an empty array", async () => {
+    const host = createHost();
+    host.getList.mockReturnValue([]);
+    const watchlist = new Watchlist();
+    trigger({ watchList: async () => host });
+
+    expect(await watchlist.getList("missing")).toBeNull();
   });
 
   it("keeps Atlas layers unsupported until PR3", async () => {

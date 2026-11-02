@@ -62,7 +62,7 @@ Extension-owned persistent state in `chrome.storage.sync`, reached through the c
 
 ## Resolved symbol
 
-The host datafeed's `resolveSymbol` result for a stored symbol. It supplies the display name, description, logo, and quote key used by the watchlist. The display name is `name`; the quote key is `ticker`. Every row is resolved before it is rendered. Lists and combos dedupe raw host symbol IDs before resolution.
+The host datafeed's `resolveSymbol` result for a stored symbol. It supplies the display name, description, logo, and quote key used by the watchlist. The display name is `name`; the quote key is `ticker`. Rows can render before resolution and fill in when it arrives. Lists and combos dedupe raw host symbol IDs before resolution.
 
 ## Symbols API
 

@@ -10,7 +10,7 @@ let target: HTMLDivElement | undefined;
 function render(props: Record<string, unknown>): HTMLDivElement {
   target = document.createElement("div");
   document.body.append(target);
-  component = mount(WatchlistHeader, { target, props });
+  component = mount(WatchlistHeader, { target, props: props as any });
   return target;
 }
 

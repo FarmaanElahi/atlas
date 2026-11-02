@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { SvelteMap, SvelteSet } from "svelte/reactivity";
   import type { ResolvedSymbol } from "../../../../types/symbols";
   import type { ListSnapshot, ListSummary } from "../../../../types/watchlist";
   import type { Watchlist } from "../../lib/watchlist/watchlist";
@@ -18,7 +19,7 @@
   let failedLogos = $state<Record<string, boolean>>({});
   let activeSymbol = $state<string | null>(null);
 
-  const collapsed = new Set<string>();
+  const collapsedByList = new SvelteMap<string, SvelteSet<string>>();
   let generation = 0;
   let chartCleanup: (() => void) | null = null;
 
@@ -31,18 +32,32 @@
     return lists[id]?.title ?? snapshot?.title ?? "Watchlist";
   }
 
+  function collapseSet(listId: string): SvelteSet<string> {
+    let set = collapsedByList.get(listId);
+    if (!set) {
+      set = new SvelteSet();
+      collapsedByList.set(listId, set);
+    }
+    return set;
+  }
+
   function buildRows(
+    listId: string,
     symbols: string[],
     resolvedBySymbol?: Map<string, ResolvedSymbol>,
   ): WatchlistRow[] {
     const next: WatchlistRow[] = [];
+    const collapsed = collapseSet(listId);
     let hidden = false;
+    let sectionIndex = 0;
 
     for (const item of symbols) {
       if (item.startsWith("###")) {
         const title = item.slice(3).trim() || "Section";
-        hidden = collapsed.has(title);
-        next.push({ kind: "section", title, collapsed: hidden });
+        const key = `${sectionIndex}:${title}`;
+        sectionIndex += 1;
+        hidden = collapsed.has(key);
+        next.push({ kind: "section", key, title, collapsed: hidden });
         continue;
       }
 
@@ -79,18 +94,19 @@
     );
   }
 
-  function toggleSection(title: string): void {
-    if (collapsed.has(title)) collapsed.delete(title);
-    else collapsed.add(title);
-
+  function toggleSection(key: string): void {
     if (!snapshot) return;
 
-    const resolvedBySymbol = new Map<string, ResolvedSymbol>();
+    const collapsed = collapseSet(snapshot.id);
+    if (collapsed.has(key)) collapsed.delete(key);
+    else collapsed.add(key);
+
+    const resolvedBySymbol = new SvelteMap<string, ResolvedSymbol>();
     for (const row of rows) {
       if (row.kind === "symbol" && row.resolved) resolvedBySymbol.set(row.symbol, row.resolved);
     }
 
-    rows = buildRows(snapshot.symbols, resolvedBySymbol);
+    rows = buildRows(snapshot.id, snapshot.symbols, resolvedBySymbol);
   }
 
   function markLogoFailed(symbol: string): void {
@@ -117,7 +133,7 @@
       return;
     }
 
-    rows = buildRows(list.symbols);
+    rows = buildRows(list.id, list.symbols);
     activeSymbol = readChartSymbol();
     status = "ready";
     void resolveRows();
@@ -140,6 +156,7 @@
       activeId = data.activeId;
       applySnapshot(data.snapshot);
     } catch (reason) {
+      if (gen !== generation) return;
       status = "error";
       error = reason instanceof Error ? reason.message : "Could not load the watchlist.";
     }
@@ -150,10 +167,15 @@
     if (!watchlist) return;
 
     const gen = ++generation;
-    const list = activeId ? await watchlist.getList(activeId) : null;
-    if (gen !== generation) return;
-
-    applySnapshot(list);
+    try {
+      const list = activeId ? await watchlist.getList(activeId) : null;
+      if (gen !== generation) return;
+      applySnapshot(list);
+    } catch (reason) {
+      if (gen !== generation) return;
+      status = "error";
+      error = reason instanceof Error ? reason.message : "Could not load the watchlist.";
+    }
   }
 
   function toggleMenu(): void {
