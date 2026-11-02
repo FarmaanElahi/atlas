@@ -4,14 +4,14 @@ const chartHook = vi.hoisted(() => ({
   current: null as ((widget: any) => void) | null,
 }));
 
-vi.mock("../patch/tradingview", () => ({
+vi.mock("../../patch/tradingview", () => ({
   onChartWidget: (hook: (widget: any) => void) => {
     chartHook.current = hook;
     return () => {};
   },
 }));
 
-import { UnsupportedError } from "./unsupported-error";
+import { UnsupportedError } from "../unsupported-error";
 import { Watchlist } from "./watchlist";
 
 function createHost() {

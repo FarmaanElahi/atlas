@@ -1,5 +1,5 @@
-import type { Symbols } from "../src/core/lib/symbols";
-import type { Watchlist } from "../src/core/lib/watchlist";
+import type { Symbols } from "../src/core/lib/symbols/symbols";
+import type { Watchlist } from "../src/core/lib/watchlist/watchlist";
 import type { WidgetBarApi } from "./widgetbar";
 
 declare global {

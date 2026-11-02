@@ -1,19 +1,17 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import type { ResolvedSymbol } from "../../../../types/symbols";
   import type { ListSnapshot, ListSummary } from "../../../../types/watchlist";
-  import type { Watchlist } from "../../lib/watchlist";
-
-  type Row =
-    | { kind: "section"; title: string; collapsed: boolean }
-    | { kind: "symbol"; symbol: string; resolved: ResolvedSymbol | null };
+  import type { Watchlist } from "../../lib/watchlist/watchlist";
+  import WatchlistHeader from "./WatchlistHeader.svelte";
+  import WatchlistTable from "./WatchlistTable.svelte";
+  import type { WatchlistRow, WatchlistStatus } from "./types";
 
   let root: HTMLDivElement;
   let lists = $state<Record<string, ListSummary>>({});
   let activeId = $state<string | null>(null);
   let snapshot = $state<ListSnapshot | null>(null);
-  let rows = $state<Row[]>([]);
-  let status = $state<"loading" | "ready" | "empty" | "error">("loading");
+  let rows = $state<WatchlistRow[]>([]);
+  let status = $state<WatchlistStatus>("loading");
   let error = $state("");
   let menuOpen = $state(false);
   let failedLogos = $state<Record<string, boolean>>({});
@@ -32,13 +30,8 @@
     return lists[id]?.title ?? snapshot?.title ?? "Watchlist";
   }
 
-  function initial(name: string): string {
-    const first = Array.from(name.trim())[0] ?? "?";
-    return first.toUpperCase();
-  }
-
-  function buildRows(symbols: string[]): Row[] {
-    const next: Row[] = [];
+  function buildRows(symbols: string[]): WatchlistRow[] {
+    const next: WatchlistRow[] = [];
     let sectionCollapsed = false;
 
     for (const item of symbols) {
@@ -218,7 +211,33 @@
     };
 
     const onKeydown = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") menuOpen = false;
+      if (event.key === "Escape") {
+        menuOpen = false;
+        return;
+      }
+      if (menuOpen) return;
+      if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+
+      const buttons = [...root.querySelectorAll<HTMLButtonElement>(".atlas-watchlist__row")];
+      if (!buttons.length) return;
+
+      const current = buttons.indexOf(document.activeElement as HTMLButtonElement);
+      let next = current;
+
+      if (event.key === "ArrowDown") {
+        next = current < 0 ? 0 : Math.min(current + 1, buttons.length - 1);
+      } else if (event.key === "ArrowUp") {
+        next = current <= 0 ? 0 : current - 1;
+      } else if (event.key === "Home") {
+        next = 0;
+      } else if (event.key === "End") {
+        next = buttons.length - 1;
+      }
+
+      event.preventDefault();
+      const button = buttons[next];
+      button?.focus();
+      button?.click();
     };
 
     document.addEventListener("pointerdown", onPointerDown);
@@ -257,131 +276,28 @@
 </script>
 
 <div class="atlas-page atlas-watchlist" bind:this={root}>
-  <header class="atlas-watchlist__header">
-    <div class="atlas-watchlist__switcher">
-      <button
-        class="atlas-watchlist__switcher-button"
-        type="button"
-        aria-haspopup="listbox"
-        aria-expanded={menuOpen}
-        disabled={Object.keys(lists).length === 0}
-        onclick={toggleMenu}
-      >
-        <span class="atlas-watchlist__switcher-title">{titleFor(activeId)}</span>
-        <svg
-          class="atlas-watchlist__chevron"
-          class:is-open={menuOpen}
-          viewBox="0 0 12 12"
-          aria-hidden="true"
-        >
-          <path
-            d="M3 4.5 6 7.5 9 4.5"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.5"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          ></path>
-        </svg>
-      </button>
-
-      {#if menuOpen}
-        <div class="atlas-watchlist__menu" role="listbox" aria-label="Watchlists">
-          {#each Object.values(lists) as list (list.id)}
-            <button
-              class="atlas-watchlist__menu-item"
-              class:is-active={list.id === activeId}
-              type="button"
-              role="option"
-              aria-selected={list.id === activeId}
-              onclick={() => switchList(list.id)}
-            >
-              <span class="atlas-watchlist__menu-title">{list.title}</span>
-              {#if list.id === activeId}
-                <svg class="atlas-watchlist__check" viewBox="0 0 12 12" aria-hidden="true">
-                  <path
-                    d="M2.5 6.5 5 9l4.5-6"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  ></path>
-                </svg>
-              {/if}
-            </button>
-          {/each}
-        </div>
-      {/if}
-    </div>
-  </header>
+  <WatchlistHeader
+    title={titleFor(activeId)}
+    {lists}
+    {activeId}
+    {menuOpen}
+    disabled={Object.keys(lists).length === 0}
+    onToggle={toggleMenu}
+    onSelect={switchList}
+  />
 
   <div class="atlas-watchlist__body">
     <div class="atlas-watchlist__rail" hidden></div>
 
-    <div class="atlas-watchlist__main">
-      {#if status === "loading"}
-        <div class="atlas-watchlist__state">Loading watchlist…</div>
-      {:else if status === "error"}
-        <div class="atlas-watchlist__state">{error}</div>
-      {:else if status === "empty"}
-        <div class="atlas-watchlist__state">No watchlists available.</div>
-      {:else}
-        <div class="atlas-watchlist__columns"><span>Symbol</span></div>
-
-        <div class="atlas-watchlist__rows">
-          {#if rows.length === 0}
-            <div class="atlas-watchlist__state">This watchlist is empty.</div>
-          {:else}
-            {#each rows as row}
-              {#if row.kind === "section"}
-                <button
-                  class="atlas-watchlist__section"
-                  class:is-collapsed={row.collapsed}
-                  type="button"
-                  aria-expanded={!row.collapsed}
-                  onclick={() => toggleSection(row.title)}
-                >
-                  <svg class="atlas-watchlist__chevron" viewBox="0 0 12 12" aria-hidden="true">
-                    <path
-                      d="M3 4.5 6 7.5 9 4.5"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.5"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                    ></path>
-                  </svg>
-                  <span>{row.title}</span>
-                </button>
-              {:else}
-                <button
-                  class="atlas-watchlist__row"
-                  class:is-selected={row.symbol === activeSymbol}
-                  type="button"
-                  title={row.resolved?.description || row.symbol}
-                  onclick={() => selectSymbol(row.symbol)}
-                >
-                  {#if row.resolved?.logoUrl && !failedLogos[row.symbol]}
-                    <img
-                      class="atlas-watchlist__logo"
-                      src={row.resolved.logoUrl}
-                      alt=""
-                      loading="lazy"
-                      onerror={() => markLogoFailed(row.symbol)}
-                    />
-                  {:else}
-                    <span class="atlas-watchlist__monogram" aria-hidden="true">
-                      {initial(row.resolved?.name ?? row.symbol)}
-                    </span>
-                  {/if}
-                  <span class="atlas-watchlist__name">{row.resolved?.name ?? row.symbol}</span>
-                </button>
-              {/if}
-            {/each}
-          {/if}
-        </div>
-      {/if}
-    </div>
+    <WatchlistTable
+      {status}
+      {error}
+      {rows}
+      {activeSymbol}
+      logoFailures={failedLogos}
+      onSelectSymbol={selectSymbol}
+      onLogoError={markLogoFailed}
+      onToggleSection={toggleSection}
+    />
   </div>
 </div>

@@ -2,7 +2,7 @@
 
 Status: **internal v1 (PR1)**
 
-Code: `src/core/lib/watchlist.ts`, `src/core/lib/find-api.ts`, `src/core/lib/unsupported-error.ts`, `types/watchlist.d.ts`.
+Code: `src/core/lib/watchlist/watchlist.ts`, `src/core/lib/find-api.ts`, `src/core/lib/unsupported-error.ts`, `types/watchlist.d.ts`.
 
 Related: [Widget bar API](widget-bar.md), [Symbols API](symbols.md), [Atlas architecture](../architecture.md), [Glossary](../../GLOSSARY.md).
 
@@ -37,7 +37,7 @@ A combo list appears in `getAllLists()` like any other list. There is no separat
 
 A colored list is a host list with `color` set. It is not a separate `kind` and has no separate collection or read method. Ordinary host lists omit `color`.
 
-`getList` checks `kind`. A host list — colored or not — returns its stored native array. A combo walks its member lists, unions their symbols, and drops duplicates by resolved symbol key. The combo result is flat: no sections, no grouping.
+`getList` checks `kind`. A host list — colored or not — returns its stored native array. A combo walks its member lists, unions their symbols, and drops duplicate raw host symbol IDs before resolution. The combo result is flat: no sections, no grouping.
 
 ```ts
 // getAllLists() summary
@@ -112,7 +112,7 @@ The PR1 page does not subscribe to host events. It refreshes when the switcher m
 
 ## Symbol resolution
 
-Every row is resolved through the global Symbols API (`window.atlasSymbols`), which wraps the host datafeed's `resolveSymbol`. The display name is `symbolInfo.name`; the logo comes from the resolved symbol's `logo_urls`; the dedup and quote key is `symbolInfo.ticker` (falling back to `symbolInfo.name` when the host omits it). Resolutions are cached.
+Every row is resolved through the global Symbols API (`window.atlasSymbols`), which wraps the host datafeed's `resolveSymbol`. The display name is `symbolInfo.name`; the logo comes from the resolved symbol's `logo_urls`; the quote key is `symbolInfo.ticker` (falling back to `symbolInfo.name` when the host omits it). List and combo dedup use raw host symbol IDs, before resolution. The host datafeed caches resolutions; the Symbols API keeps no second cache.
 
 A failed resolution keeps the raw host symbol as plain text, with no logo and no quote. It is still one row; it is not dropped or turned into an error state.
 

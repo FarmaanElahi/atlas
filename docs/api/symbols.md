@@ -2,7 +2,7 @@
 
 Status: **internal v1 (PR1)**
 
-Code: `src/core/lib/symbols.ts`, `src/core/lib/find-api.ts`, `src/core/lib/unsupported-error.ts`, `types/symbols.d.ts`.
+Code: `src/core/lib/symbols/symbols.ts`, `src/core/lib/find-api.ts`, `src/core/lib/unsupported-error.ts`, `types/symbols.d.ts`.
 
 Related: [Watchlist API](watchlist.md), [Atlas architecture](../architecture.md), [Glossary](../../GLOSSARY.md).
 
@@ -25,8 +25,7 @@ It is a `Symbols` class instance at `window.atlasSymbols` — the same pattern a
 | Method                 | Behavior                                                                                                             |
 | ---------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | `resolve(symbol)`      | Resolve one host symbol ID. Returns a resolved symbol or a plain fallback; never rejects for a symbol-level failure. |
-| `resolveMany(symbols)` | Resolve a list of host symbol IDs in input order; duplicate IDs share one result.                                    |
-| `get(symbol)`          | Last cached result, or `undefined`.                                                                                  |
+| `resolveMany(symbols)` | Resolve a list of host symbol IDs in input order. Duplicate IDs are sent to the host once.                           |
 | `search(query)`        | Unsupported until PR4.                                                                                               |
 
 The resolved symbol is a data shape, not an API interface:
@@ -46,11 +45,9 @@ The resolved symbol is a data shape, not an API interface:
 
 A symbol-level failure returns `{ resolved: false, name: symbol, ticker: symbol, description: "", logoUrl: null }`. The Watchlist renders the raw host symbol as plain text, with no logo and no quote. It does not drop the row or show an error state.
 
-Failures are cached so a broken symbol does not re-resolve on every render.
-
 ## Caching
 
-Successful and failed resolutions are cached per page. The cache is discarded when the chart frame is replaced. No polling.
+The host datafeed owns resolution caching. The Symbols API keeps no second cache; it is a thin batch proxy. Re-resolving a list asks the host again.
 
 ## Non-goals for PR1
 

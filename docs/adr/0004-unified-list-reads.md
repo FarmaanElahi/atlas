@@ -9,7 +9,7 @@ Combo lists are Atlas-only views, but they are still lists in the UI: they appea
 
 ## Decision
 
-`getAllLists()` returns host lists, colored lists, and combo lists in one collection, each with a `kind` and, for a colored list, a `color`. `getList(id)` returns symbols for any list; for a combo it computes the flat deduplicated union. A colored list is a `kind: "host"` list with `color` set, not a third kind. `getCombo(id)` returns only the combo definition. `getCombos()`, `getComboSymbols()`, and `getListColor()` are not part of the API. Host mutations reject combo IDs. The active list can be an ordinary host list, a colored list, or a combo.
+`getAllLists()` returns host lists, colored lists, and combo lists in one collection, each with a `kind` and, for a colored list, a `color`. `getList(id)` returns symbols for any list; for a combo it computes the flat deduplicated union, deduplicating raw host symbol IDs before resolution. A colored list is a `kind: "host"` list with `color` set, not a third kind. `getCombo(id)` returns only the combo definition. `getCombos()`, `getComboSymbols()`, and `getListColor()` are not part of the API. Host mutations reject combo IDs. The active list can be an ordinary host list, a colored list, or a combo.
 
 ## Consequences
 

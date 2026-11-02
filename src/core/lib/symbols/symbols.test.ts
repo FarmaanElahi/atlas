@@ -4,14 +4,14 @@ const chartHook = vi.hoisted(() => ({
   current: null as ((widget: any) => void) | null,
 }));
 
-vi.mock("../patch/tradingview", () => ({
+vi.mock("../../patch/tradingview", () => ({
   onChartWidget: (hook: (widget: any) => void) => {
     chartHook.current = hook;
     return () => {};
   },
 }));
 
-import { UnsupportedError } from "./unsupported-error";
+import { UnsupportedError } from "../unsupported-error";
 import { Symbols } from "./symbols";
 
 function trigger(widget: any): void {
@@ -73,7 +73,7 @@ describe("Symbols", () => {
     });
   });
 
-  it("caches and deduplicates resolutions", async () => {
+  it("deduplicates host calls for repeated keys", async () => {
     const resolveSymbol = vi.fn((symbol: string, onResolve: (info: any) => void) => {
       onResolve({ name: symbol, ticker: symbol, description: "" });
     });
@@ -85,7 +85,6 @@ describe("Symbols", () => {
 
     expect(results.map((result) => result.symbol)).toEqual(["A", "A", "B"]);
     expect(resolveSymbol).toHaveBeenCalledTimes(2);
-    expect(symbols.get("A")?.name).toBe("A");
   });
 
   it("issues one host batch for many results", async () => {

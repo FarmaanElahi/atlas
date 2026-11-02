@@ -1,19 +1,10 @@
-import type { ResolvedSymbol } from "../../../types/symbols";
-import { onChartWidget } from "../patch/tradingview";
-import { UnsupportedError } from "./unsupported-error";
-
-const SUCCESS_TTL = 5 * 60_000;
-const FAILURE_TTL = 20_000;
-
-interface CacheEntry {
-  value: ResolvedSymbol;
-  expiresAt: number;
-}
+import type { ResolvedSymbol } from "../../../../types/symbols";
+import { onChartWidget } from "../../patch/tradingview";
+import { UnsupportedError } from "../unsupported-error";
 
 export class Symbols {
   private readonly ready: Promise<void>;
   private readonly markReady: () => void;
-  private readonly cache = new Map<string, CacheEntry>();
   private widget: any = null;
   private datafeed: any = null;
   private attaching = false;
@@ -38,24 +29,10 @@ export class Symbols {
     const normalized = symbols.map((symbol) => symbol.trim());
     const unique = [...new Set(normalized.filter((symbol) => symbol.length > 0))];
     const results = new Map<string, ResolvedSymbol>();
-    const missing: string[] = [];
 
-    for (const symbol of unique) {
-      const cached = this.get(symbol);
-      if (cached) results.set(symbol, cached);
-      else missing.push(symbol);
-    }
-
-    if (missing.length) await this.resolveBatch(missing, results);
+    if (unique.length) await this.resolveBatch(unique, results);
 
     return normalized.map((symbol) => results.get(symbol) ?? this.fallback(symbol));
-  }
-
-  get(symbol: string): ResolvedSymbol | undefined {
-    const normalized = symbol.trim();
-    const cached = this.cache.get(normalized);
-    if (!cached || cached.expiresAt <= Date.now()) return undefined;
-    return cached.value;
   }
 
   search(query: string): never {
@@ -73,15 +50,10 @@ export class Symbols {
     if (datafeed) this.datafeed = datafeed;
 
     if (!datafeed) {
-      for (const symbol of symbols) {
-        const value = this.fallback(symbol);
-        results.set(symbol, value);
-        this.cache.set(symbol, { value, expiresAt: Date.now() + FAILURE_TTL });
-      }
+      for (const symbol of symbols) results.set(symbol, this.fallback(symbol));
       return;
     }
 
-    const cache = this.cache;
     const fallback = (symbol: string) => this.fallback(symbol);
 
     await new Promise<void>((resolveBatch) => {
@@ -94,25 +66,25 @@ export class Symbols {
         resolveBatch();
       };
 
-      const record = (symbol: string, value: ResolvedSymbol, ttl: number): void => {
+      const record = (symbol: string, value: ResolvedSymbol): void => {
         if (settled || !pending.has(symbol)) return;
         pending.delete(symbol);
         results.set(symbol, value);
-        cache.set(symbol, { value, expiresAt: Date.now() + ttl });
         if (pending.size === 0) finish();
       };
 
       // Issue every resolve in one tick; the host's resolveSymbol batches them.
+      // The host owns any caching; this class is only a thin batch proxy.
       for (const symbol of symbols) {
         try {
           datafeed.resolveSymbol(
             symbol,
-            (info: any) => record(symbol, mapSymbol(symbol, info), SUCCESS_TTL),
-            () => record(symbol, fallback(symbol), FAILURE_TTL),
+            (info: any) => record(symbol, mapSymbol(symbol, info)),
+            () => record(symbol, fallback(symbol)),
           );
         } catch (error) {
           console.warn("[atlas:symbols] resolveSymbol failed", error);
-          record(symbol, fallback(symbol), FAILURE_TTL);
+          record(symbol, fallback(symbol));
         }
       }
     });

@@ -1,6 +1,6 @@
 import type { WidgetBarApi } from "../../../types/widgetbar";
-import type { Symbols } from "./symbols";
-import type { Watchlist } from "./watchlist";
+import type { Symbols } from "./symbols/symbols";
+import type { Watchlist } from "./watchlist/watchlist";
 
 type FinderName = "findWidgetBar" | "findWatchlist" | "findSymbols";
 type GlobalName = "atlasWidgetBar" | "atlasWatchlist" | "atlasSymbols";

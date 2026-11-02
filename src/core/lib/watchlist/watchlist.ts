@@ -3,9 +3,9 @@ import type {
   ComboDefinition,
   ListSnapshot,
   ListSummary,
-} from "../../../types/watchlist";
-import { onChartWidget } from "../patch/tradingview";
-import { UnsupportedError } from "./unsupported-error";
+} from "../../../../types/watchlist";
+import { onChartWidget } from "../../patch/tradingview";
+import { UnsupportedError } from "../unsupported-error";
 
 export class Watchlist {
   private readonly ready: Promise<void>;
@@ -267,26 +267,17 @@ export class Watchlist {
   private async comboSnapshot(combo: ComboDefinition): Promise<ListSnapshot> {
     const host = await this.ensureHost();
     const lists = await this.getAllLists();
-    const candidates: string[] = [];
+    const symbols: string[] = [];
+    const seen = new Set<string>();
 
     for (const id of combo.memberListIds) {
       const summary = lists[id];
       if (!summary || summary.kind === "combo") continue;
       for (const symbol of host?.getList(id) ?? []) {
-        if (!symbol.startsWith("###")) candidates.push(symbol);
+        if (symbol.startsWith("###") || seen.has(symbol)) continue;
+        seen.add(symbol);
+        symbols.push(symbol);
       }
-    }
-
-    const resolved = (await window.atlasSymbols?.resolveMany(candidates)) ?? [];
-    const bySymbol = new Map(resolved.map((item) => [item.symbol, item]));
-    const symbols: string[] = [];
-    const seen = new Set<string>();
-
-    for (const symbol of candidates) {
-      const key = bySymbol.get(symbol)?.ticker ?? symbol;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      symbols.push(symbol);
     }
 
     return {
