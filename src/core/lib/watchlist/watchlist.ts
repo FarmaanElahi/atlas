@@ -5,7 +5,7 @@ export class WatchList {
   private readonly hostWatchlist: Promise<HostWatchlist | null>;
 
   constructor(widget: ChartWidget) {
-    this.hostWatchlist = Promise.resolve(widget.watchList?.() ?? null);
+    this.hostWatchlist = widget.watchList?.() ?? Promise.resolve(null);
   }
 
   async getAllLists() {

@@ -17,6 +17,6 @@ export interface ChartWidget {
   datafeed?: Datafeed;
   chartReady?: () => Promise<unknown>;
   onChartReady?: (callback: () => void) => void;
-  watchList?: () => HostWatchlist | Promise<HostWatchlist>;
-  widgetbar: () => any;
+  watchList?: () => Promise<HostWatchlist>;
+  widgetbar: () => Promise<any>;
 }
