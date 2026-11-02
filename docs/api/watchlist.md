@@ -78,6 +78,8 @@ removeSymbol(symbol): Promise<boolean>;
   It does not resize with search results or empty states, and result scrolling
   uses hidden scrollbars.
 - Search is autocomplete and debounced in the UI.
+- Search results select the first row automatically. Up/Down move the active
+  result; Enter adds it. Pressing Enter on an already-added result removes it.
 - Each result shows the color ribbon at the left edge, then the host logo, short
   symbol, company name, and exchange.
 - A result not in the active list shows a plus action. A result already in the

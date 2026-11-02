@@ -1,4 +1,4 @@
-import { mount, unmount } from "svelte";
+import { mount, tick, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SearchSymbolResultItem } from "@atlas/types/chart";
 import type { SymbolsApi } from "@atlas/core/lib/symbols/symbols";
@@ -11,6 +11,7 @@ let component: Component | undefined;
 let target: HTMLDivElement | undefined;
 
 beforeEach(() => {
+  HTMLElement.prototype.scrollIntoView = vi.fn();
   HTMLDialogElement.prototype.showModal = function showModal() {
     this.open = true;
   };
@@ -85,6 +86,88 @@ describe("WatchlistAddSymbol", () => {
       expect(onClose).not.toHaveBeenCalled();
       expect(target?.querySelector(".atlas-watchlist__result-focus")).not.toBeNull();
     });
+  });
+
+  it("selects the first result and toggles it with Enter", async () => {
+    const reliance: SearchSymbolResultItem = {
+      symbol: "RELIANCE-EQ",
+      full_name: "RELIANCE INDUSTRIES",
+      name: "RELIANCE INDUSTRIES",
+      ticker: "NSEE2885:RELIANCE INDUSTRIES",
+      exchange: "NSE",
+    };
+    const tcs: SearchSymbolResultItem = {
+      symbol: "TCS-EQ",
+      full_name: "TATA CONSULTANCY SERVICES",
+      name: "TATA CONSULTANCY SERVICES",
+      ticker: "NSEE11536:TATA CONSULTANCY SERVICES",
+      exchange: "NSE",
+    };
+    const search = vi.fn(async () => [reliance, tcs]);
+    const addSymbol = vi.fn(async () => true);
+    const removeSymbol = vi.fn(async () => true);
+    const onAdded = vi.fn();
+    const onRemoved = vi.fn();
+
+    window.atlasSymbols = { search } as unknown as SymbolsApi;
+    window.atlasWatchlist = {
+      addSymbol,
+      removeSymbol,
+      getSymbolColor: vi.fn(async () => null),
+      onListChanged: vi.fn(() => () => {}),
+      onListAdded: vi.fn(() => () => {}),
+      onListRemoved: vi.fn(() => () => {}),
+      onListRenamed: vi.fn(() => () => {}),
+    } as unknown as WatchList;
+
+    target = document.createElement("div");
+    document.body.append(target);
+    component = mount(WatchlistAddSymbol, {
+      target,
+      props: {
+        existingSymbols: [],
+        onAdded,
+        onRemoved,
+        onFocus: vi.fn(async () => {}),
+        onClose: vi.fn(),
+      },
+    });
+
+    const input = target.querySelector<HTMLInputElement>('input[type="search"]');
+    if (!input) throw new Error("Search input missing");
+    input.value = "REL";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+
+    await vi.waitFor(() => {
+      expect(target?.querySelectorAll(".atlas-watchlist__result-row")).toHaveLength(2);
+    });
+
+    let rows = [...target.querySelectorAll<HTMLElement>(".atlas-watchlist__result-row")];
+    expect(rows[0]?.classList.contains("is-selected")).toBe(true);
+    expect(rows[0]?.getAttribute("aria-selected")).toBe("true");
+
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    await tick();
+    rows = [...target.querySelectorAll<HTMLElement>(".atlas-watchlist__result-row")];
+    expect(rows[1]?.classList.contains("is-selected")).toBe(true);
+
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }));
+    await tick();
+    rows = [...target.querySelectorAll<HTMLElement>(".atlas-watchlist__result-row")];
+    expect(rows[0]?.classList.contains("is-selected")).toBe(true);
+
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await vi.waitFor(() => {
+      expect(addSymbol).toHaveBeenCalledWith("NSEE2885:RELIANCE INDUSTRIES");
+      expect(onAdded).toHaveBeenCalledWith("NSEE2885:RELIANCE INDUSTRIES");
+    });
+
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    await vi.waitFor(() => {
+      expect(removeSymbol).toHaveBeenCalledWith("NSEE2885:RELIANCE INDUSTRIES");
+      expect(onRemoved).toHaveBeenCalledWith("NSEE2885:RELIANCE INDUSTRIES");
+    });
+    expect(search).toHaveBeenCalledTimes(1);
   });
 
   it("focuses an existing symbol from the result icon", async () => {

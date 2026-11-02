@@ -959,8 +959,13 @@
   border-radius: 6px;
 }
 
-.atlas-watchlist__result-row:hover {
+.atlas-watchlist__result-row:hover,
+.atlas-watchlist__result-row.is-selected {
   background: var(--atlas-hover);
+}
+
+.atlas-watchlist__result-row.is-selected {
+  box-shadow: inset 2px 0 0 var(--atlas-accent);
 }
 
 .atlas-watchlist__result-symbol {

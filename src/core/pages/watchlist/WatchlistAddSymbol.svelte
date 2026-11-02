@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import SymbolColorRibbon from "@atlas/core/components/color-ribbon/SymbolColorRibbon.svelte";
   import type { SearchSymbolResultItem } from "@atlas/types/chart";
 
@@ -15,7 +15,9 @@
 
   let dialog = $state<HTMLDialogElement>();
   let input = $state<HTMLInputElement>();
+  let resultsBox = $state<HTMLDivElement>();
   let query = $state("");
+  let selectedKey = $state<string | null>(null);
   let results = $state<SearchSymbolResultItem[]>([]);
   let searching = $state(false);
   let adding = $state<string | null>(null);
@@ -27,6 +29,11 @@
   let error = $state("");
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
   let searchGeneration = 0;
+
+  let visibleResults = $derived(results.slice(0, 30));
+  let selectedResult = $derived(
+    visibleResults.find((result) => resultKey(result) === selectedKey) ?? null,
+  );
 
   onMount(() => {
     dialog?.showModal();
@@ -49,6 +56,7 @@
     const value = query.trim();
     if (!value) {
       results = [];
+      selectedKey = null;
       error = "";
       searching = false;
       return;
@@ -80,9 +88,11 @@
       const next = await symbols.search(value);
       if (generation !== searchGeneration) return;
       results = next;
+      selectedKey = next[0] ? resultKey(next[0]) : null;
     } catch (reason) {
       if (generation !== searchGeneration) return;
       results = [];
+      selectedKey = null;
       error = reason instanceof Error ? reason.message : "Could not search symbols.";
     } finally {
       if (generation === searchGeneration) searching = false;
@@ -114,6 +124,47 @@
     } finally {
       adding = null;
     }
+  }
+
+  function toggleSelected(): void {
+    const result = selectedResult;
+    if (!result || adding !== null || removing !== null || focusing !== null) return;
+
+    if (isExisting(result)) void remove(result);
+    else void add(result);
+  }
+
+  function onSearchKeydown(event: KeyboardEvent): void {
+    if (event.key === "Enter") {
+      if (!selectedResult) return;
+      event.preventDefault();
+      toggleSelected();
+      return;
+    }
+
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    if (!visibleResults.length) return;
+
+    event.preventDefault();
+    const current = visibleResults.findIndex((result) => resultKey(result) === selectedKey);
+    const next =
+      event.key === "ArrowDown"
+        ? current < 0
+          ? 0
+          : (current + 1) % visibleResults.length
+        : current <= 0
+          ? visibleResults.length - 1
+          : current - 1;
+    const nextResult = visibleResults[next];
+    if (!nextResult) return;
+    selectedKey = resultKey(nextResult);
+
+    void tick().then(() => {
+      const row = [
+        ...(resultsBox?.querySelectorAll<HTMLElement>(".atlas-watchlist__result-row") ?? []),
+      ].find((item) => item.dataset.resultKey === selectedKey);
+      row?.scrollIntoView({ block: "nearest" });
+    });
   }
 
   async function focus(result: SearchSymbolResultItem): Promise<void> {
@@ -239,6 +290,7 @@
         bind:this={input}
         value={query}
         oninput={onInput}
+        onkeydown={onSearchKeydown}
         type="search"
         placeholder="Search"
         aria-label="Search symbols"
@@ -254,12 +306,17 @@
     {#if error}
       <div class="atlas-watchlist__dialog-message">{error}</div>
     {:else}
-      <div class="atlas-watchlist__dialog-results">
+      <div class="atlas-watchlist__dialog-results" bind:this={resultsBox}>
         {#if searching && results.length === 0}
           <div class="atlas-watchlist__dialog-message">Searching…</div>
         {:else if results.length}
-          {#each results.slice(0, 30) as result (resultKey(result))}
-            <div class="atlas-watchlist__result-row">
+          {#each visibleResults as result (resultKey(result))}
+            <div
+              class="atlas-watchlist__result-row"
+              class:is-selected={resultKey(result) === selectedKey}
+              data-result-key={resultKey(result)}
+              aria-selected={resultKey(result) === selectedKey}
+            >
               <div class="atlas-watchlist__result-symbol">
                 <SymbolColorRibbon symbol={resultKey(result)} />
 
