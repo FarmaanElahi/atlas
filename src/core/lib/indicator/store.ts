@@ -18,8 +18,8 @@ export interface IndicatorStore {
 export const INDICATOR_STORAGE_KEY = "atlas.indicators.v1";
 
 /**
- * Interim store. The API is async because the shared chrome.storage adapter that
- * replaces this will be async; callers must not depend on synchronous reads.
+ * Interim store. The API is async so it can move to the shared Storage API
+ * without changing callers; do not depend on synchronous reads.
  */
 export class LocalIndicatorStore implements IndicatorStore {
   async getAll(): Promise<IndicatorScript[]> {

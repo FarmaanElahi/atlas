@@ -57,7 +57,8 @@ interface IndicatorStore {
 ```
 
 The store API is asynchronous even though the interim adapter is `localStorage`. The shared
-`chrome.storage.sync` adapter must replace it without changing the editor or injector.
+[Storage API](storage.md) now provides the `chrome.storage.sync` backend; the indicator store still
+needs to migrate to it without changing the editor or injector.
 
 The interim adapter stores one JSON array under `atlas.indicators.v1`. A corrupt or unreadable store
 returns an empty list and logs; the chart still starts with the host's indicators. There is no
@@ -238,8 +239,8 @@ shared stylesheet is injected into the chart iframe.
   compiling it in the chart. A separate checker would duplicate the contract and still miss runtime
   behavior. Broken scripts save, are skipped, and log to the console; the chart is the source of
   truth.
-- **Interim asynchronous store.** The shared persistence backend is not merged yet. The async
-  interface matches the future `chrome.storage.sync` adapter; the `localStorage` adapter is
+- **Interim asynchronous store.** The shared Storage API now exists, but indicator persistence has
+  not migrated yet. The async interface matches that adapter; the `localStorage` adapter is
   replaceable without touching the editor or injector.
 - **Fresh template per New.** Each New generates a new UUID, study ID, unique default name, and
   template, so two new scripts cannot share a default identity or stale editor text.
@@ -257,7 +258,7 @@ shared stylesheet is injected into the chart iframe.
 - removing failed studies from a chart
 - live updates across already-open charts
 - a public `window` API
-- the shared persistence backend (the interim adapter is `localStorage`)
+- migration of indicator persistence to the shared Storage API
 - multiple chart instances
 
 ## Build notes
