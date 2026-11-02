@@ -93,10 +93,9 @@ create a bar.
 
 ## Boot and attach
 
-1. `main.js` runs in the MAIN world at `document_start` and imports
-   `core/bootstrap`.
-2. Importing the bootstrap wraps `TradingView.widget` and publishes the first
-   constructed widget that exposes `widgetbar()` at `window.__atlas_tv`.
+1. `main.js` runs in the MAIN world at `document_start`.
+2. It wraps `TradingView.widget` and publishes the first constructed widget that
+   exposes `widgetbar()` at `window.__atlas_tv`.
 3. It registers a ready hook and installs `findWidgetBar` discovery.
 4. The capture layer waits once for `widget.chartReady` (falling back to
    `widget.onChartReady`) and invokes the ready hooks.
