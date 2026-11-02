@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 
+import type { ChartWidget, Datafeed, SymbolInfo } from "../../../../types/chart";
 import { SymbolsApi } from "./symbols";
+
+function widget(datafeed: Datafeed) {
+  return { _options: { datafeed } } as unknown as ChartWidget;
+}
 
 describe("SymbolsApi", () => {
   it("forwards the host symbol info", async () => {
@@ -14,7 +19,7 @@ describe("SymbolsApi", () => {
       onResolve(info);
     });
 
-    const symbols = new SymbolsApi({ _options: { datafeed: { resolveSymbol } } } as any);
+    const symbols = new SymbolsApi(widget({ resolveSymbol }));
 
     const result = await symbols.resolve("NSEE2885:RELIANCE");
 
@@ -29,17 +34,17 @@ describe("SymbolsApi", () => {
       },
     );
 
-    const symbols = new SymbolsApi({ _options: { datafeed: { resolveSymbol } } } as any);
+    const symbols = new SymbolsApi(widget({ resolveSymbol }));
 
     await expect(symbols.resolve("NSEE1134:APOLLO MICRO SYSTEMS")).rejects.toBe("no symbol");
   });
 
   it("calls the host once per input symbol", async () => {
-    const resolveSymbol = vi.fn((symbol: string, onResolve: (info: any) => void) => {
+    const resolveSymbol = vi.fn((symbol: string, onResolve: (info: SymbolInfo) => void) => {
       onResolve({ name: symbol, ticker: symbol, description: "" });
     });
 
-    const symbols = new SymbolsApi({ _options: { datafeed: { resolveSymbol } } } as any);
+    const symbols = new SymbolsApi(widget({ resolveSymbol }));
 
     const results = await Promise.all(["A", "A", "B"].map((symbol) => symbols.resolve(symbol)));
 
@@ -48,11 +53,11 @@ describe("SymbolsApi", () => {
   });
 
   it("passes the exact input key to the host", async () => {
-    const resolveSymbol = vi.fn((symbol: string, onResolve: (info: any) => void) => {
+    const resolveSymbol = vi.fn((symbol: string, onResolve: (info: SymbolInfo) => void) => {
       onResolve({ name: "GERMAN", ticker: "NSEE766:GERMAN", description: "" });
     });
 
-    const symbols = new SymbolsApi({ _options: { datafeed: { resolveSymbol } } } as any);
+    const symbols = new SymbolsApi(widget({ resolveSymbol }));
 
     const input = "NSEE766:GERMAN ";
     const result = await symbols.resolve(input);
@@ -66,17 +71,17 @@ describe("SymbolsApi", () => {
       throw new Error("bad symbol");
     });
 
-    const symbols = new SymbolsApi({ _options: { datafeed: { resolveSymbol } } } as any);
+    const symbols = new SymbolsApi(widget({ resolveSymbol }));
 
     await expect(symbols.resolve("BROKEN")).rejects.toThrow("bad symbol");
   });
 
   it("lets the host batch many results", async () => {
     const flushes: string[][] = [];
-    const pending = new Map<string, (info: any) => void>();
+    const pending = new Map<string, (info: SymbolInfo) => void>();
     let scheduled = false;
 
-    const resolveSymbol = (symbol: string, onResolve: (info: any) => void) => {
+    const resolveSymbol = (symbol: string, onResolve: (info: SymbolInfo) => void) => {
       pending.set(symbol, onResolve);
       if (scheduled) return;
       scheduled = true;
@@ -93,7 +98,7 @@ describe("SymbolsApi", () => {
       });
     };
 
-    const symbols = new SymbolsApi({ _options: { datafeed: { resolveSymbol } } } as any);
+    const symbols = new SymbolsApi(widget({ resolveSymbol }));
 
     const results = await Promise.all(["A", "B", "C"].map((symbol) => symbols.resolve(symbol)));
 

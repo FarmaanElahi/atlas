@@ -1,4 +1,5 @@
 import { mount, unmount } from "svelte";
+import type { ComponentProps } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import WatchlistTable from "./WatchlistTable.svelte";
 import type { WatchlistRow } from "./types";
@@ -8,10 +9,12 @@ type Component = ReturnType<typeof mount>;
 let component: Component | undefined;
 let target: HTMLDivElement | undefined;
 
-function render(props: Record<string, unknown>): HTMLDivElement {
+type Props = ComponentProps<typeof WatchlistTable>;
+
+function render(props: Props): HTMLDivElement {
   target = document.createElement("div");
   document.body.append(target);
-  component = mount(WatchlistTable, { target, props: props as any });
+  component = mount(WatchlistTable, { target, props });
   return target;
 }
 
@@ -28,7 +31,7 @@ describe("WatchlistTable", () => {
     { kind: "symbol", symbol: "B", hidden: false },
   ];
 
-  function props(overrides: Record<string, unknown> = {}) {
+  function props(overrides: Partial<Props> = {}): Props {
     return {
       status: "ready",
       error: "",

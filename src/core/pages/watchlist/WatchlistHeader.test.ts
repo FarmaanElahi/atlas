@@ -1,4 +1,5 @@
 import { mount, tick, unmount } from "svelte";
+import type { ComponentProps } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import WatchlistHeader from "./WatchlistHeader.svelte";
 
@@ -7,10 +8,12 @@ type Component = ReturnType<typeof mount>;
 let component: Component | undefined;
 let target: HTMLDivElement | undefined;
 
-function render(props: Record<string, unknown>): HTMLDivElement {
+type Props = ComponentProps<typeof WatchlistHeader>;
+
+function render(props: Props): HTMLDivElement {
   target = document.createElement("div");
   document.body.append(target);
-  component = mount(WatchlistHeader, { target, props: props as any });
+  component = mount(WatchlistHeader, { target, props });
   return target;
 }
 

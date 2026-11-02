@@ -1,6 +1,11 @@
 import { pages } from "../../pages";
 import { installFindWidgetBar } from "./find-widget-bar";
-import type { ChartWidget } from "../../../../types/chart";
+import type {
+  ChartWidget,
+  HostWidgetBar,
+  HostWidgetBarLayout,
+  HostWidgetBarPage,
+} from "../../../../types/chart";
 
 export type AtlasTheme = "light" | "dark";
 
@@ -22,10 +27,10 @@ export class WidgetBar {
   private readonly widgets = new Map<string, WidgetDefinition>();
   private readonly pages = new Map<
     string,
-    { page: any; button: HTMLButtonElement; root: HTMLDivElement; mounted: boolean }
+    { page: HostWidgetBarPage; button: HTMLButtonElement; root: HTMLDivElement; mounted: boolean }
   >();
-  private widgetbar: any = null;
-  private layout: any = null;
+  private widgetbar: HostWidgetBar | null = null;
+  private layout: HostWidgetBarLayout | null = null;
   private activeId: string | null = null;
   private activeClass?: string;
 
@@ -45,7 +50,7 @@ export class WidgetBar {
   openWidget(id: string) {
     const definition = this.widgets.get(id);
     const entry = this.pages.get(id);
-    if (!definition || !entry) return;
+    if (!definition || !entry || !this.layout || !this.widgetbar) return;
 
     const index = this.layout.pages.indexOf(entry.page);
     if (index === -1) return;
@@ -68,7 +73,7 @@ export class WidgetBar {
   }
 
   closeWidget() {
-    if (!this.activeId) return;
+    if (!this.activeId || !this.layout) return;
 
     this.layout.setMinimizedState(true);
     this.layout.requestOptimalWidth();
@@ -85,7 +90,7 @@ export class WidgetBar {
     // The widgetbar API is private; the capture layer delivers a ready widget.
     const widgetbar = await widget.widgetbar();
 
-    const layout = widgetbar?._widgetbar?.layout;
+    const layout = widgetbar._widgetbar?.layout;
     if (!layout) return;
     // The bar lives in the chart iframe. Re-query it; do not store the frame.
     const frameDocument = this.chartDocument();
@@ -228,13 +233,14 @@ export class WidgetBar {
     const templateClasses = template ? [...template.classList] : [];
     const candidates: { className: string; selector: string }[] = [];
 
-    const walk = (rules: any) => {
+    const walk = (rules: CSSRuleList) => {
       for (const rule of rules) {
-        const selector = rule.selectorText ?? "";
+        const selector = "selectorText" in rule ? String(rule.selectorText) : "";
         for (const match of selector.matchAll(/\.(isActive-[\w-]+)/g)) {
-          candidates.push({ className: match[1], selector });
+          const className = match[1];
+          if (className) candidates.push({ className, selector });
         }
-        if (rule.cssRules) walk(rule.cssRules);
+        if ("cssRules" in rule) walk(rule.cssRules as CSSRuleList);
       }
     };
 

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ChartWidget, HostWidgetBarLayout, HostWidgetBarPage } from "../../../../types/chart";
 import type { MountContext, WidgetDefinition } from "./widgetbar";
 import { installFindWidgetBarDiscovery } from "./find-widget-bar";
 
@@ -6,25 +7,11 @@ vi.mock("../../pages", () => ({ pages: [] }));
 
 import { WidgetBar } from "./widgetbar";
 
-type LayoutPage = {
-  name: string;
-  title: string;
-  icon: string;
-  element: () => HTMLElement;
-  tab?: { onActiveStateChange?: (active: boolean) => void };
-};
-
 type Host = {
   frame: HTMLIFrameElement;
   document: Document;
-  layout: {
-    pages: LayoutPage[];
-    createPage: () => LayoutPage;
-    switchPage: (index: number) => void;
-    setMinimizedState: (minimized: boolean) => void;
-    requestOptimalWidth: () => void;
-  };
-  widget: any;
+  layout: HostWidgetBarLayout;
+  widget: ChartWidget;
 };
 
 function required<T extends Element>(element: T | null): T {
@@ -63,7 +50,7 @@ function createHost(): Host {
 
   const pagesContainer = required(frameDocument.querySelector<HTMLElement>(".widgetbar-pages"));
   const hostElement = required(frameDocument.querySelector<HTMLElement>(".host-page"));
-  const pages: LayoutPage[] = [
+  const pages: HostWidgetBarPage[] = [
     { name: "base", title: "Base", icon: "", element: () => hostElement },
   ];
 
@@ -74,7 +61,7 @@ function createHost(): Host {
       element.className = "widgetbar-page";
       pagesContainer.append(element);
 
-      const page: LayoutPage = { name: "", title: "", icon: "", element: () => element };
+      const page: HostWidgetBarPage = { name: "", title: "", icon: "", element: () => element };
       pages.push(page);
       return page;
     },
@@ -88,18 +75,16 @@ function createHost(): Host {
   };
 
   const widget = {
-    widgetbar() {
-      return {
-        _widgetbar: { layout },
-        changeWidgetBarVisibility() {},
-      };
-    },
-  };
+    widgetbar: async () => ({
+      _widgetbar: { layout },
+      changeWidgetBarVisibility() {},
+    }),
+  } as unknown as ChartWidget;
 
   return { frame, document: frameDocument, layout, widget };
 }
 
-async function attach(bar: WidgetBar, widget: any) {
+async function attach(bar: WidgetBar, widget: ChartWidget) {
   await bar.attach(widget);
 }
 

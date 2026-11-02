@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 
+import type { ChartWidget } from "../../../../types/chart";
 import { WatchList } from "./watchlist";
+
+function widget(host: ReturnType<typeof createHost>) {
+  return { watchList: async () => host } as unknown as ChartWidget;
+}
 
 function createHost() {
   const lists: Record<string, { title: string; symbols: string[] }> = {
@@ -22,7 +27,7 @@ function createHost() {
 describe("Watchlist", () => {
   it("reads host lists through one collection", async () => {
     const host = createHost();
-    const watchlist = new WatchList({ watchList: async () => host } as any);
+    const watchlist = new WatchList(widget(host));
 
     const lists = await watchlist.getAllLists();
 
@@ -33,7 +38,7 @@ describe("Watchlist", () => {
 
   it("reads symbols for a host list", async () => {
     const host = createHost();
-    const watchlist = new WatchList({ watchList: async () => host } as any);
+    const watchlist = new WatchList(widget(host));
 
     const normal = await watchlist.getList("default");
     const red = await watchlist.getList("red");
@@ -44,7 +49,7 @@ describe("Watchlist", () => {
 
   it("reads the host active list id", async () => {
     const host = createHost();
-    const watchlist = new WatchList({ watchList: async () => host } as any);
+    const watchlist = new WatchList(widget(host));
 
     expect(await watchlist.getActiveListId()).toBe("default");
   });
@@ -52,7 +57,7 @@ describe("Watchlist", () => {
   it("does not substitute the first list when the host active id is outside the map", async () => {
     const host = createHost();
     host.getActiveListId.mockReturnValue("hot");
-    const watchlist = new WatchList({ watchList: async () => host } as any);
+    const watchlist = new WatchList(widget(host));
 
     const activeId = await watchlist.getActiveListId();
     expect(activeId).toBe("hot");
@@ -61,7 +66,7 @@ describe("Watchlist", () => {
 
   it("returns null for an unknown list", async () => {
     const host = createHost();
-    const watchlist = new WatchList({ watchList: async () => host } as any);
+    const watchlist = new WatchList(widget(host));
 
     expect(await watchlist.getList("missing")).toBeNull();
   });
@@ -69,9 +74,9 @@ describe("Watchlist", () => {
   it("normalizes numeric host map keys to strings", async () => {
     const host = createHost();
     host.getAllLists.mockReturnValue({
-      123: { id: 123, title: "Numeric", symbols: [] },
-    } as any);
-    const watchlist = new WatchList({ watchList: async () => host } as any);
+      123: { title: "Numeric", symbols: [] },
+    });
+    const watchlist = new WatchList(widget(host));
 
     const lists = await watchlist.getAllLists();
     expect(lists["123"]?.title).toBe("Numeric");
@@ -79,7 +84,7 @@ describe("Watchlist", () => {
 
   it("switches the host active list", async () => {
     const host = createHost();
-    const watchlist = new WatchList({ watchList: async () => host } as any);
+    const watchlist = new WatchList(widget(host));
 
     await watchlist.setActiveList("red");
 
@@ -89,7 +94,7 @@ describe("Watchlist", () => {
   it("returns the host's empty symbol array as-is", async () => {
     const host = createHost();
     host.getList.mockReturnValue([]);
-    const watchlist = new WatchList({ watchList: async () => host } as any);
+    const watchlist = new WatchList(widget(host));
 
     expect(await watchlist.getList("missing")).toEqual([]);
   });

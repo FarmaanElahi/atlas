@@ -1,5 +1,8 @@
 import { mount, tick, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ChartWidget } from "../../../../types/chart";
+import type { SymbolsApi } from "../../lib/symbols/symbols";
+import type { WatchList } from "../../lib/watchlist/watchlist";
 import Watchlist from "./Watchlist.svelte";
 
 type Component = ReturnType<typeof mount>;
@@ -59,11 +62,11 @@ async function render(
 ): Promise<HTMLDivElement> {
   const { api } = createApi(options.aSymbols);
   const chart = createChart(options.chartSymbol ?? null);
-  window.atlasWatchlist = api as any;
+  window.atlasWatchlist = api as unknown as WatchList;
   window.atlasSymbols = {
     resolve: options.resolve ?? vi.fn(async (symbol: string) => resolved(symbol)),
-  } as any;
-  window.__atlas_tv = { activeChart: () => chart } as any;
+  } as unknown as SymbolsApi;
+  window.__atlas_tv = { activeChart: () => chart } as unknown as ChartWidget;
 
   target = document.createElement("div");
   document.body.append(target);
@@ -115,7 +118,10 @@ describe("Watchlist page", () => {
     await vi.waitFor(() => {
       expect(root.querySelector(".atlas-watchlist__switcher-title")?.textContent).toBe("B");
     });
-    expect((window.atlasWatchlist as any)?.setActiveList).toHaveBeenCalledWith("b");
+    expect(
+      (window.atlasWatchlist as unknown as { setActiveList: ReturnType<typeof vi.fn> })
+        .setActiveList,
+    ).toHaveBeenCalledWith("b");
   });
 
   it("collapses and expands a section without losing the page", async () => {
@@ -243,7 +249,9 @@ describe("Watchlist page", () => {
     const stale = new Promise<never>((_resolve, reject) => {
       rejectStale = reject;
     });
-    (window.atlasWatchlist as any).getList.mockReturnValueOnce(stale);
+    (
+      window.atlasWatchlist as unknown as { getList: ReturnType<typeof vi.fn> }
+    ).getList.mockReturnValueOnce(stale);
 
     const items = await openMenu(root);
     items[1]?.click();

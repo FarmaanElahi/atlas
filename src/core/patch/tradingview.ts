@@ -1,13 +1,13 @@
-import type { ChartWidget } from "../../../types/chart";
+import type { ChartWidget, TradingViewNamespace, WidgetConstructor } from "../../../types/chart";
 
 const wrapped = new WeakSet<object>();
-const beforeConstruct = new Set<(options: any) => void>();
+const beforeConstruct = new Set<(options: unknown) => void>();
 const afterConstruct = new Set<(widget: ChartWidget) => void>();
 let installed = false;
 let readyWidget: Promise<ChartWidget> | null = null;
 
 // Hooks run before construction, so they can change the widget options.
-export function onBeforeWidgetConstruct(hook: (options: any) => void) {
+export function onBeforeWidgetConstruct(hook: (options: unknown) => void) {
   beforeConstruct.add(hook);
 
   return () => {
@@ -72,17 +72,25 @@ function whenReady(widget: ChartWidget): Promise<ChartWidget> {
   return readyWidget;
 }
 
-function capture(instance: any) {
-  // Only the chart widget exposes widgetbar(). The first one wins.
-  if (!instance?.widgetbar) return;
-  if (window.__atlas_tv) return;
-
-  const widget = instance as ChartWidget;
-  window.__atlas_tv = widget;
-  for (const hook of afterConstruct) notify(widget, hook);
+function isChartWidget(value: unknown): value is ChartWidget {
+  return (
+    !!value &&
+    typeof value === "object" &&
+    "widgetbar" in value &&
+    typeof value.widgetbar === "function"
+  );
 }
 
-function wrapConstructor(original: any) {
+function capture(instance: unknown) {
+  // Only the chart widget exposes widgetbar(). The first one wins.
+  if (!isChartWidget(instance)) return;
+  if (window.__atlas_tv) return;
+
+  window.__atlas_tv = instance;
+  for (const hook of afterConstruct) notify(instance, hook);
+}
+
+function wrapConstructor(original: WidgetConstructor) {
   // Wrap each constructor once so every new widget instance is recorded.
   if (wrapped.has(original)) return original;
 
@@ -101,9 +109,9 @@ function wrapConstructor(original: any) {
   return proxy;
 }
 
-function wrapNamespace(value: any) {
+function wrapNamespace(value: TradingViewNamespace): TradingViewNamespace {
   // Replace the widget constructor on the TradingView namespace.
-  if (!value?.widget) return value;
+  if (!value.widget) return value;
   value.widget = wrapConstructor(value.widget);
   return value;
 }
@@ -112,15 +120,15 @@ export function installTradingViewCapture() {
   if (installed) return;
   installed = true;
 
-  let current = wrapNamespace(window.TradingView);
+  let current = window.TradingView ? wrapNamespace(window.TradingView) : undefined;
 
   // Trap the global so a late-defined TradingView is wrapped too.
   Object.defineProperty(window, "TradingView", {
     configurable: true,
     enumerable: true,
     get: () => current,
-    set: (value: any) => {
-      current = wrapNamespace(value);
+    set: (value: unknown) => {
+      current = value && typeof value === "object" ? wrapNamespace(value) : undefined;
     },
   });
 }
