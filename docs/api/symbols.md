@@ -4,8 +4,7 @@ Status: **internal v1 (PR1)**
 
 Code: `src/core/lib/symbols/symbols.ts`, `types/chart.d.ts`.
 
-Related: [Watchlist API](watchlist.md), [Atlas architecture](../architecture.md),
-[Glossary](../../GLOSSARY.md).
+Related: [Watchlist API](watchlist.md), [Atlas architecture](../architecture.md).
 
 ## Purpose
 
