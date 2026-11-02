@@ -7,6 +7,8 @@ Code:
 - `src/core/lib/indicator/store.ts`
 - `src/core/lib/indicator/compile.ts`
 - `src/core/lib/indicator/inject.ts`
+- `src/core/lib/indicator/label-source.ts`
+- `src/core/lib/indicator/label-geometry.ts`
 - `src/core/pages/indicators/Indicators.svelte`
 - `src/core/components/ui/ui.css`
 - `src/main/index.ts`
@@ -201,6 +203,99 @@ the study to a chart. The generated ID is a template default, not Atlas ownershi
 not enforce the format. The user can change the ID, name, or description; doing so after the study is
 on a chart can break the chart's saved layout for that study.
 
+## Labels
+
+Atlas renders text labels that studies emit through the chart's `study_graphics` channel. The
+renderer is study-agnostic: it does not inspect the study ID, and it does not require the study to
+come from an Atlas script. Any main-pane study that emits the `label` carrier is drawn.
+
+### Carrier contract
+
+A study must declare the transparent `label` background style in both metainfo blocks:
+
+```js
+metainfo: {
+  graphics: {
+    backgrounds: { label: { name: "Label" } },
+  },
+  defaults: {
+    graphics: {
+      backgrounds: {
+        label: { color: "rgba(0,0,0,0)", transparency: 100, visible: true },
+      },
+    },
+  },
+}
+```
+
+Both blocks are required. The chart resolves the style from `defaults.graphics`; a missing entry
+leaves the pane unpainted.
+
+At the last bar, the study emits one batch:
+
+```js
+{
+  nonseries: true,
+  type: "study_graphics",
+  data: {
+    graphicsCmds: {
+      erase: [{ action: "all" }],
+      create: {
+        backgrounds: [{ styleId: "label", data: labels }],
+      },
+    },
+  },
+}
+```
+
+A study with plot values returns a composite payload:
+
+```js
+{ type: "composite", data: [[barColor], graphicsPayload] }
+```
+
+`erase` runs before `create`, so every run replaces the previous batch. Drawings are recomputed on
+every run and are never persisted.
+
+### Label fields
+
+| Field       | Default        | Meaning                                                                        |
+| ----------- | -------------- | ------------------------------------------------------------------------------ |
+| `timeMs`    | required       | Anchor time in epoch milliseconds.                                             |
+| `level`     | required       | Anchor price.                                                                  |
+| `text`      | `""`           | Text to draw; empty text skips the label. Multi-line allowed.                  |
+| `style`     | `"label_down"` | `label_down`, `label_up`, `label_left`, `label_right`, `label_center`, `none`. |
+| `size`      | `"auto"`       | `tiny`, `small`, `normal`, `large`, `huge`, `auto`.                            |
+| `color`     | none           | Background pill color; omitted means no pill.                                  |
+| `textColor` | `"#000000"`    | Text color.                                                                    |
+| `align`     | `"center"`     | `left`, `center`, `right`.                                                     |
+| `id`        | —              | Unique within the batch; used by the chart for replacement.                    |
+| `start`     | —              | Carrier time field; set it to `timeMs`.                                        |
+| `stop`      | —              | Carrier time field; set it to `timeMs`.                                        |
+
+`label_upper_left`, `label_lower_left`, `label_upper_right`, and `label_lower_right` are also
+supported as combinations of the vertical and horizontal styles.
+
+`timeMs` and `level` are the only required positioning fields. The carrier's `start` and `stop` are
+rewritten by the chart and are not timestamps; the renderer always positions with `timeMs`.
+
+### Rendering
+
+- The source registers once per chart as the foreground custom source `label`.
+- It draws only on the main-series pane. Labels emitted by studies in separate panes are ignored for
+  now.
+- Positions are resolved with `timeScale().timeToCoordinate(timeMs / 1000)` and the main pane's
+  `priceScale().priceToCoordinate(level)`.
+- The renderer draws in media pixels with the rendering-info pixel ratio.
+- Labels outside the viewport are culled. At most 1000 labels are drawn per frame.
+- Multi-line labels are centered on the anchor; line height follows the text size.
+- The renderer reads each study's graphics container on every frame. An empty or missing container
+  means no data yet; it does not clear anything.
+- A hidden study's labels are skipped.
+
+The renderer attaches from the first ready chart through `onChartWidget`; it does not poll or patch
+the chart's pane views.
+
 ## Lifecycle and edge cases
 
 - Save reloads only the tab where Save was clicked. Other broker tabs pick up the change on their
@@ -228,10 +323,10 @@ shared stylesheet is injected into the chart iframe.
   saved layout while it constructs; a study that is not available from the getter cannot be
   restored. Live registration is not part of the supported widget API. The cost is a reload after
   Save; saving does not add the study to the chart.
-- **Study IDs are user-authored.** Custom label rendering, which needed Atlas-owned IDs, is out of
-  scope. The user owns the metainfo identity; Atlas does not generate, rewrite, or enforce it. A
-  duplicate is skipped and logged. Changing the ID, name, or description after chart use can drop the
-  study from the layout.
+- **Study IDs are user-authored.** The label renderer is study-agnostic, so Atlas does not need to
+  own study IDs. The user owns the metainfo identity; Atlas does not generate, rewrite, or enforce
+  it. A duplicate is skipped and logged. Changing the ID, name, or description after chart use can
+  drop the study from the layout.
 - **Script names are immutable.** The chart's saved layout identifies the study from its metainfo;
   the Atlas display name is the user's stable handle. Renaming would create a second name for an
   indicator that may already be on a chart. A different name requires a new script.
@@ -248,11 +343,16 @@ shared stylesheet is injected into the chart iframe.
   and is out of scope. The chart shows the failed study; the user removes it there.
 - **No automatic add.** The host Indicators dialog is the host surface for adding indicators. Save
   only registers the script.
+- **Labels are study-agnostic.** The renderer reads the `label` carrier from any main-pane study. It
+  does not keep an Atlas study-ID registry or ask the compiler which studies it registered. This
+  lets host or broker studies use the same contract and keeps the renderer independent of the
+  indicator store. The cost is that any study using the `label` style is rendered; the style is an
+  opt-in contract. Separate panes are a later change.
 
 ## Non-goals
 
-- custom label rendering
 - automatic add to a chart
+- labels on separate study panes (the renderer is main-pane only in v1)
 - editor validation, compile results, error badges, or toasts
 - renaming a saved script
 - removing failed studies from a chart
@@ -277,7 +377,10 @@ Unit tests:
 - duplicate study IDs are skipped;
 - disabled scripts are not registered;
 - the host getter is chained and its studies are preserved;
-- the host getter throwing does not prevent Atlas studies from being returned.
+- the host getter throwing does not prevent Atlas studies from being returned;
+- the label source attaches and detaches its custom source;
+- a non-Atlas mock study with the `label` carrier renders;
+- studies in other panes and malformed label entries are skipped.
 
 Chrome checks on `tv.dhan.co`:
 
@@ -288,8 +391,13 @@ Chrome checks on `tv.dhan.co`:
 5. Refresh; the study restores without opening the dialog.
 6. Disable and save; the study disappears from the dialog and shows as a failed study.
 7. Delete and save; the same failed-study behavior, and the script is gone from the page.
-8. Type in the editor; the chart's symbol search does not open. Scroll the editor; the editor
-   scrolls, not the chart.
-9. Check the console for Atlas errors and confirm the host's own indicators still work.
+8. Add a study that emits the `label` carrier; its labels render with the requested text, style,
+   size, color, and alignment.
+9. Zoom and pan; the labels stay anchored to their bars and are culled outside the viewport.
+10. Hide, disable, or remove the study; its labels stop drawing. Confirm the host's own studies and
+    indicators still work.
+11. Type in the editor; the chart's symbol search does not open. Scroll the editor; the editor
+    scrolls, not the chart.
+12. Check the console for Atlas errors and confirm the host's own indicators still work.
 
 Run `pnpm check`, `pnpm test`, and `pnpm build` before the PR.
