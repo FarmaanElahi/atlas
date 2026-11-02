@@ -11,7 +11,7 @@ import {
   upcomingEarnings,
 } from "@atlas/core/lib/earnings/calendar";
 import type { EarningsCalendar, EarningsCacheRecord } from "@atlas/core/lib/earnings/types";
-import { registerBackgroundHandler } from "../router";
+import { registerBackgroundHandler } from "../utils/router";
 
 const ALARM_NAME = "atlas:earnings-refresh";
 const REFRESH_MINUTES = 30;

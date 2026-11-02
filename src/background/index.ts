@@ -1,5 +1,5 @@
 import { installEarnings } from "./earnings";
-import { installBackgroundRouter } from "./router";
+import { installBackgroundRouter } from "./utils/router";
 
 installBackgroundRouter();
 installEarnings();
