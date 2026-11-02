@@ -217,6 +217,7 @@
     <button
       class="atlas-watchlist__row-delete"
       type="button"
+      tabindex="-1"
       title="Delete symbol"
       aria-label={`Delete ${resolved?.name ?? symbol}`}
       onclick={(event) => {

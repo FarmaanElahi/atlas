@@ -1239,8 +1239,7 @@
   transform: translateY(-50%);
 }
 
-.atlas-watchlist__row-wrap:hover .atlas-watchlist__row-delete,
-.atlas-watchlist__row-wrap:focus-within .atlas-watchlist__row-delete {
+.atlas-watchlist__row-wrap:hover .atlas-watchlist__row-delete {
   opacity: 1;
   pointer-events: auto;
 }
