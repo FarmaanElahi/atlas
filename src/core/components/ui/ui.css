@@ -458,6 +458,29 @@
   flex: 0 0 auto;
 }
 
+.atlas-watchlist__dialog {
+  width: min(520px, calc(100vw - 32px));
+  max-height: min(620px, calc(100vh - 32px));
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--atlas-border);
+  border-radius: 8px;
+  background: var(--atlas-bg);
+  color: var(--atlas-fg);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.45);
+}
+
+.atlas-watchlist__dialog::backdrop {
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.atlas-watchlist__dialog-body {
+  max-height: min(620px, calc(100vh - 32px));
+  overflow: auto;
+  padding: 12px;
+}
+
 .atlas-watchlist__panel {
   flex: 0 0 auto;
   padding: 8px;
@@ -548,12 +571,19 @@
   margin-top: 8px;
 }
 
+.atlas-watchlist__result-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
 .atlas-watchlist__result {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  width: 100%;
+  flex: 1 1 auto;
+  min-width: 0;
   min-height: 32px;
   padding: 0 6px;
   border: 0;
@@ -584,6 +614,36 @@
   flex: 0 0 auto;
   color: var(--atlas-muted);
   font-size: 11px;
+}
+
+.atlas-watchlist__result-focus {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--atlas-muted);
+  cursor: pointer;
+}
+
+.atlas-watchlist__result-focus:hover:not(:disabled) {
+  background: var(--atlas-hover);
+  color: var(--atlas-fg);
+}
+
+.atlas-watchlist__result-focus:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.atlas-watchlist__result-focus svg {
+  width: 16px;
+  height: 16px;
 }
 
 .atlas-watchlist__favorites {

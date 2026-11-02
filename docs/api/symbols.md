@@ -58,8 +58,8 @@ the row or show an error state.
 array unchanged. Callers should use the result `ticker` (falling back to
 `symbol`) as the watchlist host symbol ID when adding a result to a list.
 
-Search has no Atlas-side debounce, cache, or request queue; the UI decides when to
-search.
+Search has no Atlas-side debounce, cache, or request queue; the add-symbol UI
+debounces autocomplete input.
 
 ## Caching
 

@@ -71,8 +71,11 @@ removeSymbol(symbol): Promise<boolean>;
 - Adding appends the host symbol ID; duplicates return `false`.
 - Removing removes the symbol; missing symbols return `false`.
 - Combo active lists reject both operations.
-- The plus button in the watchlist header searches symbols and adds the selected
-  result to the current active list.
+- The plus button opens a native modal dialog centered over the chart.
+- Search is autocomplete and debounced in the UI.
+- Each result has a crosshair focus action. Focus ensures the symbol exists in
+  the active list, closes the dialog, expands sections as needed, and scrolls and
+  focuses that row. Adding a result appends it and reloads the page.
 - The plus button is disabled with a read-only explanation when the active list
   is a combo.
 

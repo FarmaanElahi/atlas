@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
   import {
     DEFAULT_WATCHLIST_SETTINGS,
@@ -176,6 +176,30 @@
     addOpen = false;
   }
 
+  async function focusSymbol(symbol: string): Promise<void> {
+    const watchlist = api();
+    if (!watchlist) throw new Error("Watchlist API is not available.");
+
+    const listId = await watchlist.getActiveListId();
+    if (!listId) throw new Error("No active watchlist.");
+
+    const symbols = await watchlist.getList(listId);
+    if (!symbols?.includes(symbol)) {
+      await watchlist.addSymbol(symbol);
+    }
+
+    addOpen = false;
+    collapsedByList.delete(listId);
+    await loadPage();
+    await tick();
+
+    const row = [...root.querySelectorAll<HTMLButtonElement>(".atlas-watchlist__row")].find(
+      (item) => item.dataset.symbol === symbol,
+    );
+    row?.scrollIntoView({ block: "center" });
+    row?.focus();
+  }
+
   async function loadFavorites(): Promise<void> {
     const watchlist = api();
     if (!watchlist) return;
@@ -328,7 +352,11 @@
   />
 
   {#if addOpen}
-    <WatchlistAddSymbol onAdded={() => void loadPage()} onClose={() => (addOpen = false)} />
+    <WatchlistAddSymbol
+      onAdded={() => void loadPage()}
+      onFocus={focusSymbol}
+      onClose={() => (addOpen = false)}
+    />
   {/if}
 
   {#if settingsOpen}

@@ -4,35 +4,62 @@
 
   interface Props {
     onAdded: () => void;
+    onFocus: (symbol: string) => Promise<void>;
     onClose: () => void;
   }
 
-  let { onAdded, onClose }: Props = $props();
+  let { onAdded, onFocus, onClose }: Props = $props();
 
+  let dialog = $state<HTMLDialogElement>();
   let input = $state<HTMLInputElement>();
   let query = $state("");
   let results = $state<SearchSymbolResultItem[]>([]);
   let searching = $state(false);
   let adding = $state<string | null>(null);
+  let focusing = $state<string | null>(null);
   let error = $state("");
   let searched = $state(false);
+  let searchTimer: ReturnType<typeof setTimeout> | undefined;
+  let searchGeneration = 0;
 
   onMount(() => {
+    dialog?.showModal();
     input?.focus();
-    const document = input?.ownerDocument;
-    if (!document) return;
 
-    const onKeydown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+    return () => {
+      if (searchTimer) clearTimeout(searchTimer);
     };
-    document.addEventListener("keydown", onKeydown);
-    return () => document.removeEventListener("keydown", onKeydown);
   });
 
-  async function search(event: SubmitEvent): Promise<void> {
-    event.preventDefault();
+  function onInput(event: Event): void {
+    query = (event.currentTarget as HTMLInputElement).value;
+    scheduleSearch();
+  }
+
+  function scheduleSearch(): void {
+    searchGeneration += 1;
+    if (searchTimer) clearTimeout(searchTimer);
+
     const value = query.trim();
+    if (!value) {
+      results = [];
+      error = "";
+      searched = false;
+      searching = false;
+      return;
+    }
+
+    // Autocomplete is intentionally debounced; this is a one-shot timer.
+    searchTimer = setTimeout(() => void runSearch(value), 250);
+  }
+
+  async function runSearch(value = query.trim()): Promise<void> {
     if (!value) return;
+
+    if (searchTimer) {
+      clearTimeout(searchTimer);
+      searchTimer = undefined;
+    }
 
     const symbols = window.atlasSymbols;
     if (!symbols) {
@@ -40,17 +67,21 @@
       return;
     }
 
+    const generation = ++searchGeneration;
     searching = true;
     error = "";
     searched = true;
 
     try {
-      results = await symbols.search(value);
+      const next = await symbols.search(value);
+      if (generation !== searchGeneration) return;
+      results = next;
     } catch (reason) {
+      if (generation !== searchGeneration) return;
       results = [];
       error = reason instanceof Error ? reason.message : "Could not search symbols.";
     } finally {
-      searching = false;
+      if (generation === searchGeneration) searching = false;
     }
   }
 
@@ -72,7 +103,7 @@
       }
 
       onAdded();
-      onClose();
+      closeDialog();
     } catch (reason) {
       error = reason instanceof Error ? reason.message : "Could not add the symbol.";
     } finally {
@@ -80,62 +111,116 @@
     }
   }
 
+  async function focus(result: SearchSymbolResultItem): Promise<void> {
+    const symbol = result.ticker ?? result.symbol;
+    focusing = symbol;
+
+    try {
+      await onFocus(symbol);
+    } catch (reason) {
+      error = reason instanceof Error ? reason.message : "Could not focus the symbol.";
+    } finally {
+      focusing = null;
+    }
+  }
+
+  function closeDialog(): void {
+    dialog?.close();
+    onClose();
+  }
+
   function label(result: SearchSymbolResultItem): string {
     return result.name ?? result.full_name ?? result.symbol;
   }
 </script>
 
-<div class="atlas-watchlist__panel" role="dialog" aria-label="Add symbol">
-  <div class="atlas-watchlist__panel-header">
-    <span>Add symbol</span>
-    <button
-      class="atlas-watchlist__panel-close"
-      type="button"
-      aria-label="Close add symbol"
-      onclick={onClose}
-    >
-      ×
-    </button>
-  </div>
-
-  <form class="atlas-watchlist__search" onsubmit={search}>
-    <input
-      class="atlas-input"
-      bind:this={input}
-      bind:value={query}
-      type="search"
-      placeholder="Search symbols"
-      aria-label="Search symbols"
-    />
-    <button class="atlas-watchlist__search-button" type="submit" disabled={searching}>
-      {searching ? "Searching…" : "Search"}
-    </button>
-  </form>
-
-  {#if error}
-    <div class="atlas-watchlist__panel-error">{error}</div>
-  {:else if searching}
-    <div class="atlas-watchlist__panel-state">Searching…</div>
-  {:else if searched && results.length === 0}
-    <div class="atlas-watchlist__panel-state">No matching symbols.</div>
-  {/if}
-
-  {#if results.length}
-    <div class="atlas-watchlist__results">
-      {#each results.slice(0, 30) as result (result.ticker ?? result.symbol)}
-        <button
-          class="atlas-watchlist__result"
-          type="button"
-          disabled={adding !== null}
-          onclick={() => void add(result)}
-        >
-          <span class="atlas-watchlist__result-name">{label(result)}</span>
-          <span class="atlas-watchlist__result-meta">
-            {result.exchange ?? ""}
-            {#if adding === (result.ticker ?? result.symbol)}· Adding…{/if}
-          </span>
-        </button>
-      {/each}
+<dialog
+  class="atlas-watchlist__dialog"
+  bind:this={dialog}
+  oncancel={(event) => {
+    event.preventDefault();
+    closeDialog();
+  }}
+>
+  <div class="atlas-watchlist__dialog-body">
+    <div class="atlas-watchlist__panel-header">
+      <span>Add symbol</span>
+      <button
+        class="atlas-watchlist__panel-close"
+        type="button"
+        aria-label="Close add symbol"
+        onclick={closeDialog}
+      >
+        ×
+      </button>
     </div>
-  {/if}
-</div>
+
+    <form
+      class="atlas-watchlist__search"
+      onsubmit={(event) => {
+        event.preventDefault();
+        void runSearch();
+      }}
+    >
+      <input
+        class="atlas-input"
+        bind:this={input}
+        value={query}
+        oninput={onInput}
+        type="search"
+        placeholder="Search symbols"
+        aria-label="Search symbols"
+        autocomplete="off"
+      />
+    </form>
+
+    {#if error}
+      <div class="atlas-watchlist__panel-error">{error}</div>
+    {:else if searching}
+      <div class="atlas-watchlist__panel-state">Searching…</div>
+    {:else if searched && results.length === 0}
+      <div class="atlas-watchlist__panel-state">No matching symbols.</div>
+    {/if}
+
+    {#if results.length}
+      <div class="atlas-watchlist__results">
+        {#each results.slice(0, 30) as result (result.ticker ?? result.symbol)}
+          <div class="atlas-watchlist__result-row">
+            <button
+              class="atlas-watchlist__result"
+              type="button"
+              disabled={adding !== null || focusing !== null}
+              onclick={() => void add(result)}
+            >
+              <span class="atlas-watchlist__result-name">{label(result)}</span>
+              <span class="atlas-watchlist__result-meta">
+                {result.exchange ?? ""}
+                {#if adding === (result.ticker ?? result.symbol)}· Adding…{/if}
+              </span>
+            </button>
+            <button
+              class="atlas-watchlist__result-focus"
+              type="button"
+              title="Focus in watchlist"
+              aria-label={`Focus ${label(result)} in watchlist`}
+              disabled={adding !== null || focusing !== null}
+              onclick={() => void focus(result)}
+            >
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <circle cx="8" cy="8" r="2.6" fill="none" stroke="currentColor" stroke-width="1.2"
+                ></circle>
+                <path
+                  d="M8 1.5v3M8 11.5v3M1.5 8h3M11.5 8h3"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.2"
+                  stroke-linecap="round"
+                ></path>
+              </svg>
+            </button>
+          </div>
+        {/each}
+      </div>
+    {/if}
+  </div>
+</dialog>
