@@ -234,14 +234,7 @@
     </div>
 
     <div class="atlas-watchlist__columns" role="row">
-      <span
-        class="atlas-watchlist__column"
-        role="columnheader"
-        tabindex="-1"
-        data-column="symbol"
-        onpointerenter={() => setBoundary(visibleColumns.length ? "symbol" : null)}
-        onpointerleave={() => setBoundary(null)}
-      >
+      <span class="atlas-watchlist__column" role="columnheader" tabindex="-1" data-column="symbol">
         Symbol
         {#if visibleColumns.length}
           <button
@@ -262,13 +255,6 @@
           tabindex="-1"
           data-column={column.key}
           title={column.title}
-          onpointerenter={() =>
-            setBoundary(
-              visibleColumns.length > index + 1
-                ? column.key
-                : (visibleColumns[index - 1]?.key ?? null),
-            )}
-          onpointerleave={() => setBoundary(null)}
         >
           {column.label}
           {#if visibleColumns.length > index + 1}

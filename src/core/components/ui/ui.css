@@ -1297,7 +1297,7 @@
   right: -3px;
   bottom: 0;
   width: 1px;
-  background: transparent;
+  background: color-mix(in srgb, var(--atlas-fg) 10%, transparent);
 }
 
 .atlas-watchlist__grid-line.is-active {
@@ -1433,7 +1433,7 @@
   height: 30px;
   padding: 0 6px 0 20px;
   border: 0;
-  border-bottom: 1px solid color-mix(in srgb, var(--atlas-fg) 16%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--atlas-fg) 8%, transparent);
   border-left: 2px solid transparent;
   background: transparent;
   color: var(--atlas-fg);
@@ -1626,15 +1626,6 @@
   font-weight: 400;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.atlas-watchlist__symbol-dot {
-  width: 3px;
-  height: 3px;
-  flex: 0 0 3px;
-  margin-left: -3px;
-  border-radius: 50%;
-  background: var(--atlas-muted);
 }
 
 .atlas-watchlist__section {
