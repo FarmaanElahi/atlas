@@ -433,6 +433,50 @@ describe("Watchlist page", () => {
     expect(root.querySelector(".atlas-watchlist__columns")?.textContent).not.toContain("Last");
   });
 
+  it("keeps existing rows resolved when another symbol is added", async () => {
+    const resolve = vi.fn(async (symbol: string) => ({
+      ...resolved(symbol),
+      name: `Name ${symbol}`,
+      ticker: `T:${symbol}`,
+    }));
+    const subscribe = vi.fn((ticker: string, listener: (quote: QuoteData) => void) => {
+      void ticker;
+      void listener;
+      return vi.fn();
+    });
+    const root = await render({ aSymbols: ["A"], resolve, quotes: { subscribe } });
+    await vi.waitFor(() => {
+      expect(resolve).toHaveBeenCalledWith("A");
+      expect(subscribe).toHaveBeenCalledWith("T:A", expect.any(Function));
+      expect(root.textContent).toContain("Name A");
+    });
+
+    const search = vi.fn(async () => [{ symbol: "B", ticker: "B", name: "B" }]);
+    (window.atlasSymbols as unknown as { search: typeof search }).search = search;
+
+    root.querySelector<HTMLButtonElement>('[aria-label="Add symbol"]')?.click();
+    await vi.waitFor(() => {
+      expect(root.querySelector("dialog.atlas-watchlist__dialog")).not.toBeNull();
+    });
+    const dialog = root.querySelector<HTMLDialogElement>("dialog.atlas-watchlist__dialog");
+    const input = dialog?.querySelector<HTMLInputElement>('input[type="search"]');
+    if (!input) throw new Error("Add symbol search input missing");
+    input.value = "B";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+
+    await vi.waitFor(() => {
+      expect(dialog?.querySelector(".atlas-watchlist__result-add")).not.toBeNull();
+    });
+    dialog?.querySelector<HTMLButtonElement>(".atlas-watchlist__result-add")?.click();
+
+    await vi.waitFor(() => {
+      expect(root.querySelectorAll(".atlas-watchlist__row")).toHaveLength(2);
+      expect(subscribe).toHaveBeenCalledWith("T:B", expect.any(Function));
+    });
+    expect(resolve.mock.calls.filter(([symbol]) => symbol === "A")).toHaveLength(1);
+    expect(subscribe.mock.calls.filter(([ticker]) => ticker === "T:A")).toHaveLength(1);
+  });
+
   it("shows the quote columns in the header", async () => {
     const root = await render();
     await vi.waitFor(() => {

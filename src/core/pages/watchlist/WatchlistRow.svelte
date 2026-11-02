@@ -30,28 +30,31 @@
   let resolved = $state<SymbolInfo | null>(null);
   let quote = $state<QuoteData | null>(null);
   let logoFailed = $state(false);
+  let requestedSymbol: string | null = null;
+  let resolveGeneration = 0;
 
   $effect(() => {
     const current = symbol;
-    resolved = null;
-    logoFailed = false;
-
-    let cancelled = false;
     const symbolsApi = window.atlasSymbols;
     if (!symbolsApi) return;
+
+    // Parent list updates can re-run this effect with the same symbol. Keep the
+    // resolved row stable instead of flashing the raw symbol again.
+    if (requestedSymbol === current) return;
+
+    requestedSymbol = current;
+    const generation = ++resolveGeneration;
+    resolved = null;
+    logoFailed = false;
 
     void symbolsApi
       .resolve(current)
       .then((result) => {
-        if (!cancelled) resolved = result;
+        if (generation === resolveGeneration) resolved = result;
       })
       .catch(() => {
-        if (!cancelled) resolved = null;
+        if (generation === resolveGeneration) resolved = null;
       });
-
-    return () => {
-      cancelled = true;
-    };
   });
 
   $effect(() => {
