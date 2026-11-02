@@ -12,6 +12,7 @@
 
   let color = $state<ColorName | null>(null);
   let paletteOpen = $state(false);
+  let contextMenu = $state(false);
   let busy = $state(false);
   let ribbon = $state<HTMLButtonElement>();
   let palette = $state<HTMLDivElement>();
@@ -19,6 +20,7 @@
   let paletteTop = $state(0);
 
   let title = $derived(color ? `Remove ${color} color` : "Set symbol color");
+  let shortName = $derived(symbol.split(":").at(-1)?.trim() || symbol);
 
   $effect(() => {
     const current = symbol;
@@ -27,6 +29,7 @@
     let generation = 0;
     color = null;
     paletteOpen = false;
+    contextMenu = false;
 
     if (!watchlist) return;
 
@@ -66,10 +69,13 @@
       const target = event.target as Node | null;
       if (ribbon?.contains(target) || palette?.contains(target)) return;
       paletteOpen = false;
+      contextMenu = false;
     };
 
     const onKeydown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") paletteOpen = false;
+      if (event.key !== "Escape") return;
+      paletteOpen = false;
+      contextMenu = false;
     };
 
     document.addEventListener("pointerdown", onPointerDown);
@@ -91,6 +97,7 @@
       await watchlist.setLastColor(next);
       color = next;
       paletteOpen = false;
+      contextMenu = false;
     } catch (error) {
       console.warn("[atlas:watchlist] Could not set symbol color", error);
     } finally {
@@ -121,25 +128,26 @@
     try {
       const last = await watchlist.getLastColor();
       if (last) await applyColor(last);
-      else openPalette();
+      else openPalette(false);
     } catch (error) {
       console.warn("[atlas:watchlist] Could not read the last color", error);
-      openPalette();
+      openPalette(false);
     }
   }
 
   function onRibbonContextMenu(event: MouseEvent): void {
     event.preventDefault();
     event.stopPropagation();
-    openPalette();
+    openPalette(true);
   }
 
-  function openPalette(): void {
+  function openPalette(explicit: boolean): void {
     if (!ribbon) return;
 
+    contextMenu = explicit;
     const rect = ribbon.getBoundingClientRect();
-    paletteLeft = Math.max(4, Math.min(rect.right + 6, window.innerWidth - 180));
-    paletteTop = Math.max(4, Math.min(rect.top - 4, window.innerHeight - 230));
+    paletteLeft = Math.max(4, Math.min(rect.right + 8, window.innerWidth - 276));
+    paletteTop = Math.max(4, Math.min(rect.top - 6, window.innerHeight - (explicit ? 104 : 60)));
     paletteOpen = true;
   }
 </script>
@@ -162,23 +170,34 @@
   {#if paletteOpen}
     <div
       class="atlas-symbol-color-ribbon__palette"
+      class:is-context={contextMenu}
       role="menu"
       aria-label="Symbol color"
       bind:this={palette}
       style:left={`${paletteLeft}px`}
       style:top={`${paletteTop}px`}
     >
-      {#each COLOR_NAMES as name (name)}
-        <button
-          class="atlas-symbol-color-ribbon__choice"
-          type="button"
-          role="menuitem"
-          onclick={() => void applyColor(name)}
-        >
-          <span class="atlas-symbol-color-ribbon__swatch" style:background={COLOR_HEX[name]}></span>
-          <span>{name}</span>
-        </button>
-      {/each}
+      {#if contextMenu}
+        <div class="atlas-symbol-color-ribbon__header">Flag/Unflag {shortName}</div>
+      {/if}
+
+      <div class="atlas-symbol-color-ribbon__swatches">
+        {#each COLOR_NAMES as name (name)}
+          <button
+            class="atlas-symbol-color-ribbon__choice"
+            class:is-selected={color === name}
+            type="button"
+            role="menuitemradio"
+            aria-checked={color === name}
+            aria-label={`${name} color`}
+            title={name}
+            onclick={() => void applyColor(name)}
+          >
+            <span class="atlas-symbol-color-ribbon__swatch" style:background={COLOR_HEX[name]}
+            ></span>
+          </button>
+        {/each}
+      </div>
     </div>
   {/if}
 </div>

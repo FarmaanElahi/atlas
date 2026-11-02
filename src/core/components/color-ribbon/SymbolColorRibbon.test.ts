@@ -69,7 +69,7 @@ describe("SymbolColorRibbon", () => {
     });
   });
 
-  it("opens the explicit palette on right click", async () => {
+  it("opens the context palette on right click", async () => {
     const api = createApi(null, null);
     const button = render(api);
     await tick();
@@ -77,9 +77,23 @@ describe("SymbolColorRibbon", () => {
     button.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
     await tick();
 
-    const choices = target?.querySelectorAll(".atlas-symbol-color-ribbon__choice");
-    expect(choices).toHaveLength(7);
+    expect(target?.querySelector(".atlas-symbol-color-ribbon__header")?.textContent).toBe(
+      "Flag/Unflag TCS",
+    );
+    expect(target?.querySelectorAll(".atlas-symbol-color-ribbon__choice")).toHaveLength(7);
     expect(target?.querySelector(".atlas-symbol-color-ribbon__palette")).not.toBeNull();
+  });
+
+  it("shows only the color row from an uncolored left click", async () => {
+    const api = createApi(null, null);
+    const button = render(api);
+
+    button.click();
+
+    await vi.waitFor(() => {
+      expect(target?.querySelectorAll(".atlas-symbol-color-ribbon__choice")).toHaveLength(7);
+    });
+    expect(target?.querySelector(".atlas-symbol-color-ribbon__header")).toBeNull();
   });
 
   it("removes a color when clicking a colored ribbon", async () => {
