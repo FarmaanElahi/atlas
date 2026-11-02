@@ -10,6 +10,11 @@
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
     "noEmit": true,
+    "baseUrl": ".",
+    "paths": {
+      "@atlas/core/*": ["src/core/*"],
+      "@atlas/types/*": ["types/*"]
+    },
     "lib": ["ES2022", "DOM", "DOM.Iterable"]
   },
   "include": ["src", "types"]

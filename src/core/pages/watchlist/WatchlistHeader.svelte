@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import type { WatchList } from "../../lib/watchlist/watchlist";
+  import type { WatchList } from "@atlas/core/lib/watchlist/watchlist";
 
   interface Props {
     title: string;

@@ -1,11 +1,11 @@
-import { pages } from "../../pages";
+import { pages } from "@atlas/core/pages";
 import { installFindWidgetBar } from "./find-widget-bar";
 import type {
   ChartWidget,
   HostWidgetBar,
   HostWidgetBarLayout,
   HostWidgetBarPage,
-} from "../../../../types/chart";
+} from "@atlas/types/chart";
 
 export type AtlasTheme = "light" | "dark";
 

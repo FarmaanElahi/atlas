@@ -1,4 +1,4 @@
-import type { ChartWidget, Datafeed, SymbolInfo } from "../../../../types/chart";
+import type { ChartWidget, Datafeed, SymbolInfo } from "@atlas/types/chart";
 
 /** Host datafeed proxy exposed at `window.atlasSymbols`. */
 export class SymbolsApi {

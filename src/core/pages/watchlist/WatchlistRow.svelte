@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { SymbolInfo } from "../../../../types/chart";
+  import type { SymbolInfo } from "@atlas/types/chart";
 
   interface Props {
     symbol: string;

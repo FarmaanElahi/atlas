@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { ChartWidget } from "../../../../types/chart";
+import type { ChartWidget } from "@atlas/types/chart";
 import { WatchList } from "./watchlist";
 
 function widget(host: ReturnType<typeof createHost>) {

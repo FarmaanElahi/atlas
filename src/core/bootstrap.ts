@@ -1,8 +1,8 @@
-import { installFindWidgetBarDiscovery } from "./components/widget-bar/find-widget-bar";
-import { WidgetBar } from "./components/widget-bar/widgetbar";
-import { onChartWidget, installTradingViewCapture } from "./patch/tradingview";
-import { SymbolsApi } from "./lib/symbols/symbols";
-import { WatchList } from "./lib/watchlist/watchlist";
+import { installFindWidgetBarDiscovery } from "@atlas/core/components/widget-bar/find-widget-bar";
+import { WidgetBar } from "@atlas/core/components/widget-bar/widgetbar";
+import { onChartWidget, installTradingViewCapture } from "@atlas/core/patch/tradingview";
+import { SymbolsApi } from "@atlas/core/lib/symbols/symbols";
+import { WatchList } from "@atlas/core/lib/watchlist/watchlist";
 
 installTradingViewCapture();
 

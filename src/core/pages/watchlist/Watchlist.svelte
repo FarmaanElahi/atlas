@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
-  import type { WatchList } from "../../lib/watchlist/watchlist";
+  import type { WatchList } from "@atlas/core/lib/watchlist/watchlist";
   import WatchlistHeader from "./WatchlistHeader.svelte";
   import WatchlistTable from "./WatchlistTable.svelte";
   import type { WatchlistRow, WatchlistStatus } from "./types";

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ChartWidget, HostWidgetBarLayout, HostWidgetBarPage } from "../../../../types/chart";
+import type { ChartWidget, HostWidgetBarLayout, HostWidgetBarPage } from "@atlas/types/chart";
 import type { MountContext, WidgetDefinition } from "./widgetbar";
 import { installFindWidgetBarDiscovery } from "./find-widget-bar";
 

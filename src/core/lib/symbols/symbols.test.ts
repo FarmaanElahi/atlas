@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { ChartWidget, Datafeed, SymbolInfo } from "../../../../types/chart";
+import type { ChartWidget, Datafeed, SymbolInfo } from "@atlas/types/chart";
 import { SymbolsApi } from "./symbols";
 
 function widget(datafeed: Datafeed) {

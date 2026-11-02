@@ -1,4 +1,4 @@
-import type { ChartWidget, HostWatchlist } from "../../../../types/chart";
+import type { ChartWidget, HostWatchlist } from "@atlas/types/chart";
 
 /** Host-read API exposed at `window.atlasWatchlist` once the chart is ready. */
 export class WatchList {

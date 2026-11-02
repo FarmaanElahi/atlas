@@ -1,7 +1,7 @@
 import { mount } from "svelte";
 import type { Component } from "svelte";
-import type { WidgetDefinition } from "../components/widget-bar/widgetbar";
-import { applyTheme, ensureStyles } from "../components/ui/styles";
+import type { WidgetDefinition } from "@atlas/core/components/widget-bar/widgetbar";
+import { applyTheme, ensureStyles } from "@atlas/core/components/ui/styles";
 import Earnings from "./earnings/Earnings.svelte";
 import { EARNINGS_ICON, PINE_JS_ICON, SCANNER_ICON, WATCHLIST_ICON } from "./icons";
 import PineJs from "./pine-js/PineJs.svelte";

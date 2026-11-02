@@ -1,8 +1,8 @@
 import { mount, tick, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ChartWidget } from "../../../../types/chart";
-import type { SymbolsApi } from "../../lib/symbols/symbols";
-import type { WatchList } from "../../lib/watchlist/watchlist";
+import type { ChartWidget } from "@atlas/types/chart";
+import type { SymbolsApi } from "@atlas/core/lib/symbols/symbols";
+import type { WatchList } from "@atlas/core/lib/watchlist/watchlist";
 import Watchlist from "./Watchlist.svelte";
 
 type Component = ReturnType<typeof mount>;

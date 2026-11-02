@@ -1,4 +1,4 @@
-import type { ChartWidget, TradingViewNamespace, WidgetConstructor } from "../../../types/chart";
+import type { ChartWidget, TradingViewNamespace, WidgetConstructor } from "@atlas/types/chart";
 
 const wrapped = new WeakSet<object>();
 const beforeConstruct = new Set<(options: unknown) => void>();

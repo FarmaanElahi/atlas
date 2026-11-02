@@ -3,6 +3,11 @@ import path from "node:path";
 import { build, defineConfig, type Plugin } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 
+const atlasAliases = {
+  "@atlas/core": path.resolve(import.meta.dirname, "src/core"),
+  "@atlas/types": path.resolve(import.meta.dirname, "types"),
+};
+
 function watchDir(context: { addWatchFile(id: string): void }, dir: string) {
   for (const file of readdirSync(dir, { recursive: true })) {
     const name = String(file);
@@ -24,6 +29,7 @@ function mainWorld(dev: boolean, outDir: string): Plugin {
         mode: dev ? "development" : "production",
         publicDir: false,
         plugins: [svelte()],
+        resolve: { alias: atlasAliases },
         build: {
           outDir,
           emptyOutDir: false,
@@ -59,6 +65,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [mainWorld(dev, outDir), manifestName(dev, outDir)],
+    resolve: { alias: atlasAliases },
     build: {
       outDir,
       emptyOutDir: true,
