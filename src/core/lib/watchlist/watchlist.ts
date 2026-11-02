@@ -42,15 +42,6 @@ export class Watchlist {
     return this.snapshotFor(listId, host, lists);
   }
 
-  async getPageData() {
-    const host = await this.hostWatchlist;
-    const lists = this.hostLists(host);
-    const activeId = activeIdOf(host);
-    const snapshot = activeId ? this.snapshotFor(activeId, host, lists) : null;
-
-    return { lists, activeId, snapshot };
-  }
-
   async setActiveList(id: string) {
     const host = await this.hostWatchlist;
     host?.setActiveList(id);

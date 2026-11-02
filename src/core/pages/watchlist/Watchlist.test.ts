@@ -23,11 +23,6 @@ function createApi(aSymbols = ["###Section", "A"]) {
   let active = "a";
 
   const api = {
-    getPageData: vi.fn(async () => ({
-      lists,
-      activeId: active,
-      snapshot: snapshots[active] ?? null,
-    })),
     getAllLists: vi.fn(async () => lists),
     getActiveListId: vi.fn(async () => active),
     setActiveList: vi.fn(async (id: string) => {
@@ -254,7 +249,7 @@ describe("Watchlist page", () => {
     const stale = new Promise<never>((_resolve, reject) => {
       rejectStale = reject;
     });
-    (window.atlasWatchlist as any).getPageData.mockReturnValueOnce(stale);
+    (window.atlasWatchlist as any).getList.mockReturnValueOnce(stale);
 
     const items = await openMenu(root);
     items[1]?.click();

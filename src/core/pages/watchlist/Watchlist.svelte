@@ -113,19 +113,21 @@
     if (!snapshot) loading = true;
 
     try {
-      const data = await watchlist.getPageData();
+      const nextLists = await watchlist.getAllLists();
+      const nextActiveId = await watchlist.getActiveListId();
+      const nextSnapshot = nextActiveId ? await watchlist.getList(nextActiveId) : null;
       if (gen !== generation) return;
 
-      if (expectedId && data.activeId !== expectedId) {
+      if (expectedId && nextActiveId !== expectedId) {
         loading = false;
         error = "The host did not switch watchlists.";
         return;
       }
 
       error = "";
-      lists = data.lists;
-      activeId = data.activeId;
-      snapshot = data.snapshot;
+      lists = nextLists;
+      activeId = nextActiveId;
+      snapshot = nextSnapshot;
       activeSymbol = readChartSymbol();
       loading = false;
     } catch (reason) {

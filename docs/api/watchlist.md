@@ -33,7 +33,6 @@ The API is a `Watchlist` class instance at `window.atlasWatchlist`.
 | ------------------- | -------------------------------------------------------------------------------------------------------------- |
 | `getAllLists()`     | Every host list as a map keyed by list ID string: `{ id, title }`.                                             |
 | `getList(id?)`      | A list snapshot, or `null` if the list does not exist. Omit `id` for the host active list.                     |
-| `getPageData()`     | `{ lists, activeId, snapshot }` in one host pass: one `getAllLists`, one `getActiveListId`, one `getList`.     |
 | `getActiveListId()` | The host's active list ID as a string, or `null`. It may be a host system list that is not in `getAllLists()`. |
 | `setActiveList(id)` | Set the host's active list. The caller re-reads `getPageData()` to confirm the host accepted the switch.       |
 

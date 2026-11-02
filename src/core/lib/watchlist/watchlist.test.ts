@@ -75,30 +75,15 @@ describe("Watchlist", () => {
     expect(active?.symbols).toEqual(["NSE:RELIANCE", "###Index", "NSE:NIFTY 50"]);
   });
 
-  it("reads the page with one host pass", async () => {
-    const host = createHost();
-    const watchlist = new Watchlist();
-    trigger({ watchList: async () => host });
-
-    const data = await watchlist.getPageData();
-
-    expect(host.getAllLists).toHaveBeenCalledTimes(1);
-    expect(host.getActiveListId).toHaveBeenCalledTimes(1);
-    expect(host.getList).toHaveBeenCalledTimes(1);
-    expect(data.activeId).toBe("default");
-    expect(data.snapshot?.symbols).toHaveLength(3);
-  });
-
   it("does not substitute the first list when the host active id is outside the map", async () => {
     const host = createHost();
     host.getActiveListId.mockReturnValue("hot");
     const watchlist = new Watchlist();
     trigger({ watchList: async () => host });
 
-    expect(await watchlist.getActiveListId()).toBe("hot");
-    const data = await watchlist.getPageData();
-    expect(data.activeId).toBe("hot");
-    expect(data.snapshot).toBeNull();
+    const activeId = await watchlist.getActiveListId();
+    expect(activeId).toBe("hot");
+    expect(await watchlist.getList(activeId ?? undefined)).toBeNull();
   });
 
   it("returns null for an unknown list", async () => {
