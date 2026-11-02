@@ -360,6 +360,23 @@ export class WatchList {
     return true;
   }
 
+  async removeSymbolFromList(listId: string, symbol: string): Promise<boolean> {
+    const combos = await this.loadCombos();
+    if (combos[listId]) throw new Error("Combo lists are read-only.");
+
+    const host = await this.hostWatchlist;
+    if (!host) throw new Error("Host watchlist is unavailable.");
+
+    const symbols = host.getList(listId) ?? [];
+    if (!symbols.includes(symbol)) return false;
+
+    host.updateList(
+      listId,
+      symbols.filter((item) => item !== symbol),
+    );
+    return true;
+  }
+
   async removeSymbol(symbol: string): Promise<boolean> {
     const listId = await this.activeHostListId();
     const host = await this.hostWatchlist;

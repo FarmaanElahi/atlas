@@ -166,12 +166,17 @@ are read-only, like existing combos.
 
 ## Symbol context menu
 
-Right-clicking a symbol row opens a menu with:
+Right-clicking a symbol row opens a TradingView-style menu with:
 
-- `Flag` submenu: choose or remove a symbol color.
-- `Add to a watch list` submenu: every host list, with a tick for lists already
-  containing the symbol. Selecting a list adds the symbol there.
-- `Delete`: removes the symbol from the active list.
+- `Flag/Unflag SYMBOL` followed by the seven color swatches. The current color
+  has a ring.
+- `Unflag SYMBOL`: clears the current color.
+- `Add SYMBOL to watchlist`: opens a flyout with every host list as a checkbox,
+  `Focus`, and `Create new list…`. Checking adds the symbol; unchecking removes
+  it. `Create new list…` creates a new list containing the symbol and switches
+  to it.
+- `Delete SYMBOL`: removes the symbol from the active list.
+- `Add symbol`: opens the add-symbol dialog.
 
 The context menu is not available on read-only combos.
 

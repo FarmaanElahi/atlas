@@ -28,6 +28,7 @@
   let overflowOpen = $state(false);
   let createListOpen = $state(false);
   let createComboOpen = $state(false);
+  let createListSymbol: string | null = null;
   let activeSymbol = $state<string | null>(null);
   let favorites = $state<string[]>([]);
   let settings = $state<WatchlistSettings>(DEFAULT_WATCHLIST_SETTINGS);
@@ -221,7 +222,8 @@
     }
   }
 
-  function openCreateList(): void {
+  function openCreateList(symbol?: string): void {
+    createListSymbol = symbol ?? null;
     overflowOpen = false;
     menuOpen = false;
     addOpen = false;
@@ -243,9 +245,12 @@
     const watchlist = api();
     if (!watchlist) throw new Error("Watchlist API is not available.");
 
-    const created = await watchlist.createList(title);
+    const created = createListSymbol
+      ? await watchlist.createList(title, [createListSymbol])
+      : await watchlist.createList(title);
     if (!created) throw new Error("Could not create the watchlist.");
 
+    createListSymbol = null;
     await watchlist.setActiveList(created.id);
     await loadPage(created.id);
   }
@@ -307,6 +312,29 @@
     }
   }
 
+  async function removeSymbolFromList(listId: string, symbol: string): Promise<void> {
+    const watchlist = api();
+    if (!watchlist) throw new Error("Watchlist API is not available.");
+
+    try {
+      await watchlist.removeSymbolFromList(listId, symbol);
+
+      const target = lists[listId];
+      const nextSymbols = await watchlist.getList(listId);
+      if (target && nextSymbols) {
+        lists = {
+          ...lists,
+          [listId]: { ...target, symbols: nextSymbols },
+        };
+      }
+
+      if (listId === activeId) symbols = nextSymbols ?? [];
+    } catch (error) {
+      console.warn("[atlas:watchlist] Could not remove symbol from list", error);
+      throw error;
+    }
+  }
+
   function openContextMenu(event: MouseEvent, symbol: string): void {
     event.preventDefault();
     event.stopPropagation();
@@ -322,6 +350,19 @@
   function addContextSymbolToList(listId: string): Promise<void> {
     if (!contextMenu) return Promise.resolve();
     return addSymbolToList(listId, contextMenu.symbol);
+  }
+
+  function removeContextSymbolFromList(listId: string): Promise<void> {
+    if (!contextMenu) return Promise.resolve();
+    return removeSymbolFromList(listId, contextMenu.symbol);
+  }
+
+  function focusContextSymbol(): void {
+    if (contextMenu) void selectSymbol(contextMenu.symbol);
+  }
+
+  function createListFromContext(): void {
+    if (contextMenu) openCreateList(contextMenu.symbol);
   }
 
   function deleteContextSymbol(): void {
@@ -532,7 +573,7 @@
     onSelect={switchList}
     onToggleFavorite={toggleFavorite}
     onAddSymbol={openAddSymbol}
-    onAddList={openCreateList}
+    onAddList={() => openCreateList()}
     onAddCombo={openCreateCombo}
     onOpenSettings={openSettings}
     onClose={closeMenu}
@@ -572,6 +613,10 @@
       {lists}
       {activeId}
       onAddToList={addContextSymbolToList}
+      onRemoveFromList={removeContextSymbolFromList}
+      onFocus={focusContextSymbol}
+      onAddSymbol={openAddSymbol}
+      onCreateList={createListFromContext}
       onDelete={deleteContextSymbol}
       onClose={() => (contextMenu = null)}
     />
