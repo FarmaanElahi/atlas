@@ -73,6 +73,8 @@ removeSymbol(symbol): Promise<boolean>;
 - Combo active lists reject both operations.
 - The plus button in the watchlist header searches symbols and adds the selected
   result to the current active list.
+- The plus button is disabled with a read-only explanation when the active list
+  is a combo.
 
 ## Host list writes
 

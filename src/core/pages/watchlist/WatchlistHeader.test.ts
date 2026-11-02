@@ -39,6 +39,7 @@ describe("WatchlistHeader", () => {
       favorites: [],
       menuOpen: true,
       disabled: false,
+      addSymbolDisabled: false,
       onToggle: vi.fn(),
       onSelect,
       onToggleFavorite: vi.fn(),
@@ -61,6 +62,7 @@ describe("WatchlistHeader", () => {
       favorites: [],
       menuOpen: true,
       disabled: false,
+      addSymbolDisabled: false,
       onToggle: vi.fn(),
       onSelect: vi.fn(),
       onToggleFavorite: vi.fn(),
@@ -91,6 +93,28 @@ describe("WatchlistHeader", () => {
     expect(root.ownerDocument.activeElement).toBe(items[0]);
   });
 
+  it("disables add-symbol for read-only combos with an explanation", () => {
+    const root = render({
+      title: "Combo",
+      lists,
+      activeId: "a",
+      favorites: [],
+      menuOpen: false,
+      disabled: false,
+      addSymbolDisabled: true,
+      onToggle: vi.fn(),
+      onSelect: vi.fn(),
+      onToggleFavorite: vi.fn(),
+      onAddSymbol: vi.fn(),
+      onOpenSettings: vi.fn(),
+      onClose: vi.fn(),
+    });
+
+    const button = root.querySelector<HTMLButtonElement>('[aria-label="Combos are read-only"]');
+    expect(button?.disabled).toBe(true);
+    expect(button?.title).toBe("Combos are read-only");
+  });
+
   it("opens add-symbol and settings actions", () => {
     const onAddSymbol = vi.fn();
     const onOpenSettings = vi.fn();
@@ -101,6 +125,7 @@ describe("WatchlistHeader", () => {
       favorites: [],
       menuOpen: false,
       disabled: false,
+      addSymbolDisabled: false,
       onToggle: vi.fn(),
       onSelect: vi.fn(),
       onToggleFavorite: vi.fn(),
@@ -125,6 +150,7 @@ describe("WatchlistHeader", () => {
       favorites: ["b"],
       menuOpen: true,
       disabled: false,
+      addSymbolDisabled: false,
       onToggle: vi.fn(),
       onSelect: vi.fn(),
       onToggleFavorite,
@@ -150,6 +176,7 @@ describe("WatchlistHeader", () => {
       favorites: [],
       menuOpen: true,
       disabled: false,
+      addSymbolDisabled: false,
       onToggle: vi.fn(),
       onSelect: vi.fn(),
       onToggleFavorite: vi.fn(),

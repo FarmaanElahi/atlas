@@ -9,6 +9,7 @@
     favorites: string[];
     menuOpen: boolean;
     disabled: boolean;
+    addSymbolDisabled: boolean;
     onToggle: () => void;
     onSelect: (id: string) => void;
     onToggleFavorite: (id: string) => void;
@@ -24,6 +25,7 @@
     favorites,
     menuOpen,
     disabled,
+    addSymbolDisabled,
     onToggle,
     onSelect,
     onToggleFavorite,
@@ -191,8 +193,9 @@
     <button
       class="atlas-watchlist__header-action"
       type="button"
-      title="Add symbol"
-      aria-label="Add symbol"
+      title={addSymbolDisabled ? "Combos are read-only" : "Add symbol"}
+      aria-label={addSymbolDisabled ? "Combos are read-only" : "Add symbol"}
+      disabled={addSymbolDisabled}
       onclick={onAddSymbol}
     >
       <svg viewBox="0 0 16 16" aria-hidden="true">

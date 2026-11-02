@@ -32,6 +32,7 @@
   let chartCleanup: (() => void) | null = null;
 
   let rows = $derived(buildRows(symbols, collapsedFor(activeId)));
+  let addSymbolDisabled = $derived(activeId ? lists[activeId]?.kind === "combo" : true);
   let status: WatchlistStatus = $derived(
     error
       ? "error"
@@ -317,6 +318,7 @@
     {favorites}
     {menuOpen}
     disabled={Object.keys(lists).length === 0}
+    {addSymbolDisabled}
     onToggle={toggleMenu}
     onSelect={switchList}
     onToggleFavorite={toggleFavorite}

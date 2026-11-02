@@ -285,9 +285,14 @@
   cursor: pointer;
 }
 
-.atlas-watchlist__header-action:hover {
+.atlas-watchlist__header-action:hover:not(:disabled) {
   background: var(--atlas-hover);
   color: var(--atlas-fg);
+}
+
+.atlas-watchlist__header-action:disabled {
+  cursor: default;
+  opacity: 0.45;
 }
 
 .atlas-watchlist__header-action:focus-visible {
