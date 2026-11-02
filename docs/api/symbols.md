@@ -22,17 +22,17 @@ It is a `Symbols` class instance at `window.atlasSymbols` — the same pattern a
 
 ## Contract
 
-| Method                 | Behavior                                                                                                             |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `resolve(symbol)`      | Resolve one host symbol ID. Returns a resolved symbol or a plain fallback; never rejects for a symbol-level failure. |
-| `resolveMany(symbols)` | Resolve a list of host symbol IDs in input order. Duplicate IDs are sent to the host once.                           |
-| `search(query)`        | Unsupported until PR4.                                                                                               |
+| Method                 | Behavior                                                                                                                                        |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `resolve(symbol)`      | Resolve one host symbol ID. Returns a resolved symbol or a plain fallback; never rejects for a symbol-level failure.                            |
+| `resolveMany(symbols)` | Resolve host symbol IDs in input order. Duplicate trimmed keys are sent to the host once; each result keeps the exact input string in `symbol`. |
+| `search(query)`        | Unsupported until PR4.                                                                                                                          |
 
 The resolved symbol is a data shape, not an API interface:
 
 ```ts
 {
-  symbol: string; // host symbol ID given to resolve
+  symbol: string; // exact host symbol ID given to resolve, including surrounding whitespace
   name: string; // symbolInfo.name, or the raw symbol on failure
   ticker: string; // symbolInfo.ticker, falling back to name
   description: string; // symbolInfo.description, or ""
@@ -48,6 +48,8 @@ A symbol-level failure returns `{ resolved: false, name: symbol, ticker: symbol,
 ## Caching
 
 The host datafeed owns resolution caching. The Symbols API keeps no second cache; it is a thin batch proxy. Re-resolving a list asks the host again.
+
+The host contract requires `resolveSymbol` to call one of its callbacks. If a host never calls back, the batch remains pending; there is no timer fallback.
 
 ## Non-goals for PR1
 

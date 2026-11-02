@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import type { ListSummary } from "../../../../types/watchlist";
 
   interface Props {
@@ -9,9 +10,58 @@
     disabled: boolean;
     onToggle: () => void;
     onSelect: (id: string) => void;
+    onClose: () => void;
   }
 
-  let { title, lists, activeId, menuOpen, disabled, onToggle, onSelect }: Props = $props();
+  let { title, lists, activeId, menuOpen, disabled, onToggle, onSelect, onClose }: Props = $props();
+
+  let trigger: HTMLButtonElement;
+  let menu = $state<HTMLDivElement>();
+
+  $effect(() => {
+    if (!menuOpen) return;
+
+    void tick().then(() => {
+      const active = menu?.querySelector<HTMLButtonElement>('[aria-current="true"]');
+      const first = menu?.querySelector<HTMLButtonElement>(".atlas-watchlist__menu-item");
+      (active ?? first)?.focus();
+    });
+  });
+
+  function onMenuKeydown(event: KeyboardEvent): void {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      onClose();
+      trigger?.focus();
+      return;
+    }
+
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+
+    const items = [
+      ...(menu?.querySelectorAll<HTMLButtonElement>(".atlas-watchlist__menu-item") ?? []),
+    ];
+    if (!items.length) return;
+
+    const document = (event.currentTarget as HTMLElement).ownerDocument;
+    const current = items.indexOf(document.activeElement as HTMLButtonElement);
+    let next = current;
+
+    if (event.key === "ArrowDown") next = current < 0 ? 0 : Math.min(current + 1, items.length - 1);
+    else if (event.key === "ArrowUp") next = current <= 0 ? 0 : current - 1;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = items.length - 1;
+
+    event.preventDefault();
+    event.stopPropagation();
+    items[next]?.focus();
+  }
+
+  function selectList(id: string): void {
+    onSelect(id);
+    trigger?.focus();
+  }
 </script>
 
 <header class="atlas-watchlist__header">
@@ -19,8 +69,10 @@
     <button
       class="atlas-watchlist__switcher-button"
       type="button"
-      aria-haspopup="listbox"
+      aria-haspopup="menu"
       aria-expanded={menuOpen}
+      aria-controls="atlas-watchlist-menu"
+      bind:this={trigger}
       {disabled}
       onclick={onToggle}
     >
@@ -43,15 +95,23 @@
     </button>
 
     {#if menuOpen}
-      <div class="atlas-watchlist__menu" role="listbox" aria-label="Watchlists">
+      <div
+        class="atlas-watchlist__menu"
+        id="atlas-watchlist-menu"
+        role="menu"
+        aria-label="Watchlists"
+        tabindex="-1"
+        bind:this={menu}
+        onkeydown={onMenuKeydown}
+      >
         {#each Object.values(lists) as list (list.id)}
           <button
             class="atlas-watchlist__menu-item"
             class:is-active={list.id === activeId}
             type="button"
-            role="option"
-            aria-selected={list.id === activeId}
-            onclick={() => onSelect(list.id)}
+            role="menuitem"
+            aria-current={list.id === activeId ? "true" : undefined}
+            onclick={() => selectList(list.id)}
           >
             <span class="atlas-watchlist__menu-title">{list.title}</span>
             {#if list.id === activeId}

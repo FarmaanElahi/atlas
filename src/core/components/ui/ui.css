@@ -353,11 +353,6 @@
   min-height: 0;
 }
 
-.atlas-watchlist__rail {
-  flex: 0 0 44px;
-  border-right: 1px solid var(--atlas-border);
-}
-
 .atlas-watchlist__main {
   display: flex;
   flex: 1 1 auto;
@@ -499,4 +494,10 @@
   padding: 24px 16px;
   color: var(--atlas-muted);
   font: 13px/1.5 var(--atlas-font);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .atlas-watchlist__chevron {
+    transition: none;
+  }
 }

@@ -87,6 +87,75 @@ describe("Symbols", () => {
     expect(resolveSymbol).toHaveBeenCalledTimes(2);
   });
 
+  it("preserves the exact input key while resolving the trimmed key", async () => {
+    const resolveSymbol = vi.fn((symbol: string, onResolve: (info: any) => void) => {
+      onResolve({ name: "GERMAN", ticker: "NSEE766:GERMAN", description: "" });
+    });
+
+    const symbols = new Symbols();
+    trigger({ _options: { datafeed: { resolveSymbol } } });
+
+    const input = "NSEE766:GERMAN ";
+    const [result] = await symbols.resolveMany([input]);
+
+    expect(result?.symbol).toBe(input);
+    expect(result?.resolved).toBe(true);
+    expect(result?.name).toBe("GERMAN");
+    expect(resolveSymbol).toHaveBeenCalledWith(
+      "NSEE766:GERMAN",
+      expect.any(Function),
+      expect.any(Function),
+    );
+  });
+
+  it("returns an empty result for an empty input", async () => {
+    const symbols = new Symbols();
+    trigger({});
+
+    expect(await symbols.resolveMany([])).toEqual([]);
+    const [blank] = await symbols.resolveMany(["   "]);
+    expect(blank?.symbol).toBe("   ");
+    expect(blank?.resolved).toBe(false);
+  });
+
+  it("treats a null success payload as a failed resolution", async () => {
+    const resolveSymbol = vi.fn((_symbol: string, onResolve: (info: any) => void) => {
+      onResolve(null);
+    });
+
+    const symbols = new Symbols();
+    trigger({ _options: { datafeed: { resolveSymbol } } });
+
+    const result = await symbols.resolve("A");
+    expect(result.resolved).toBe(false);
+    expect(result.name).toBe("A");
+  });
+
+  it("reads a string logo_urls value", async () => {
+    const resolveSymbol = vi.fn((_symbol: string, onResolve: (info: any) => void) => {
+      onResolve({ name: "A", ticker: "A", description: "", logo_urls: "https://logo" });
+    });
+
+    const symbols = new Symbols();
+    trigger({ _options: { datafeed: { resolveSymbol } } });
+
+    expect((await symbols.resolve("A")).logoUrl).toBe("https://logo");
+  });
+
+  it("still resolves when chartReady rejects", async () => {
+    const resolveSymbol = vi.fn((_symbol: string, onResolve: (info: any) => void) => {
+      onResolve({ name: "A", ticker: "A", description: "" });
+    });
+
+    const symbols = new Symbols();
+    trigger({
+      chartReady: () => Promise.reject(new Error("no chart")),
+      _options: { datafeed: { resolveSymbol } },
+    });
+
+    expect((await symbols.resolve("A")).resolved).toBe(true);
+  });
+
   it("issues one host batch for many results", async () => {
     const flushes: string[][] = [];
     const pending = new Map<string, (info: any) => void>();

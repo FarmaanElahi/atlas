@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import type { ResolvedSymbol } from "../../../../types/symbols";
   import type { ListSnapshot, ListSummary } from "../../../../types/watchlist";
   import type { Watchlist } from "../../lib/watchlist/watchlist";
   import WatchlistHeader from "./WatchlistHeader.svelte";
@@ -30,19 +31,27 @@
     return lists[id]?.title ?? snapshot?.title ?? "Watchlist";
   }
 
-  function buildRows(symbols: string[]): WatchlistRow[] {
+  function buildRows(
+    symbols: string[],
+    resolvedBySymbol?: Map<string, ResolvedSymbol>,
+  ): WatchlistRow[] {
     const next: WatchlistRow[] = [];
-    let sectionCollapsed = false;
+    let hidden = false;
 
     for (const item of symbols) {
       if (item.startsWith("###")) {
         const title = item.slice(3).trim() || "Section";
-        sectionCollapsed = collapsed.has(title);
-        next.push({ kind: "section", title, collapsed: sectionCollapsed });
+        hidden = collapsed.has(title);
+        next.push({ kind: "section", title, collapsed: hidden });
         continue;
       }
 
-      if (!sectionCollapsed) next.push({ kind: "symbol", symbol: item, resolved: null });
+      next.push({
+        kind: "symbol",
+        symbol: item,
+        resolved: resolvedBySymbol?.get(item) ?? null,
+        hidden,
+      });
     }
 
     return next;
@@ -53,35 +62,35 @@
     if (!symbolsApi) return;
 
     const gen = generation;
-    const symbols: string[] = [];
+    const pending: string[] = [];
     for (const row of rows) {
-      if (row.kind === "symbol") symbols.push(row.symbol);
+      if (row.kind === "symbol" && row.resolved === null) pending.push(row.symbol);
     }
-    if (!symbols.length) return;
+    if (!pending.length) return;
 
-    const resolved = await symbolsApi.resolveMany(symbols);
+    const resolved = await symbolsApi.resolveMany(pending);
     if (gen !== generation) return;
 
     const bySymbol = new Map(resolved.map((item) => [item.symbol, item]));
     rows = rows.map((row) =>
-      row.kind === "symbol" ? { ...row, resolved: bySymbol.get(row.symbol) ?? null } : row,
+      row.kind === "symbol" && row.resolved === null
+        ? { ...row, resolved: bySymbol.get(row.symbol) ?? null }
+        : row,
     );
-  }
-
-  function rebuildRows(): void {
-    if (!snapshot) {
-      rows = [];
-      return;
-    }
-
-    rows = buildRows(snapshot.symbols);
-    void resolveRows();
   }
 
   function toggleSection(title: string): void {
     if (collapsed.has(title)) collapsed.delete(title);
     else collapsed.add(title);
-    rebuildRows();
+
+    if (!snapshot) return;
+
+    const resolvedBySymbol = new Map<string, ResolvedSymbol>();
+    for (const row of rows) {
+      if (row.kind === "symbol" && row.resolved) resolvedBySymbol.set(row.symbol, row.resolved);
+    }
+
+    rows = buildRows(snapshot.symbols, resolvedBySymbol);
   }
 
   function markLogoFailed(symbol: string): void {
@@ -99,50 +108,22 @@
     }
   }
 
-  async function loadActive(): Promise<void> {
-    const watchlist = api();
-    if (!watchlist) return;
-
-    const gen = ++generation;
-    if (!activeId) {
-      snapshot = null;
-      rows = [];
-      status = Object.keys(lists).length ? "ready" : "empty";
-      return;
-    }
-
-    const list = await watchlist.getList(activeId);
-    if (gen !== generation) return;
+  function applySnapshot(list: ListSnapshot | null): void {
+    snapshot = list;
 
     if (!list) {
-      snapshot = null;
       rows = [];
-      status = "empty";
+      status = Object.keys(lists).length ? "no-active" : "empty";
       return;
     }
 
-    snapshot = list;
     rows = buildRows(list.symbols);
     activeSymbol = readChartSymbol();
     status = "ready";
-    await resolveRows();
+    void resolveRows();
   }
 
-  async function refreshLists(): Promise<void> {
-    const watchlist = api();
-    if (!watchlist) return;
-
-    try {
-      lists = await watchlist.getAllLists();
-      const id = await watchlist.getActiveListId();
-      activeId = id && lists[id] ? id : (Object.keys(lists)[0] ?? null);
-      await loadActive();
-    } catch (error) {
-      console.warn("[atlas:watchlist] Could not refresh the lists", error);
-    }
-  }
-
-  async function load(): Promise<void> {
+  async function loadPage(): Promise<void> {
     const watchlist = api();
     if (!watchlist) {
       status = "error";
@@ -150,22 +131,40 @@
       return;
     }
 
+    const gen = ++generation;
     try {
-      lists = await watchlist.getAllLists();
-      const id = await watchlist.getActiveListId();
-      activeId = id && lists[id] ? id : (Object.keys(lists)[0] ?? null);
-      await loadActive();
+      const data = await watchlist.getPageData();
+      if (gen !== generation) return;
+
+      lists = data.lists;
+      activeId = data.activeId;
+      applySnapshot(data.snapshot);
     } catch (reason) {
       status = "error";
       error = reason instanceof Error ? reason.message : "Could not load the watchlist.";
     }
   }
 
+  async function loadActive(): Promise<void> {
+    const watchlist = api();
+    if (!watchlist) return;
+
+    const gen = ++generation;
+    const list = activeId ? await watchlist.getList(activeId) : null;
+    if (gen !== generation) return;
+
+    applySnapshot(list);
+  }
+
   function toggleMenu(): void {
     if (!Object.keys(lists).length) return;
     const opening = !menuOpen;
     menuOpen = opening;
-    if (opening) void refreshLists();
+    if (opening) void loadPage();
+  }
+
+  function closeMenu(): void {
+    menuOpen = false;
   }
 
   async function switchList(id: string): Promise<void> {
@@ -177,14 +176,24 @@
 
     menuOpen = false;
     const previous = activeId;
-    activeId = id;
 
     try {
       await watchlist.setActiveList(id);
+      const confirmed = await watchlist.getActiveListId();
+
+      if (confirmed !== id) {
+        activeId = previous;
+        status = "error";
+        error = "The host did not switch watchlists.";
+        return;
+      }
+
+      activeId = id;
       await loadActive();
     } catch (reason) {
       activeId = previous;
-      console.warn("[atlas:watchlist] Could not switch lists", reason);
+      status = "error";
+      error = reason instanceof Error ? reason.message : "Could not switch watchlists.";
     }
   }
 
@@ -211,33 +220,7 @@
     };
 
     const onKeydown = (event: KeyboardEvent): void => {
-      if (event.key === "Escape") {
-        menuOpen = false;
-        return;
-      }
-      if (menuOpen) return;
-      if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
-
-      const buttons = [...root.querySelectorAll<HTMLButtonElement>(".atlas-watchlist__row")];
-      if (!buttons.length) return;
-
-      const current = buttons.indexOf(document.activeElement as HTMLButtonElement);
-      let next = current;
-
-      if (event.key === "ArrowDown") {
-        next = current < 0 ? 0 : Math.min(current + 1, buttons.length - 1);
-      } else if (event.key === "ArrowUp") {
-        next = current <= 0 ? 0 : current - 1;
-      } else if (event.key === "Home") {
-        next = 0;
-      } else if (event.key === "End") {
-        next = buttons.length - 1;
-      }
-
-      event.preventDefault();
-      const button = buttons[next];
-      button?.focus();
-      button?.click();
+      if (event.key === "Escape") menuOpen = false;
     };
 
     document.addEventListener("pointerdown", onPointerDown);
@@ -265,7 +248,7 @@
       console.warn("[atlas:watchlist] Could not subscribe to chart symbols", error);
     }
 
-    void load();
+    void loadPage();
 
     return () => {
       document.removeEventListener("pointerdown", onPointerDown);
@@ -284,11 +267,10 @@
     disabled={Object.keys(lists).length === 0}
     onToggle={toggleMenu}
     onSelect={switchList}
+    onClose={closeMenu}
   />
 
   <div class="atlas-watchlist__body">
-    <div class="atlas-watchlist__rail" hidden></div>
-
     <WatchlistTable
       {status}
       {error}

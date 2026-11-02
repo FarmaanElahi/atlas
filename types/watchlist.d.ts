@@ -19,3 +19,9 @@ export interface ComboDefinition {
   title: string;
   memberListIds: string[];
 }
+
+export interface WatchlistPageData {
+  lists: Record<string, ListSummary>;
+  activeId: string | null;
+  snapshot: ListSnapshot | null;
+}

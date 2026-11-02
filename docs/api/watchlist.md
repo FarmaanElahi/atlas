@@ -26,18 +26,19 @@ Data methods are async. Host calls are synchronous under the hood; Atlas storage
 
 ## List reads
 
-| Method              | Behavior                                                                                                                                                                      |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `getAllLists()`     | Every list, host and combo, as a map keyed by list ID: `{ id, title, kind, color?, memberListIds? }`.                                                                         |
-| `getList(id?)`      | Symbols for one list, or `null` if it does not exist. Omit `id` for the active list. A host list returns its native `string[]`; a combo computes the flat deduplicated union. |
-| `getActiveListId()` | Active list ID, host or combo.                                                                                                                                                |
-| `setActiveList(id)` | Switch the active list. A host list also updates the host active list; a combo is Atlas-only and leaves the host active list unchanged.                                       |
+| Method              | Behavior                                                                                                                                                                                        |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `getAllLists()`     | Every list, host and combo, as a map keyed by list ID string: `{ id, title, kind, color?, memberListIds? }`.                                                                                    |
+| `getList(id?)`      | A `ListSnapshot`, or `null` if the list does not exist. Omit `id` for the active list. A host list snapshot's `symbols` is its native `string[]`; a combo computes the flat deduplicated union. |
+| `getPageData()`     | `{ lists, activeId, snapshot }` for the page in one host pass.                                                                                                                                  |
+| `getActiveListId()` | The host's active list ID as a string, or `null`. It may be a host system list that is not in `getAllLists()`.                                                                                  |
+| `setActiveList(id)` | Switch the active list. A host list also updates the host active list; a combo is Atlas-only and leaves the host active list unchanged.                                                         |
 
 A combo list appears in `getAllLists()` like any other list. There is no separate `getCombos()` collection and no `getComboSymbols()`: filter `getAllLists()` by `kind` when you need only combos, and call `getList(id)` for symbols.
 
 A colored list is a host list with `color` set. It is not a separate `kind` and has no separate collection or read method. Ordinary host lists omit `color`.
 
-`getList` checks `kind`. A host list — colored or not — returns its stored native array. A combo walks its member lists, unions their symbols, and drops duplicate raw host symbol IDs before resolution. The combo result is flat: no sections, no grouping.
+`getList` checks `kind`. A host list — colored or not — returns a snapshot whose `symbols` is its stored native array. A combo walks its member lists, unions their symbols, and drops duplicate raw host symbol IDs before resolution. The combo result is flat: no sections, no grouping. If the active host list is outside the custom list map but the host can still return its symbols, the snapshot title is `Untitled`; if the host cannot return it, `getList` is `null`.
 
 ```ts
 // getAllLists() summary
@@ -53,13 +54,13 @@ The active list drives the rows: `getList()` with no ID reads the active list, w
 
 These methods apply to host lists only. Passing a combo ID throws.
 
-| Method                                  | Notes                                                    |
-| --------------------------------------- | -------------------------------------------------------- |
-| `updateList(id, symbols)`               | Raw native format                                        |
-| `createList(title?, symbols?, listId?)` | Creates a host list; the host supports a custom `listId` |
-| `renameList(id, title)`                 |                                                          |
-| `deleteList(id)`                        |                                                          |
-| `saveList(list)`                        |                                                          |
+| Method                                  | Notes                                                                                                                                                                            |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `updateList(id, symbols)`               | Raw native format                                                                                                                                                                |
+| `createList(title?, symbols?, listId?)` | Creates a host list; the host supports a custom `listId`. Some hosts re-key the id asynchronously; the returned snapshot may carry the provisional id until `onListAdded` lands. |
+| `renameList(id, title)`                 |                                                                                                                                                                                  |
+| `deleteList(id)`                        |                                                                                                                                                                                  |
+| `saveList(list)`                        |                                                                                                                                                                                  |
 
 PR1 implements all of them; the UI stays read-only until editing lands. Combo definitions use the methods below, not these.
 
@@ -122,11 +123,11 @@ The Symbols API is shared by the Watchlist, Quotes (PR2), and Search (PR4).
 
 - Unsupported Atlas methods throw `UnsupportedError` until PR3.
 - Passing a combo ID to a host mutation throws.
-- Before the host attaches, reads return `null` or empty and writes are no-ops, matching the widget bar's inert behavior.
+- Reads wait for host attachment. If the host is unsupported, reads return `null` or empty and writes are no-ops, matching the widget bar's inert behavior.
 
 ## Delivery
 
-- **PR1**: native list proxy, Symbols API, and the symbol-only page: watchlist switcher, hidden favorites rail container, Symbol column.
+- **PR1**: native list proxy, Symbols API, and the symbol-only page: watchlist switcher and Symbol column. The favorites rail lands in PR3.
 - **PR2**: Quotes API and quote columns.
 - **PR3**: combo lists, favorites, colored lists, and the favorites rail content.
 - **PR4**: add-symbol and settings.

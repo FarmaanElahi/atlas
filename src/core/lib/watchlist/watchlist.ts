@@ -3,8 +3,10 @@ import type {
   ComboDefinition,
   ListSnapshot,
   ListSummary,
+  WatchlistPageData,
 } from "../../../../types/watchlist";
 import { onChartWidget } from "../../patch/tradingview";
+import { deferred, whenChartReady } from "../chart-lifecycle";
 import { UnsupportedError } from "../unsupported-error";
 
 export class Watchlist {
@@ -27,62 +29,30 @@ export class Watchlist {
 
   async getAllLists(): Promise<Record<string, ListSummary>> {
     const host = await this.ensureHost();
-    const lists: Record<string, ListSummary> = {};
-
-    if (host) {
-      const all = host.getAllLists() as Record<string, any> | null;
-      for (const [id, value] of Object.entries(all ?? {})) {
-        if (!value) continue;
-        const title = normalizeTitle(value.title);
-        const color = colorForTitle(title);
-        lists[id] = {
-          id,
-          title: color ?? title,
-          kind: "host",
-          color,
-        };
-      }
-    }
-
-    for (const combo of this.combos.values()) {
-      lists[combo.id] = {
-        id: combo.id,
-        title: combo.title,
-        kind: "combo",
-        memberListIds: [...combo.memberListIds],
-      };
-    }
-
-    return lists;
-  }
-
-  async getList(id?: string): Promise<ListSnapshot | null> {
-    const listId = id ?? (await this.getActiveListId());
-    if (!listId) return null;
-
-    const combo = this.combos.get(listId);
-    if (combo) return this.comboSnapshot(combo);
-
-    const lists = await this.getAllLists();
-    const summary = lists[listId];
-    if (!summary) return null;
-
-    const host = await this.ensureHost();
-    if (!host) return null;
-
-    return {
-      ...summary,
-      symbols: host.getList(listId) ?? [],
-    };
+    return this.hostLists(host);
   }
 
   async getActiveListId(): Promise<string | null> {
     const host = await this.ensureHost();
-    const lists = await this.getAllLists();
-    const active = this.activeComboId ?? host?.getActiveListId() ?? null;
+    return this.currentActiveId(host);
+  }
 
-    if (active && lists[active]) return active;
-    return Object.keys(lists)[0] ?? null;
+  async getList(id?: string): Promise<ListSnapshot | null> {
+    const host = await this.ensureHost();
+    const listId = id ?? this.currentActiveId(host);
+    if (!listId) return null;
+
+    const lists = this.hostLists(host);
+    return this.snapshotFor(listId, host, lists);
+  }
+
+  async getPageData(): Promise<WatchlistPageData> {
+    const host = await this.ensureHost();
+    const lists = this.hostLists(host);
+    const activeId = this.currentActiveId(host);
+    const snapshot = activeId ? await this.snapshotFor(activeId, host, lists) : null;
+
+    return { lists, activeId, snapshot };
   }
 
   async setActiveList(id: string): Promise<void> {
@@ -99,9 +69,10 @@ export class Watchlist {
   }
 
   async updateList(id: string, symbols: string[]): Promise<void> {
+    if (this.combos.has(id)) throw new UnsupportedError("Combo lists are read-only.");
+
     const host = await this.ensureHost();
     if (!host) return;
-    if (this.combos.has(id)) throw new UnsupportedError("Combo lists are read-only.");
 
     host.updateList(id, symbols);
   }
@@ -114,13 +85,40 @@ export class Watchlist {
     const host = await this.ensureHost();
     if (!host) return null;
 
+    const before = new Set(Object.keys(host.getAllLists() ?? {}));
+    const added = waitForAdded(host);
     const created = host.createList(title, symbols, listId);
-    if (!created) return null;
 
+    if (!created) {
+      added.cleanup();
+      return null;
+    }
+
+    const createdId = String(created.id);
+    await Promise.resolve();
+
+    const lists = this.hostLists(host);
+    let persisted =
+      Object.keys(lists).find((id) => !before.has(id) && id !== createdId) ??
+      (lists[createdId] ? createdId : "");
+
+    if (!persisted) {
+      const eventId = await added.promise;
+      if (eventId) persisted = eventId;
+    }
+    added.cleanup();
+
+    if (persisted) {
+      const snapshot = await this.snapshotFor(persisted, host, this.hostLists(host));
+      if (snapshot) return snapshot;
+    }
+
+    // Some hosts persist asynchronously and may not expose the final id immediately.
+    // PR4 reconciles this through onListAdded; until then this is the provisional host id.
     const titleValue = normalizeTitle(created.title);
     const color = colorForTitle(titleValue);
     return {
-      id: created.id,
+      id: createdId,
       title: color ?? titleValue,
       kind: "host",
       color,
@@ -129,27 +127,30 @@ export class Watchlist {
   }
 
   async renameList(id: string, title: string): Promise<void> {
-    const host = await this.ensureHost();
-    if (!host) return;
     if (this.combos.has(id)) {
       throw new UnsupportedError("Use updateCombo to rename a combo list.");
     }
+
+    const host = await this.ensureHost();
+    if (!host) return;
 
     host.renameList(id, title);
   }
 
   async deleteList(id: string): Promise<void> {
+    if (this.combos.has(id)) throw new UnsupportedError("Use deleteCombo to delete a combo list.");
+
     const host = await this.ensureHost();
     if (!host) return;
-    if (this.combos.has(id)) throw new UnsupportedError("Use deleteCombo to delete a combo list.");
 
     host.deleteList(id);
   }
 
   async saveList(list: { id: string; title: string; symbols: string[] }): Promise<boolean> {
+    if (this.combos.has(list.id)) throw new UnsupportedError("Combo lists are read-only.");
+
     const host = await this.ensureHost();
     if (!host) return false;
-    if (this.combos.has(list.id)) throw new UnsupportedError("Combo lists are read-only.");
 
     return host.saveList(list) === true;
   }
@@ -159,23 +160,18 @@ export class Watchlist {
     return combo ? { ...combo, memberListIds: [...combo.memberListIds] } : null;
   }
 
-  async createCombo(title: string, memberListIds: string[]): Promise<ComboDefinition> {
-    void title;
-    void memberListIds;
+  createCombo(title: string, memberListIds: string[]): Promise<ComboDefinition>;
+  async createCombo(): Promise<ComboDefinition> {
     throw new UnsupportedError("Combo lists are not implemented until PR3.");
   }
 
-  async updateCombo(
-    id: string,
-    patch: { title?: string; memberListIds?: string[] },
-  ): Promise<void> {
-    void id;
-    void patch;
+  updateCombo(id: string, patch: { title?: string; memberListIds?: string[] }): Promise<void>;
+  async updateCombo(): Promise<void> {
     throw new UnsupportedError("Combo lists are not implemented until PR3.");
   }
 
-  async deleteCombo(id: string): Promise<void> {
-    void id;
+  deleteCombo(id: string): Promise<void>;
+  async deleteCombo(): Promise<void> {
     throw new UnsupportedError("Combo lists are not implemented until PR3.");
   }
 
@@ -183,19 +179,18 @@ export class Watchlist {
     throw new UnsupportedError("Favorites are not implemented until PR3.");
   }
 
-  async setFavorites(ids: string[]): Promise<void> {
-    void ids;
+  setFavorites(ids: string[]): Promise<void>;
+  async setFavorites(): Promise<void> {
     throw new UnsupportedError("Favorites are not implemented until PR3.");
   }
 
-  async getSymbolColor(symbol: string): Promise<ColorName | null> {
-    void symbol;
+  getSymbolColor(symbol: string): Promise<ColorName | null>;
+  async getSymbolColor(): Promise<ColorName | null> {
     throw new UnsupportedError("Colored lists are not implemented until PR3.");
   }
 
-  async setSymbolColor(symbol: string, color: ColorName | null): Promise<void> {
-    void symbol;
-    void color;
+  setSymbolColor(symbol: string, color: ColorName | null): Promise<void>;
+  async setSymbolColor(): Promise<void> {
     throw new UnsupportedError("Colored lists are not implemented until PR3.");
   }
 
@@ -225,7 +220,7 @@ export class Watchlist {
 
     try {
       if (typeof widget.watchList !== "function") return;
-      await this.waitForChart(widget);
+      await whenChartReady(widget);
       const result = widget.watchList();
       const host = result && typeof result.then === "function" ? await result : result;
       if (host) this.host = host;
@@ -241,39 +236,72 @@ export class Watchlist {
     return this.host;
   }
 
-  // watchList() calls into the chart's inner API; it throws if the chart is not ready yet.
-  private async waitForChart(widget: any): Promise<void> {
-    if (!widget) return;
+  private currentActiveId(host: any): string | null {
+    return this.activeComboId ?? activeIdOf(host);
+  }
 
-    if (typeof widget.chartReady === "function") {
-      try {
-        const ready = widget.chartReady();
-        if (ready && typeof ready.then === "function") {
-          await ready;
-          return;
-        }
-      } catch (error) {
-        console.warn("[atlas:watchlist] chartReady failed", error);
+  private hostLists(host: any): Record<string, ListSummary> {
+    const lists: Record<string, ListSummary> = {};
+
+    if (host) {
+      const all = host.getAllLists() as Record<string, any> | null;
+      for (const [key, value] of Object.entries(all ?? {})) {
+        if (!value) continue;
+        const id = String(key);
+        lists[id] = summaryFor(id, value);
       }
     }
 
-    if (typeof widget.onChartReady === "function") {
-      await new Promise<void>((resolve) => {
-        widget.onChartReady(() => resolve());
-      });
+    for (const combo of this.combos.values()) {
+      lists[combo.id] = {
+        id: combo.id,
+        title: combo.title,
+        kind: "combo",
+        memberListIds: [...combo.memberListIds],
+      };
     }
+
+    return lists;
   }
 
-  private async comboSnapshot(combo: ComboDefinition): Promise<ListSnapshot> {
-    const host = await this.ensureHost();
-    const lists = await this.getAllLists();
+  private async snapshotFor(
+    listId: string,
+    host: any,
+    lists: Record<string, ListSummary>,
+  ): Promise<ListSnapshot | null> {
+    const combo = this.combos.get(listId);
+    if (combo) return this.comboSnapshot(combo, host, lists);
+
+    const symbols = host?.getList?.(listId);
+    const summary = lists[listId];
+
+    if (!summary && (symbols === null || symbols === undefined)) return null;
+
+    const base: ListSummary = summary ?? {
+      id: listId,
+      title: "Untitled",
+      kind: "host",
+    };
+
+    return {
+      ...base,
+      symbols: symbols ?? [],
+    };
+  }
+
+  private comboSnapshot(
+    combo: ComboDefinition,
+    host: any,
+    lists: Record<string, ListSummary>,
+  ): ListSnapshot {
     const symbols: string[] = [];
     const seen = new Set<string>();
 
     for (const id of combo.memberListIds) {
       const summary = lists[id];
       if (!summary || summary.kind === "combo") continue;
-      for (const symbol of host?.getList(id) ?? []) {
+
+      for (const symbol of host?.getList?.(id) ?? []) {
         if (symbol.startsWith("###") || seen.has(symbol)) continue;
         seen.add(symbol);
         symbols.push(symbol);
@@ -290,16 +318,66 @@ export class Watchlist {
   }
 }
 
-function normalizeTitle(title: unknown): string {
-  return typeof title === "string" && title.trim() ? title.trim() : "Watchlist";
+function activeIdOf(host: any): string | null {
+  const active = host?.getActiveListId?.();
+  if (active === null || active === undefined || active === "") return null;
+  return String(active);
 }
 
-function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>((done) => {
-    resolve = done;
+function summaryFor(id: string, value: any): ListSummary {
+  const title = normalizeTitle(value?.title);
+  const color = colorForTitle(title);
+
+  return {
+    id,
+    title: color ?? title,
+    kind: "host",
+    color,
+  };
+}
+
+function normalizeTitle(title: unknown): string {
+  return typeof title === "string" && title.trim() ? title.trim() : "Untitled";
+}
+
+function colorForTitle(title: string): ColorName | undefined {
+  const normalized = title.trim().toLowerCase();
+  return WATCHLIST_COLORS.find((color) => color.toLowerCase() === normalized);
+}
+
+function waitForAdded(host: any): { promise: Promise<string>; cleanup: () => void } {
+  let settle!: (id: string) => void;
+  const promise = new Promise<string>((resolve) => {
+    settle = resolve;
   });
-  return { promise, resolve };
+
+  const subscription = host?.onListAdded?.();
+  if (!subscription?.subscribe) {
+    return { promise: Promise.resolve(""), cleanup: () => {} };
+  }
+
+  let done = false;
+  const finish = (id: string): void => {
+    if (done) return;
+    done = true;
+    try {
+      subscription.unsubscribe?.(null, listener);
+    } catch (error) {
+      console.warn("[atlas:watchlist] Could not unsubscribe from list-added events", error);
+    }
+    settle(id);
+  };
+
+  function listener(id: string): void {
+    finish(String(id));
+  }
+
+  subscription.subscribe(null, listener);
+
+  return {
+    promise,
+    cleanup: () => finish(""),
+  };
 }
 
 const WATCHLIST_COLORS: readonly ColorName[] = [
@@ -311,8 +389,3 @@ const WATCHLIST_COLORS: readonly ColorName[] = [
   "Cyan",
   "Pink",
 ];
-
-function colorForTitle(title: string): ColorName | undefined {
-  const normalized = title.trim().toLowerCase();
-  return WATCHLIST_COLORS.find((color) => color.toLowerCase() === normalized);
-}

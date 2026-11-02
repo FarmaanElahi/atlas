@@ -8,9 +8,11 @@
     logoFailed: boolean;
     onSelect: (symbol: string) => void;
     onLogoError: (symbol: string) => void;
+    onNavigate: (event: KeyboardEvent) => void;
   }
 
-  let { symbol, resolved, selected, logoFailed, onSelect, onLogoError }: Props = $props();
+  let { symbol, resolved, selected, logoFailed, onSelect, onLogoError, onNavigate }: Props =
+    $props();
 
   function initial(name: string): string {
     const first = Array.from(name.trim())[0] ?? "?";
@@ -22,8 +24,11 @@
   class="atlas-watchlist__row"
   class:is-selected={selected}
   type="button"
+  data-symbol={symbol}
+  aria-current={selected ? "true" : undefined}
   title={resolved?.description || symbol}
   onclick={() => onSelect(symbol)}
+  onkeydown={onNavigate}
 >
   {#if resolved?.logoUrl && !logoFailed}
     <img

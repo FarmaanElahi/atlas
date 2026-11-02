@@ -1,5 +1,6 @@
 import type { ResolvedSymbol } from "../../../../types/symbols";
 import { onChartWidget } from "../../patch/tradingview";
+import { deferred, whenChartReady } from "../chart-lifecycle";
 import { UnsupportedError } from "../unsupported-error";
 
 export class Symbols {
@@ -26,17 +27,20 @@ export class Symbols {
   }
 
   async resolveMany(symbols: string[]): Promise<ResolvedSymbol[]> {
-    const normalized = symbols.map((symbol) => symbol.trim());
-    const unique = [...new Set(normalized.filter((symbol) => symbol.length > 0))];
-    const results = new Map<string, ResolvedSymbol>();
+    const keys = symbols.map((symbol) => symbol.trim());
+    const unique = [...new Set(keys.filter((key) => key.length > 0))];
+    const byKey = new Map<string, ResolvedSymbol>();
 
-    if (unique.length) await this.resolveBatch(unique, results);
+    if (unique.length) await this.resolveBatch(unique, byKey);
 
-    return normalized.map((symbol) => results.get(symbol) ?? this.fallback(symbol));
+    return symbols.map((symbol, index) => {
+      const hit = byKey.get(keys[index] ?? "");
+      return hit ? { ...hit, symbol } : this.fallback(symbol);
+    });
   }
 
-  search(query: string): never {
-    void query;
+  search(query: string): never;
+  search(): never {
     throw new UnsupportedError("Symbol search is not implemented until PR4.");
   }
 
@@ -74,12 +78,16 @@ export class Symbols {
       };
 
       // Issue every resolve in one tick; the host's resolveSymbol batches them.
-      // The host owns any caching; this class is only a thin batch proxy.
+      // The host owns caching; this class is only a thin batch proxy.
+      // The host contract requires one callback per symbol; a missing callback leaves the batch pending.
       for (const symbol of symbols) {
         try {
           datafeed.resolveSymbol(
             symbol,
-            (info: any) => record(symbol, mapSymbol(symbol, info)),
+            (info: any) => {
+              const mapped = mapSymbol(symbol, info);
+              record(symbol, mapped ?? fallback(symbol));
+            },
             () => record(symbol, fallback(symbol)),
           );
         } catch (error) {
@@ -94,30 +102,17 @@ export class Symbols {
     if (this.attaching) return;
     this.attaching = true;
 
-    const widget = this.widget;
     const finish = () => {
-      this.datafeed = readDatafeed(this.widget) ?? this.datafeed;
-      this.markReady();
+      try {
+        this.datafeed = readDatafeed(this.widget) ?? this.datafeed;
+      } catch (error) {
+        console.warn("[atlas:symbols] Could not read the host datafeed", error);
+      } finally {
+        this.markReady();
+      }
     };
 
-    if (widget && typeof widget.chartReady === "function") {
-      try {
-        const ready = widget.chartReady();
-        if (ready && typeof ready.then === "function") {
-          void ready.then(finish, finish);
-          return;
-        }
-      } catch (error) {
-        console.warn("[atlas:symbols] chartReady failed", error);
-      }
-    }
-
-    if (widget && typeof widget.onChartReady === "function") {
-      widget.onChartReady(finish);
-      return;
-    }
-
-    finish();
+    void whenChartReady(this.widget).then(finish, finish);
   }
 
   private fallback(symbol: string): ResolvedSymbol {
@@ -133,12 +128,7 @@ export class Symbols {
 }
 
 function readDatafeed(widget: any): any {
-  const candidates = [
-    widget?._options?.datafeed,
-    widget?.options?.datafeed,
-    widget?.datafeed,
-    (window as any).dhan_tvWidget?._options?.datafeed,
-  ];
+  const candidates = [widget?._options?.datafeed, widget?.options?.datafeed, widget?.datafeed];
 
   for (const candidate of candidates) {
     if (candidate && typeof candidate.resolveSymbol === "function") return candidate;
@@ -147,8 +137,10 @@ function readDatafeed(widget: any): any {
   return null;
 }
 
-function mapSymbol(symbol: string, info: any): ResolvedSymbol {
-  const record = info && typeof info === "object" ? (info as Record<string, unknown>) : null;
+function mapSymbol(symbol: string, info: any): ResolvedSymbol | null {
+  if (!info || typeof info !== "object") return null;
+
+  const record = info as Record<string, unknown>;
   const name = stringField(record, "name") ?? symbol;
   const ticker = stringField(record, "ticker") ?? name;
   const description = stringField(record, "description") ?? "";
@@ -163,15 +155,12 @@ function mapSymbol(symbol: string, info: any): ResolvedSymbol {
   };
 }
 
-function stringField(record: Record<string, unknown> | null, key: string): string | null {
-  if (!record) return null;
+function stringField(record: Record<string, unknown>, key: string): string | null {
   const value = record[key];
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
-function logoUrlFrom(record: Record<string, unknown> | null): string | null {
-  if (!record) return null;
-
+function logoUrlFrom(record: Record<string, unknown>): string | null {
   const value = record.logo_urls;
   if (Array.isArray(value)) {
     for (const item of value) {
@@ -181,12 +170,4 @@ function logoUrlFrom(record: Record<string, unknown> | null): string | null {
   }
 
   return typeof value === "string" && value.trim() ? value.trim() : null;
-}
-
-function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>((done) => {
-    resolve = done;
-  });
-  return { promise, resolve };
 }
