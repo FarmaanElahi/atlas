@@ -574,55 +574,106 @@
 .atlas-watchlist__result-row {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
+  min-height: 40px;
+  padding: 2px 2px 2px 0;
+  border-radius: 6px;
 }
 
-.atlas-watchlist__result {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: 32px;
-  padding: 0 6px;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--atlas-fg);
-  font: 500 12px/1.2 var(--atlas-font);
-  text-align: left;
-  cursor: pointer;
-}
-
-.atlas-watchlist__result:hover:not(:disabled) {
+.atlas-watchlist__result-row:hover {
   background: var(--atlas-hover);
 }
 
-.atlas-watchlist__result:disabled {
-  cursor: default;
-  opacity: 0.6;
+.atlas-watchlist__result-symbol {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 4px;
 }
 
-.atlas-watchlist__result-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.atlas-watchlist__result-meta {
-  flex: 0 0 auto;
-  color: var(--atlas-muted);
-  font-size: 11px;
-}
-
-.atlas-watchlist__result-focus {
+.atlas-watchlist__result-avatar {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
-  flex: 0 0 30px;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--atlas-fg) 12%, transparent);
+  color: var(--atlas-muted);
+  font: 700 10px/1 var(--atlas-font);
+}
+
+.atlas-watchlist__result-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.atlas-watchlist__result-symbol .atlas-symbol-color-ribbon {
+  position: static;
+  width: 14px;
+  height: 16px;
+  flex: 0 0 14px;
+}
+
+.atlas-watchlist__result-symbol .atlas-symbol-color-ribbon__button {
+  width: 14px;
+  height: 16px;
+}
+
+.atlas-watchlist__result-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.atlas-watchlist__result-primary {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.atlas-watchlist__result-ticker {
+  color: var(--atlas-fg);
+  font: 600 12px/1.2 var(--atlas-font);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.atlas-watchlist__result-company {
+  color: var(--atlas-muted);
+  font: 500 11px/1.2 var(--atlas-font);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.atlas-watchlist__result-meta {
+  color: var(--atlas-muted);
+  font: 500 10px/1.2 var(--atlas-font);
+}
+
+.atlas-watchlist__result-actions {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+}
+
+.atlas-watchlist__result-add,
+.atlas-watchlist__result-focus,
+.atlas-watchlist__result-delete {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
   padding: 0;
   border: 0;
   border-radius: 4px;
@@ -631,17 +682,27 @@
   cursor: pointer;
 }
 
-.atlas-watchlist__result-focus:hover:not(:disabled) {
+.atlas-watchlist__result-add:hover:not(:disabled),
+.atlas-watchlist__result-focus:hover:not(:disabled),
+.atlas-watchlist__result-delete:hover:not(:disabled) {
   background: var(--atlas-hover);
   color: var(--atlas-fg);
 }
 
-.atlas-watchlist__result-focus:disabled {
+.atlas-watchlist__result-delete:hover:not(:disabled) {
+  color: var(--atlas-down);
+}
+
+.atlas-watchlist__result-add:disabled,
+.atlas-watchlist__result-focus:disabled,
+.atlas-watchlist__result-delete:disabled {
   cursor: default;
   opacity: 0.5;
 }
 
-.atlas-watchlist__result-focus svg {
+.atlas-watchlist__result-add svg,
+.atlas-watchlist__result-focus svg,
+.atlas-watchlist__result-delete svg {
   width: 16px;
   height: 16px;
 }

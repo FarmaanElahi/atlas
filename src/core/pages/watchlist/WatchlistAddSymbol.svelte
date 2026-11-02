@@ -1,14 +1,16 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import SymbolColorRibbon from "@atlas/core/components/color-ribbon/SymbolColorRibbon.svelte";
   import type { SearchSymbolResultItem } from "@atlas/types/chart";
 
   interface Props {
+    existingSymbols: string[];
     onAdded: () => void;
     onFocus: (symbol: string) => Promise<void>;
     onClose: () => void;
   }
 
-  let { onAdded, onFocus, onClose }: Props = $props();
+  let { existingSymbols, onAdded, onFocus, onClose }: Props = $props();
 
   let dialog = $state<HTMLDialogElement>();
   let input = $state<HTMLInputElement>();
@@ -17,6 +19,9 @@
   let searching = $state(false);
   let adding = $state<string | null>(null);
   let focusing = $state<string | null>(null);
+  let removing = $state<string | null>(null);
+  let removedSymbols = $state<string[]>([]);
+  let failedLogos = $state<string[]>([]);
   let error = $state("");
   let searched = $state(false);
   let searchTimer: ReturnType<typeof setTimeout> | undefined;
@@ -92,7 +97,7 @@
       return;
     }
 
-    const symbol = result.ticker ?? result.symbol;
+    const symbol = resultKey(result);
     adding = symbol;
 
     try {
@@ -112,7 +117,7 @@
   }
 
   async function focus(result: SearchSymbolResultItem): Promise<void> {
-    const symbol = result.ticker ?? result.symbol;
+    const symbol = resultKey(result);
     focusing = symbol;
 
     try {
@@ -124,13 +129,64 @@
     }
   }
 
+  async function remove(result: SearchSymbolResultItem): Promise<void> {
+    const watchlist = window.atlasWatchlist;
+    if (!watchlist) {
+      error = "Watchlist API is not available.";
+      return;
+    }
+
+    const symbol = resultKey(result);
+    removing = symbol;
+
+    try {
+      const removed = await watchlist.removeSymbol(symbol);
+      if (!removed) {
+        error = "That symbol is not in the active list.";
+        return;
+      }
+
+      removedSymbols = [...removedSymbols, symbol];
+      onAdded();
+    } catch (reason) {
+      error = reason instanceof Error ? reason.message : "Could not remove the symbol.";
+    } finally {
+      removing = null;
+    }
+  }
+
   function closeDialog(): void {
     dialog?.close();
     onClose();
   }
 
+  function resultKey(result: SearchSymbolResultItem): string {
+    return result.ticker ?? result.symbol;
+  }
+
   function label(result: SearchSymbolResultItem): string {
     return result.name ?? result.full_name ?? result.symbol;
+  }
+
+  function logo(result: SearchSymbolResultItem): string | null {
+    return result.logo_urls?.[0] ?? null;
+  }
+
+  function isExisting(result: SearchSymbolResultItem): boolean {
+    const symbol = resultKey(result);
+    return existingSymbols.includes(symbol) && !removedSymbols.includes(symbol);
+  }
+
+  function markLogoFailed(result: SearchSymbolResultItem): void {
+    failedLogos = [...failedLogos, resultKey(result)];
+  }
+
+  function logoFailed(result: SearchSymbolResultItem): boolean {
+    return failedLogos.includes(resultKey(result));
+  }
+
+  function initial(result: SearchSymbolResultItem): string {
+    return (Array.from(label(result).trim())[0] ?? "?").toUpperCase();
   }
 </script>
 
@@ -184,40 +240,101 @@
 
     {#if results.length}
       <div class="atlas-watchlist__results">
-        {#each results.slice(0, 30) as result (result.ticker ?? result.symbol)}
+        {#each results.slice(0, 30) as result (resultKey(result))}
           <div class="atlas-watchlist__result-row">
-            <button
-              class="atlas-watchlist__result"
-              type="button"
-              disabled={adding !== null || focusing !== null}
-              onclick={() => void add(result)}
-            >
-              <span class="atlas-watchlist__result-name">{label(result)}</span>
-              <span class="atlas-watchlist__result-meta">
-                {result.exchange ?? ""}
-                {#if adding === (result.ticker ?? result.symbol)}· Adding…{/if}
+            <div class="atlas-watchlist__result-symbol">
+              <span class="atlas-watchlist__result-avatar">
+                {#if logo(result) && !logoFailed(result)}
+                  <img
+                    src={logo(result)}
+                    alt=""
+                    loading="lazy"
+                    onerror={() => markLogoFailed(result)}
+                  />
+                {:else}
+                  <span aria-hidden="true">{initial(result)}</span>
+                {/if}
               </span>
-            </button>
-            <button
-              class="atlas-watchlist__result-focus"
-              type="button"
-              title="Focus in watchlist"
-              aria-label={`Focus ${label(result)} in watchlist`}
-              disabled={adding !== null || focusing !== null}
-              onclick={() => void focus(result)}
-            >
-              <svg viewBox="0 0 16 16" aria-hidden="true">
-                <circle cx="8" cy="8" r="2.6" fill="none" stroke="currentColor" stroke-width="1.2"
-                ></circle>
-                <path
-                  d="M8 1.5v3M8 11.5v3M1.5 8h3M11.5 8h3"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.2"
-                  stroke-linecap="round"
-                ></path>
-              </svg>
-            </button>
+
+              <SymbolColorRibbon symbol={resultKey(result)} />
+
+              <span class="atlas-watchlist__result-text">
+                <span class="atlas-watchlist__result-primary">
+                  <span class="atlas-watchlist__result-ticker">{result.symbol}</span>
+                  <span class="atlas-watchlist__result-company">{label(result)}</span>
+                </span>
+                <span class="atlas-watchlist__result-meta">{result.exchange ?? ""}</span>
+              </span>
+            </div>
+
+            <div class="atlas-watchlist__result-actions">
+              {#if isExisting(result)}
+                <button
+                  class="atlas-watchlist__result-focus"
+                  type="button"
+                  title="Focus in watchlist"
+                  aria-label={`Focus ${label(result)} in watchlist`}
+                  disabled={removing !== null || focusing !== null}
+                  onclick={() => void focus(result)}
+                >
+                  <svg viewBox="0 0 16 16" aria-hidden="true">
+                    <circle
+                      cx="8"
+                      cy="8"
+                      r="2.6"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.2"
+                    ></circle>
+                    <path
+                      d="M8 1.5v3M8 11.5v3M1.5 8h3M11.5 8h3"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.2"
+                      stroke-linecap="round"
+                    ></path>
+                  </svg>
+                </button>
+                <button
+                  class="atlas-watchlist__result-delete"
+                  type="button"
+                  title="Remove from watchlist"
+                  aria-label={`Remove ${label(result)} from watchlist`}
+                  disabled={removing !== null || focusing !== null}
+                  onclick={() => void remove(result)}
+                >
+                  <svg viewBox="0 0 16 16" aria-hidden="true">
+                    <path
+                      d="M3.5 4.5h9M6 4.5V3h4v1.5M5 4.5l.5 8h5l.5-8M7 7v3.5M9 7v3.5"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    ></path>
+                  </svg>
+                </button>
+              {:else}
+                <button
+                  class="atlas-watchlist__result-add"
+                  type="button"
+                  title="Add to watchlist"
+                  aria-label={`Add ${label(result)} to watchlist`}
+                  disabled={adding !== null || focusing !== null}
+                  onclick={() => void add(result)}
+                >
+                  <svg viewBox="0 0 16 16" aria-hidden="true">
+                    <path
+                      d="M8 3v10M3 8h10"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                    ></path>
+                  </svg>
+                </button>
+              {/if}
+            </div>
           </div>
         {/each}
       </div>

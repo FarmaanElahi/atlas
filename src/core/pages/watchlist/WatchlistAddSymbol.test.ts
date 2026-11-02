@@ -44,13 +44,20 @@ describe("WatchlistAddSymbol", () => {
     const onClose = vi.fn();
 
     window.atlasSymbols = { search } as unknown as SymbolsApi;
-    window.atlasWatchlist = { addSymbol } as unknown as WatchList;
+    window.atlasWatchlist = {
+      addSymbol,
+      getSymbolColor: vi.fn(async () => null),
+      onListChanged: vi.fn(() => () => {}),
+      onListAdded: vi.fn(() => () => {}),
+      onListRemoved: vi.fn(() => () => {}),
+      onListRenamed: vi.fn(() => () => {}),
+    } as unknown as WatchList;
 
     target = document.createElement("div");
     document.body.append(target);
     component = mount(WatchlistAddSymbol, {
       target,
-      props: { onAdded, onFocus: vi.fn(async () => {}), onClose },
+      props: { existingSymbols: [], onAdded, onFocus: vi.fn(async () => {}), onClose },
     });
 
     const input = target.querySelector<HTMLInputElement>('input[type="search"]');
@@ -61,10 +68,10 @@ describe("WatchlistAddSymbol", () => {
 
     await vi.waitFor(() => {
       expect(search).toHaveBeenCalledWith("RELIANCE");
-      expect(target?.querySelectorAll(".atlas-watchlist__result")).toHaveLength(1);
+      expect(target?.querySelectorAll(".atlas-watchlist__result-row")).toHaveLength(1);
     });
 
-    target.querySelector<HTMLButtonElement>(".atlas-watchlist__result")?.click();
+    target.querySelector<HTMLButtonElement>(".atlas-watchlist__result-add")?.click();
 
     await vi.waitFor(() => {
       expect(addSymbol).toHaveBeenCalledWith("NSEE2885:RELIANCE INDUSTRIES");
@@ -86,13 +93,25 @@ describe("WatchlistAddSymbol", () => {
     const onFocus = vi.fn(async () => {});
 
     window.atlasSymbols = { search } as unknown as SymbolsApi;
-    window.atlasWatchlist = { addSymbol } as unknown as WatchList;
+    window.atlasWatchlist = {
+      addSymbol,
+      getSymbolColor: vi.fn(async () => null),
+      onListChanged: vi.fn(() => () => {}),
+      onListAdded: vi.fn(() => () => {}),
+      onListRemoved: vi.fn(() => () => {}),
+      onListRenamed: vi.fn(() => () => {}),
+    } as unknown as WatchList;
 
     target = document.createElement("div");
     document.body.append(target);
     component = mount(WatchlistAddSymbol, {
       target,
-      props: { onAdded: vi.fn(), onFocus, onClose: vi.fn() },
+      props: {
+        existingSymbols: ["NSEE2885:RELIANCE INDUSTRIES"],
+        onAdded: vi.fn(),
+        onFocus,
+        onClose: vi.fn(),
+      },
     });
 
     const input = target.querySelector<HTMLInputElement>('input[type="search"]');
@@ -101,7 +120,7 @@ describe("WatchlistAddSymbol", () => {
     input.dispatchEvent(new Event("input", { bubbles: true }));
 
     await vi.waitFor(() => {
-      expect(target?.querySelectorAll(".atlas-watchlist__result")).toHaveLength(1);
+      expect(target?.querySelectorAll(".atlas-watchlist__result-row")).toHaveLength(1);
     });
 
     target.querySelector<HTMLButtonElement>(".atlas-watchlist__result-focus")?.click();
@@ -109,6 +128,57 @@ describe("WatchlistAddSymbol", () => {
     await vi.waitFor(() => {
       expect(onFocus).toHaveBeenCalledWith("NSEE2885:RELIANCE INDUSTRIES");
       expect(addSymbol).not.toHaveBeenCalled();
+    });
+  });
+
+  it("shows focus and delete actions for an existing symbol", async () => {
+    const result: SearchSymbolResultItem = {
+      symbol: "RELIANCE-EQ",
+      full_name: "RELIANCE INDUSTRIES",
+      name: "RELIANCE INDUSTRIES",
+      ticker: "NSEE2885:RELIANCE INDUSTRIES",
+      exchange: "NSE",
+    };
+    const removeSymbol = vi.fn(async () => true);
+    const onAdded = vi.fn();
+
+    window.atlasSymbols = { search: vi.fn(async () => [result]) } as unknown as SymbolsApi;
+    window.atlasWatchlist = {
+      removeSymbol,
+      getSymbolColor: vi.fn(async () => null),
+      onListChanged: vi.fn(() => () => {}),
+      onListAdded: vi.fn(() => () => {}),
+      onListRemoved: vi.fn(() => () => {}),
+      onListRenamed: vi.fn(() => () => {}),
+    } as unknown as WatchList;
+
+    target = document.createElement("div");
+    document.body.append(target);
+    component = mount(WatchlistAddSymbol, {
+      target,
+      props: {
+        existingSymbols: ["NSEE2885:RELIANCE INDUSTRIES"],
+        onAdded,
+        onFocus: vi.fn(async () => {}),
+        onClose: vi.fn(),
+      },
+    });
+
+    const input = target.querySelector<HTMLInputElement>('input[type="search"]');
+    if (!input) throw new Error("Search input missing");
+    input.value = "RELIANCE";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+
+    await vi.waitFor(() => {
+      expect(target?.querySelector(".atlas-watchlist__result-focus")).not.toBeNull();
+      expect(target?.querySelector(".atlas-watchlist__result-add")).toBeNull();
+    });
+
+    target.querySelector<HTMLButtonElement>(".atlas-watchlist__result-delete")?.click();
+
+    await vi.waitFor(() => {
+      expect(removeSymbol).toHaveBeenCalledWith("NSEE2885:RELIANCE INDUSTRIES");
+      expect(onAdded).toHaveBeenCalledTimes(1);
     });
   });
 });

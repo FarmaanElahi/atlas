@@ -353,6 +353,7 @@
 
   {#if addOpen}
     <WatchlistAddSymbol
+      existingSymbols={symbols}
       onAdded={() => void loadPage()}
       onFocus={focusSymbol}
       onClose={() => (addOpen = false)}
