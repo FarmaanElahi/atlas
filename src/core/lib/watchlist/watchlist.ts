@@ -79,12 +79,12 @@ export class WatchList {
   }
 
   async getActiveListId(): Promise<string | null> {
-    const combos = await this.loadCombos();
-    if (this.activeComboId && combos[this.activeComboId]) {
-      return this.activeComboId;
+    if (this.activeComboId) {
+      const combos = await this.loadCombos();
+      if (combos[this.activeComboId]) return this.activeComboId;
+      this.activeComboId = null;
     }
 
-    this.activeComboId = null;
     const host = await this.hostWatchlist;
     return host?.getActiveListId() ?? null;
   }
@@ -173,21 +173,19 @@ export class WatchList {
   }
 
   async getFavorites(): Promise<string[]> {
-    const value = await this.storage.get<unknown>(watchlistStorageKey("favorites"));
-    return normalizeIds(value);
+    const ids = await this.storage.get<string[]>(watchlistStorageKey("favorites"));
+    return uniqueIds(ids ?? []);
   }
 
   async setFavorites(ids: string[]): Promise<void> {
-    await this.storage.set(watchlistStorageKey("favorites"), normalizeIds(ids));
+    await this.storage.set(watchlistStorageKey("favorites"), uniqueIds(ids));
   }
 
-  async getLastColor(): Promise<ColorName | null> {
-    const value = await this.storage.get<unknown>(watchlistStorageKey("lastColor"));
-    return COLOR_NAMES.find((color) => color === value) ?? null;
+  getLastColor(): Promise<ColorName | null> {
+    return this.storage.get<ColorName>(watchlistStorageKey("lastColor"));
   }
 
   async setLastColor(color: ColorName): Promise<void> {
-    if (!COLOR_NAMES.includes(color)) throw new Error(`Unknown color: ${color}`);
     await this.storage.set(watchlistStorageKey("lastColor"), color);
   }
 
@@ -195,7 +193,10 @@ export class WatchList {
     const key = watchlistStorageKey("combos");
     return this.storage.subscribe((changes) => {
       const change = changes[key];
-      if (change) listener(parseCombos(change.newValue));
+      if (!change) return;
+
+      const combos = change.newValue as Record<string, ComboDefinition> | undefined;
+      listener(combos ?? {});
     });
   }
 
@@ -203,7 +204,10 @@ export class WatchList {
     const key = watchlistStorageKey("favorites");
     return this.storage.subscribe((changes) => {
       const change = changes[key];
-      if (change) listener(normalizeIds(change.newValue));
+      if (!change) return;
+
+      const ids = change.newValue as string[] | undefined;
+      listener(uniqueIds(ids ?? []));
     });
   }
 
@@ -265,10 +269,6 @@ export class WatchList {
   }
 
   async setSymbolColor(symbol: string, color: ColorName | null): Promise<void> {
-    if (color !== null && !COLOR_NAMES.includes(color)) {
-      throw new Error(`Unknown color: ${color}`);
-    }
-
     const host = await this.hostWatchlist;
     if (!host) return;
 
@@ -363,8 +363,10 @@ export class WatchList {
   }
 
   private async loadCombos(): Promise<Record<string, ComboDefinition>> {
-    const value = await this.storage.get<unknown>(watchlistStorageKey("combos"));
-    return parseCombos(value);
+    const combos = await this.storage.get<Record<string, ComboDefinition>>(
+      watchlistStorageKey("combos"),
+    );
+    return combos ?? {};
   }
 
   private async saveCombos(combos: Record<string, ComboDefinition>): Promise<void> {
@@ -372,7 +374,7 @@ export class WatchList {
   }
 
   private validateMembers(host: HostWatchlist, ids: string[]): string[] {
-    const members = normalizeIds(ids);
+    const members = uniqueIds(ids);
     const hostLists = host.getAllLists() ?? {};
 
     for (const id of members) {
@@ -417,38 +419,6 @@ function cloneCombo(combo: ComboDefinition): ComboDefinition {
   return { ...combo, memberListIds: [...combo.memberListIds] };
 }
 
-function normalizeIds(value: unknown): string[] {
-  if (!Array.isArray(value)) return [];
-
-  const seen = new Set<string>();
-  const ids: string[] = [];
-  for (const item of value) {
-    if (typeof item !== "string" || !item || seen.has(item)) continue;
-    seen.add(item);
-    ids.push(item);
-  }
-
-  return ids;
-}
-
-function parseCombos(value: unknown): Record<string, ComboDefinition> {
-  if (!isRecord(value)) return {};
-
-  const combos: Record<string, ComboDefinition> = {};
-  for (const [id, raw] of Object.entries(value)) {
-    if (!isRecord(raw)) continue;
-
-    const title = typeof raw.title === "string" && raw.title.trim() ? raw.title : id;
-    combos[id] = {
-      id,
-      title,
-      memberListIds: normalizeIds(raw.memberListIds),
-    };
-  }
-
-  return combos;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+function uniqueIds(ids: string[]): string[] {
+  return [...new Set(ids)];
 }
