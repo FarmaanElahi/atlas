@@ -12,9 +12,19 @@ let component: Component | undefined;
 let target: HTMLDivElement | undefined;
 
 function createApi(aSymbols = ["###Section", "A"], initialFavorites: string[] = []) {
-  const lists = {
-    a: { id: "a", title: "A" },
-    b: { id: "b", title: "B", color: "Blue" },
+  const lists: Record<
+    string,
+    {
+      id: string;
+      title: string;
+      kind: "host" | "combo";
+      color?: string;
+      symbols?: string[];
+      memberListIds?: string[];
+    }
+  > = {
+    a: { id: "a", title: "A", kind: "host" },
+    b: { id: "b", title: "B", kind: "host", color: "Blue" },
   };
   const snapshots: Record<string, string[]> = {
     a: aSymbols,
@@ -22,6 +32,8 @@ function createApi(aSymbols = ["###Section", "A"], initialFavorites: string[] = 
   };
   let active = "a";
   let favorites = [...initialFavorites];
+  let created = 0;
+  const listChangedListeners = new Set<(id: string) => void>();
 
   const api = {
     getAllLists: vi.fn(async () => lists),
@@ -30,16 +42,92 @@ function createApi(aSymbols = ["###Section", "A"], initialFavorites: string[] = 
       active = id;
     }),
     getList: vi.fn(async (id: string) => snapshots[id] ?? null),
+    updateList: vi.fn(async (id: string, symbols: string[]) => {
+      snapshots[id] = [...symbols];
+      for (const listener of listChangedListeners) listener(id);
+    }),
+    removeSymbolFromList: vi.fn(async (id: string, symbol: string) => {
+      const symbols = snapshots[id] ?? [];
+      if (!symbols.includes(symbol)) return false;
+      snapshots[id] = symbols.filter((item) => item !== symbol);
+      return true;
+    }),
+    createList: vi.fn(async (title: string) => {
+      const id = `created-${++created}`;
+      const list = { id, title, kind: "host" as const };
+      lists[id] = list;
+      snapshots[id] = [];
+      return list;
+    }),
+    createCombo: vi.fn(async (title: string, memberListIds: string[]) => {
+      const id = `combo-${++created}`;
+      const combo = { id, title, memberListIds: [...memberListIds] };
+      lists[id] = { id, title, kind: "combo", memberListIds: [...memberListIds] };
+      snapshots[id] = memberListIds.flatMap((memberId) => snapshots[memberId] ?? []);
+      return combo;
+    }),
+    renameList: vi.fn(async (id: string, title: string) => {
+      const list = lists[id];
+      if (list) list.title = title;
+    }),
+    deleteList: vi.fn(async (id: string) => {
+      delete lists[id];
+      delete snapshots[id];
+      if (active === id)
+        active = Object.keys(lists).find((key) => lists[key]?.kind === "host") ?? "";
+    }),
+    updateCombo: vi.fn(async (id: string, patch: { title?: string; memberListIds?: string[] }) => {
+      const list = lists[id];
+      if (!list) return;
+      if (patch.title !== undefined) list.title = patch.title;
+      if (patch.memberListIds !== undefined) {
+        list.memberListIds = [...patch.memberListIds];
+        snapshots[id] = patch.memberListIds.flatMap((memberId) => snapshots[memberId] ?? []);
+      }
+    }),
+    deleteCombo: vi.fn(async (id: string) => {
+      delete lists[id];
+      delete snapshots[id];
+      if (active === id)
+        active = Object.keys(lists).find((key) => lists[key]?.kind === "host") ?? "";
+    }),
     getFavorites: vi.fn(async () => favorites),
     setFavorites: vi.fn(async (ids: string[]) => {
       favorites = [...ids];
     }),
     onFavoritesChanged: vi.fn(() => () => {}),
+    getSettings: vi.fn(async () => ({
+      columns: { last: true, change: true, changePercent: true, turnover: true },
+      columnWidths: {
+        symbol: 95,
+        last: 54,
+        change: 44,
+        changePercent: 44,
+        turnover: 49,
+      },
+    })),
+    updateSettings: vi.fn(async (patch: Record<string, unknown>) => ({
+      columns: { last: true, change: true, changePercent: true, turnover: true },
+      columnWidths: {
+        symbol: 95,
+        last: 54,
+        change: 44,
+        changePercent: 44,
+        turnover: 49,
+      },
+      ...patch,
+    })),
+    onSettingsChanged: vi.fn(() => () => {}),
+    addSymbol: vi.fn(async () => true),
+    removeSymbol: vi.fn(async () => true),
     getSymbolColor: vi.fn(async () => null),
     setSymbolColor: vi.fn(async () => {}),
     getLastColor: vi.fn(async () => null),
     setLastColor: vi.fn(async () => {}),
-    onListChanged: vi.fn(() => () => {}),
+    onListChanged: vi.fn((listener: (id: string) => void) => {
+      listChangedListeners.add(listener);
+      return () => listChangedListeners.delete(listener);
+    }),
     onListAdded: vi.fn(() => () => {}),
     onListRemoved: vi.fn(() => () => {}),
     onListRenamed: vi.fn(() => () => {}),
@@ -104,6 +192,14 @@ async function openMenu(root: HTMLDivElement): Promise<HTMLButtonElement[]> {
   return [...root.querySelectorAll<HTMLButtonElement>(".atlas-watchlist__menu-item")];
 }
 
+async function openOverflow(root: HTMLDivElement): Promise<HTMLButtonElement[]> {
+  root.querySelector<HTMLButtonElement>(".atlas-watchlist__overflow-button")?.click();
+  await vi.waitFor(() => {
+    expect(root.querySelector(".atlas-watchlist__overflow-menu")).not.toBeNull();
+  });
+  return [...root.querySelectorAll<HTMLButtonElement>(".atlas-watchlist__overflow-item")];
+}
+
 afterEach(() => {
   if (component) unmount(component);
   target?.remove();
@@ -118,6 +214,13 @@ afterEach(() => {
 describe("Watchlist page", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    HTMLDialogElement.prototype.showModal = function showModal() {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close = function close() {
+      this.open = false;
+      this.dispatchEvent(new Event("close"));
+    };
   });
 
   it("switches the rendered list through the header menu", async () => {
@@ -158,6 +261,66 @@ describe("Watchlist page", () => {
     expect(root.querySelectorAll(".atlas-watchlist__row")).toHaveLength(1);
   });
 
+  it("expands a flat section only until the next section", async () => {
+    const root = await render({ aSymbols: ["###First", "A", "B", "###Second", "C", "D"] });
+    await vi.waitFor(() => {
+      expect(root.querySelectorAll(".atlas-watchlist__row")).toHaveLength(4);
+      expect(root.querySelectorAll(".atlas-watchlist__section")).toHaveLength(2);
+    });
+
+    const sections = [...root.querySelectorAll<HTMLButtonElement>(".atlas-watchlist__section")];
+    sections[0]?.click();
+    await tick();
+    expect(
+      [...root.querySelectorAll<HTMLElement>(".atlas-watchlist__row")].map(
+        (row) => row.dataset.symbol,
+      ),
+    ).toEqual(["C", "D"]);
+
+    sections[1]?.click();
+    await tick();
+    expect(root.querySelectorAll(".atlas-watchlist__row")).toHaveLength(0);
+
+    sections[0]?.click();
+    await tick();
+    expect(
+      [...root.querySelectorAll<HTMLElement>(".atlas-watchlist__row")].map(
+        (row) => row.dataset.symbol,
+      ),
+    ).toEqual(["A", "B"]);
+  });
+
+  it("renders empty sections without removing them", async () => {
+    const root = await render({
+      aSymbols: ["###Empty first", "###Second", "A", "###Empty last"],
+    });
+    await vi.waitFor(() => {
+      expect(root.querySelectorAll(".atlas-watchlist__section")).toHaveLength(3);
+      expect(root.querySelectorAll(".atlas-watchlist__row")).toHaveLength(1);
+    });
+    expect(root.textContent).toContain("Empty first");
+    expect(root.textContent).toContain("Empty last");
+  });
+
+  it("deletes a section by deleting its marker only", async () => {
+    const root = await render({ aSymbols: ["###First", "A", "###Second", "B"] });
+    await vi.waitFor(() => {
+      expect(root.querySelectorAll(".atlas-watchlist__section")).toHaveLength(2);
+    });
+
+    root.querySelector<HTMLButtonElement>(".atlas-watchlist__section")?.focus();
+    root
+      .querySelector<HTMLButtonElement>(".atlas-watchlist__section")
+      ?.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true }));
+
+    await vi.waitFor(() => {
+      expect(
+        (window.atlasWatchlist as unknown as { updateList: ReturnType<typeof vi.fn> }).updateList,
+      ).toHaveBeenLastCalledWith("a", ["A", "###Second", "B"]);
+      expect(root.querySelectorAll(".atlas-watchlist__section")).toHaveLength(1);
+    });
+  });
+
   it("keeps section collapse state scoped to its list", async () => {
     const root = await render();
     await vi.waitFor(() => {
@@ -196,6 +359,24 @@ describe("Watchlist page", () => {
     expect(root.querySelector(".atlas-watchlist__row")?.classList.contains("is-selected")).toBe(
       true,
     );
+  });
+
+  it("moves the selected row immediately when the chart switch is pending", async () => {
+    const root = await render({ aSymbols: ["A", "B"] });
+    await vi.waitFor(() => {
+      expect(root.querySelectorAll(".atlas-watchlist__row")).toHaveLength(2);
+    });
+
+    const chart = window.__atlas_tv?.activeChart?.() as unknown as {
+      setSymbol: ReturnType<typeof vi.fn>;
+    };
+    chart.setSymbol.mockImplementation(() => new Promise<void>(() => {}));
+
+    const rows = [...root.querySelectorAll<HTMLButtonElement>(".atlas-watchlist__row")];
+    rows[1]?.click();
+    await tick();
+
+    expect(rows[1]?.classList.contains("is-selected")).toBe(true);
   });
 
   it("lets each row resolve its own symbol", async () => {
@@ -289,6 +470,426 @@ describe("Watchlist page", () => {
     });
   });
 
+  it("adds a section immediately after the selected symbol", async () => {
+    const root = await render({ aSymbols: ["A", "B"] });
+    await vi.waitFor(() => {
+      expect(root.querySelectorAll(".atlas-watchlist__row")).toHaveLength(2);
+    });
+
+    const firstRow = root.querySelector<HTMLButtonElement>(".atlas-watchlist__row");
+    if (!firstRow) throw new Error("First row missing");
+    firstRow.dispatchEvent(
+      new MouseEvent("contextmenu", {
+        bubbles: true,
+        cancelable: true,
+        clientX: 20,
+        clientY: 20,
+      }),
+    );
+    await vi.waitFor(() => {
+      expect(root.querySelector(".atlas-watchlist__context")).not.toBeNull();
+    });
+
+    const menuItems = [
+      ...root.querySelectorAll<HTMLButtonElement>(".atlas-watchlist__context-item"),
+    ];
+    menuItems.find((item) => item.textContent.trim() === "Add a section")?.click();
+    await vi.waitFor(() => {
+      expect(root.querySelector('dialog[aria-label="Add section"]')).not.toBeNull();
+    });
+
+    const dialog = root.querySelector<HTMLDialogElement>('dialog[aria-label="Add section"]');
+    const input = dialog?.querySelector<HTMLInputElement>("input");
+    if (!input) throw new Error("Section name input missing");
+    input.value = "After A";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    dialog?.querySelector("form")?.dispatchEvent(new SubmitEvent("submit", { bubbles: true }));
+
+    await vi.waitFor(() => {
+      expect(
+        (window.atlasWatchlist as unknown as { updateList: ReturnType<typeof vi.fn> }).updateList,
+      ).toHaveBeenCalledWith("a", ["A", "###After A", "B"]);
+      expect(root.querySelectorAll(".atlas-watchlist__section")).toHaveLength(1);
+      expect(root.textContent).toContain("After A");
+    });
+  });
+
+  it("opens add-symbol from the empty-state button", async () => {
+    const root = await render({ aSymbols: [] });
+    await vi.waitFor(() => {
+      expect(root.querySelector(".atlas-watchlist__empty-action")).not.toBeNull();
+    });
+
+    root.querySelector<HTMLButtonElement>(".atlas-watchlist__empty-action")?.click();
+    await vi.waitFor(() => {
+      expect(root.querySelector("dialog")).not.toBeNull();
+    });
+  });
+
+  it("adds a section to the end from the overflow menu", async () => {
+    const root = await render({ aSymbols: [] });
+    await vi.waitFor(() => {
+      expect(root.querySelector(".atlas-watchlist__empty-action")).not.toBeNull();
+    });
+
+    const items = await openOverflow(root);
+    items.find((item) => item.textContent.trim() === "Add section")?.click();
+    await vi.waitFor(() => {
+      expect(root.querySelector('dialog[aria-label="Add section"]')).not.toBeNull();
+    });
+
+    const dialog = root.querySelector<HTMLDialogElement>('dialog[aria-label="Add section"]');
+    const input = dialog?.querySelector<HTMLInputElement>("input");
+    if (!input) throw new Error("Section name input missing");
+    input.value = "New section";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    dialog?.querySelector("form")?.dispatchEvent(new SubmitEvent("submit", { bubbles: true }));
+
+    await vi.waitFor(() => {
+      expect(
+        (window.atlasWatchlist as unknown as { updateList: ReturnType<typeof vi.fn> }).updateList,
+      ).toHaveBeenLastCalledWith("a", ["###New section"]);
+      expect(root.querySelectorAll(".atlas-watchlist__section")).toHaveLength(1);
+    });
+  });
+
+  it("creates a list from the overflow menu and switches to it", async () => {
+    const root = await render();
+    await vi.waitFor(() => {
+      expect(root.querySelector(".atlas-watchlist__switcher-title")?.textContent).toBe("A");
+    });
+
+    const items = await openOverflow(root);
+    items[0]?.click();
+    await vi.waitFor(() => {
+      expect(root.querySelector('dialog[aria-label="Add new list"]')).not.toBeNull();
+    });
+    expect(
+      root.querySelector(".atlas-watchlist__overflow-button")?.getAttribute("aria-expanded"),
+    ).toBe("false");
+    expect(root.querySelector(".atlas-watchlist__overflow-menu")).toBeNull();
+
+    const dialog = root.querySelector<HTMLDialogElement>('dialog[aria-label="Add new list"]');
+    const input = dialog?.querySelector<HTMLInputElement>("input");
+    if (!input) throw new Error("List name input missing");
+    input.value = "My list";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    dialog?.querySelector("form")?.dispatchEvent(new SubmitEvent("submit", { bubbles: true }));
+
+    await vi.waitFor(() => {
+      expect(root.querySelector(".atlas-watchlist__switcher-title")?.textContent).toBe("My list");
+    });
+    expect(
+      (window.atlasWatchlist as unknown as { createList: ReturnType<typeof vi.fn> }).createList,
+    ).toHaveBeenCalledWith("My list");
+  });
+
+  it("creates a combo from selected host lists and switches to it", async () => {
+    const root = await render();
+    await vi.waitFor(() => {
+      expect(root.querySelector(".atlas-watchlist__switcher-title")?.textContent).toBe("A");
+    });
+
+    const items = await openOverflow(root);
+    items[1]?.click();
+    await vi.waitFor(() => {
+      expect(root.querySelector('dialog[aria-label="Add combo list"]')).not.toBeNull();
+    });
+    expect(root.querySelector(".atlas-watchlist__overflow-menu")).toBeNull();
+
+    const dialog = root.querySelector<HTMLDialogElement>('dialog[aria-label="Add combo list"]');
+    const input = dialog?.querySelector<HTMLInputElement>("input");
+    if (!input) throw new Error("Combo name input missing");
+    input.value = "My combo";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    const checks = [
+      ...(dialog?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]') ?? []),
+    ];
+    checks[0]?.click();
+    checks[1]?.click();
+    await tick();
+    dialog?.querySelector("form")?.dispatchEvent(new SubmitEvent("submit", { bubbles: true }));
+
+    await vi.waitFor(() => {
+      expect(root.querySelector(".atlas-watchlist__switcher-title")?.textContent).toBe("My combo");
+    });
+    expect(
+      (window.atlasWatchlist as unknown as { createCombo: ReturnType<typeof vi.fn> }).createCombo,
+    ).toHaveBeenCalledWith("My combo", ["a", "b"]);
+    expect(
+      root.querySelector<HTMLButtonElement>('[aria-label="Combos are read-only"]')?.disabled,
+    ).toBe(true);
+  });
+
+  it("renames the active host list", async () => {
+    const root = await render();
+    await vi.waitFor(() => {
+      expect(root.querySelector(".atlas-watchlist__switcher-title")?.textContent).toBe("A");
+    });
+
+    const items = await openOverflow(root);
+    items.find((item) => item.textContent.trim() === "Rename list")?.click();
+    await vi.waitFor(() => {
+      expect(root.querySelector('dialog[aria-label="Rename list"]')).not.toBeNull();
+    });
+
+    const dialog = root.querySelector<HTMLDialogElement>('dialog[aria-label="Rename list"]');
+    const input = dialog?.querySelector<HTMLInputElement>("input");
+    if (!input) throw new Error("List name input missing");
+    expect(input.value).toBe("A");
+    input.value = "Renamed list";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    dialog?.querySelector("form")?.dispatchEvent(new SubmitEvent("submit", { bubbles: true }));
+
+    await vi.waitFor(() => {
+      expect(root.querySelector(".atlas-watchlist__switcher-title")?.textContent).toBe(
+        "Renamed list",
+      );
+    });
+    expect(
+      (window.atlasWatchlist as unknown as { renameList: ReturnType<typeof vi.fn> }).renameList,
+    ).toHaveBeenCalledWith("a", "Renamed list");
+  });
+
+  it("edits and deletes the active combo", async () => {
+    const root = await render();
+    await vi.waitFor(() => {
+      expect(root.querySelector(".atlas-watchlist__switcher-title")?.textContent).toBe("A");
+    });
+
+    let items = await openOverflow(root);
+    items[1]?.click();
+    await vi.waitFor(() => {
+      expect(root.querySelector('dialog[aria-label="Add combo list"]')).not.toBeNull();
+    });
+
+    let dialog = root.querySelector<HTMLDialogElement>('dialog[aria-label="Add combo list"]');
+    let input = dialog?.querySelector<HTMLInputElement>("input");
+    if (!input) throw new Error("Combo name input missing");
+    input.value = "My combo";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    dialog?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')[0]?.click();
+    await tick();
+    dialog?.querySelector("form")?.dispatchEvent(new SubmitEvent("submit", { bubbles: true }));
+
+    await vi.waitFor(() => {
+      expect(root.querySelector(".atlas-watchlist__switcher-title")?.textContent).toBe("My combo");
+    });
+
+    items = await openOverflow(root);
+    items.find((item) => item.textContent.trim() === "Edit combo")?.click();
+    await vi.waitFor(() => {
+      expect(root.querySelector('dialog[aria-label="Edit combo list"]')).not.toBeNull();
+    });
+
+    dialog = root.querySelector<HTMLDialogElement>('dialog[aria-label="Edit combo list"]');
+    input = dialog?.querySelector<HTMLInputElement>("input");
+    if (!input) throw new Error("Combo name input missing");
+    expect(input.value).toBe("My combo");
+    input.value = "Renamed combo";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    dialog?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')[1]?.click();
+    dialog?.querySelector("form")?.dispatchEvent(new SubmitEvent("submit", { bubbles: true }));
+
+    await vi.waitFor(() => {
+      expect(root.querySelector(".atlas-watchlist__switcher-title")?.textContent).toBe(
+        "Renamed combo",
+      );
+    });
+    expect(
+      (window.atlasWatchlist as unknown as { updateCombo: ReturnType<typeof vi.fn> }).updateCombo,
+    ).toHaveBeenCalledWith("combo-1", { title: "Renamed combo", memberListIds: ["a", "b"] });
+
+    items = await openOverflow(root);
+    items.find((item) => item.textContent.trim() === "Delete combo")?.click();
+    await vi.waitFor(() => {
+      expect(root.querySelector('dialog[aria-label="Delete combo"]')).not.toBeNull();
+    });
+    root
+      .querySelector<HTMLDialogElement>('dialog[aria-label="Delete combo"]')
+      ?.querySelector<HTMLButtonElement>('button[type="submit"]')
+      ?.click();
+
+    await vi.waitFor(() => {
+      expect(root.querySelector(".atlas-watchlist__switcher-title")?.textContent).toBe("A");
+    });
+    expect(
+      (window.atlasWatchlist as unknown as { deleteCombo: ReturnType<typeof vi.fn> }).deleteCombo,
+    ).toHaveBeenCalledWith("combo-1");
+  });
+
+  it("deletes the active host list after confirmation", async () => {
+    const root = await render();
+    await vi.waitFor(() => {
+      expect(root.querySelector(".atlas-watchlist__switcher-title")?.textContent).toBe("A");
+    });
+
+    const items = await openOverflow(root);
+    items.find((item) => item.textContent.trim() === "Delete list")?.click();
+    await vi.waitFor(() => {
+      expect(root.querySelector('dialog[aria-label="Delete list"]')).not.toBeNull();
+    });
+    root
+      .querySelector<HTMLDialogElement>('dialog[aria-label="Delete list"]')
+      ?.querySelector<HTMLButtonElement>('button[type="submit"]')
+      ?.click();
+
+    await vi.waitFor(() => {
+      expect(root.querySelector(".atlas-watchlist__switcher-title")?.textContent).toBe("B");
+    });
+    const watchlist = window.atlasWatchlist as unknown as {
+      deleteList: ReturnType<typeof vi.fn>;
+      setActiveList: ReturnType<typeof vi.fn>;
+    };
+    expect(watchlist.setActiveList).toHaveBeenCalledWith("b");
+    expect(watchlist.deleteList).toHaveBeenCalledWith("a");
+  });
+
+  it("applies column visibility across watchlists", async () => {
+    const root = await render();
+    await vi.waitFor(() => {
+      expect(root.querySelector(".atlas-watchlist__columns")?.textContent).toContain("Last");
+    });
+
+    const overflowItems = await openOverflow(root);
+    overflowItems.find((item) => item.textContent.trim() === "Last")?.click();
+    await vi.waitFor(() => {
+      expect(root.querySelector(".atlas-watchlist__columns")?.textContent).not.toContain("Last");
+    });
+
+    const menuItems = await openMenu(root);
+    menuItems[1]?.click();
+    await vi.waitFor(() => {
+      expect(root.querySelector(".atlas-watchlist__switcher-title")?.textContent).toBe("B");
+    });
+    expect(root.querySelector(".atlas-watchlist__columns")?.textContent).not.toContain("Last");
+  });
+
+  it("keeps existing rows resolved when another symbol is added", async () => {
+    const resolve = vi.fn(async (symbol: string) => ({
+      ...resolved(symbol),
+      name: `Name ${symbol}`,
+      ticker: `T:${symbol}`,
+    }));
+    const subscribe = vi.fn((ticker: string, listener: (quote: QuoteData) => void) => {
+      void ticker;
+      void listener;
+      return vi.fn();
+    });
+    const root = await render({ aSymbols: ["A"], resolve, quotes: { subscribe } });
+    await vi.waitFor(() => {
+      expect(resolve).toHaveBeenCalledWith("A");
+      expect(subscribe).toHaveBeenCalledWith("T:A", expect.any(Function));
+      expect(root.textContent).toContain("Name A");
+    });
+
+    const search = vi.fn(async () => [{ symbol: "B", ticker: "B", name: "B" }]);
+    (window.atlasSymbols as unknown as { search: typeof search }).search = search;
+
+    root.querySelector<HTMLButtonElement>('[aria-label="Add symbol"]')?.click();
+    await vi.waitFor(() => {
+      expect(root.querySelector("dialog.atlas-watchlist__dialog")).not.toBeNull();
+    });
+    const dialog = root.querySelector<HTMLDialogElement>("dialog.atlas-watchlist__dialog");
+    const input = dialog?.querySelector<HTMLInputElement>('input[type="search"]');
+    if (!input) throw new Error("Add symbol search input missing");
+    input.value = "B";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+
+    await vi.waitFor(() => {
+      expect(dialog?.querySelector(".atlas-watchlist__result-add")).not.toBeNull();
+    });
+    dialog?.querySelector<HTMLButtonElement>(".atlas-watchlist__result-add")?.click();
+
+    await vi.waitFor(() => {
+      expect(root.querySelectorAll(".atlas-watchlist__row")).toHaveLength(2);
+      expect(subscribe).toHaveBeenCalledWith("T:B", expect.any(Function));
+    });
+    expect(resolve.mock.calls.filter(([symbol]) => symbol === "A")).toHaveLength(1);
+    expect(subscribe.mock.calls.filter(([ticker]) => ticker === "T:A")).toHaveLength(1);
+  });
+
+  it("sorts the host list order and persists the new order", async () => {
+    const root = await render({ aSymbols: ["B", "A"] });
+    await vi.waitFor(() => {
+      expect(root.querySelectorAll(".atlas-watchlist__row")).toHaveLength(2);
+    });
+
+    const watchlist = window.atlasWatchlist as unknown as {
+      updateList: ReturnType<typeof vi.fn>;
+      getList: (id: string) => Promise<string[] | null>;
+    };
+    root.querySelector<HTMLButtonElement>('[aria-label="Sort by Symbol"]')?.click();
+
+    await vi.waitFor(() => {
+      expect(root.querySelector<HTMLElement>(".atlas-watchlist__row")?.dataset.sortSymbol).toBe(
+        "A",
+      );
+    });
+    expect(watchlist.updateList).toHaveBeenCalledWith("a", ["A", "B"]);
+    await expect(watchlist.getList("a")).resolves.toEqual(["A", "B"]);
+    expect(root.querySelector(".atlas-watchlist__sort-arrow")?.textContent).toBe("↑");
+
+    root.querySelector<HTMLButtonElement>('[aria-label="Restore watchlist order"]')?.click();
+    await vi.waitFor(() => {
+      expect(watchlist.updateList).toHaveBeenLastCalledWith("a", ["B", "A"]);
+      expect(root.querySelector<HTMLElement>(".atlas-watchlist__row")?.dataset.sortSymbol).toBe(
+        "B",
+      );
+    });
+    expect(root.querySelector('[aria-label="Restore watchlist order"]')).toBeNull();
+    expect(root.querySelector(".atlas-watchlist__sort-arrow")).toBeNull();
+  });
+
+  it("sorts by color with uncolored symbols first in ascending order", async () => {
+    const root = await render({ aSymbols: ["A", "C", "B"] });
+    await vi.waitFor(() => {
+      expect(root.querySelectorAll(".atlas-watchlist__row")).toHaveLength(3);
+    });
+
+    const watchlist = window.atlasWatchlist as unknown as {
+      getAllLists: ReturnType<typeof vi.fn>;
+      updateList: ReturnType<typeof vi.fn>;
+    };
+    watchlist.getAllLists.mockResolvedValue({
+      a: { id: "a", title: "A", kind: "host", symbols: ["A", "C", "B"] },
+      red: { id: "red", title: "Red", kind: "host", color: "Red", symbols: ["A"] },
+      blue: { id: "blue", title: "Blue", kind: "host", color: "Blue", symbols: ["B"] },
+    });
+
+    const colorSort = root.querySelector<HTMLButtonElement>('[aria-label="Sort by color"]');
+    colorSort?.click();
+
+    await vi.waitFor(() => {
+      expect(watchlist.updateList).toHaveBeenLastCalledWith("a", ["C", "A", "B"]);
+      expect(root.querySelector<HTMLElement>(".atlas-watchlist__row")?.dataset.sortSymbol).toBe(
+        "C",
+      );
+    });
+    expect(colorSort?.classList.contains("is-active")).toBe(true);
+
+    colorSort?.click();
+    await vi.waitFor(() => {
+      expect(watchlist.updateList).toHaveBeenLastCalledWith("a", ["A", "B", "C"]);
+      expect(root.querySelector<HTMLElement>(".atlas-watchlist__row")?.dataset.sortSymbol).toBe(
+        "A",
+      );
+    });
+    expect(root.querySelector('[aria-label="Restore watchlist order"]')).not.toBeNull();
+
+    colorSort?.click();
+    await vi.waitFor(() => {
+      expect(watchlist.updateList).toHaveBeenLastCalledWith("a", ["A", "C", "B"]);
+      expect(root.querySelector<HTMLElement>(".atlas-watchlist__row")?.dataset.sortSymbol).toBe(
+        "A",
+      );
+    });
+    await vi.waitFor(() => {
+      expect(colorSort?.classList.contains("is-active")).toBe(false);
+      expect(root.querySelector('[aria-label="Restore watchlist order"]')).toBeNull();
+    });
+  });
+
   it("shows the quote columns in the header", async () => {
     const root = await render();
     await vi.waitFor(() => {
@@ -297,6 +898,47 @@ describe("Watchlist page", () => {
 
     expect(root.querySelector(".atlas-watchlist__columns")?.textContent).toContain("Chg");
     expect(root.querySelector(".atlas-watchlist__columns")?.textContent).toContain("Chg%");
+    expect(root.querySelector(".atlas-watchlist__columns")?.textContent).toContain("Turnover");
+  });
+
+  it("toggles a column from the overflow menu", async () => {
+    const root = await render();
+    await vi.waitFor(() => {
+      expect(root.querySelector(".atlas-watchlist__columns")?.textContent).toContain("Last");
+    });
+
+    const items = await openOverflow(root);
+    items.find((item) => item.textContent.trim() === "Last")?.click();
+
+    await vi.waitFor(() => {
+      expect(root.querySelector(".atlas-watchlist__columns")?.textContent).not.toContain("Last");
+    });
+    expect(
+      (window.atlasWatchlist as unknown as { updateSettings: ReturnType<typeof vi.fn> })
+        .updateSettings,
+    ).toHaveBeenCalledWith({
+      columns: { last: false, change: true, changePercent: true, turnover: true },
+    });
+  });
+
+  it("reconciles a stale row when the host delete returns false", async () => {
+    const root = await render({ aSymbols: ["A"] });
+    await vi.waitFor(() => {
+      expect(root.querySelectorAll(".atlas-watchlist__row")).toHaveLength(1);
+    });
+
+    const watchlist = window.atlasWatchlist as unknown as {
+      removeSymbol: ReturnType<typeof vi.fn>;
+      getList: ReturnType<typeof vi.fn>;
+    };
+    watchlist.removeSymbol.mockResolvedValueOnce(false);
+    watchlist.getList.mockResolvedValueOnce([]);
+
+    root.querySelector<HTMLButtonElement>(".atlas-watchlist__row-delete")?.click();
+
+    await vi.waitFor(() => {
+      expect(root.querySelectorAll(".atlas-watchlist__row")).toHaveLength(0);
+    });
   });
 
   it("subscribes after resolution and unsubscribes when the row unmounts", async () => {
@@ -341,6 +983,35 @@ describe("Watchlist page", () => {
     expect(row?.textContent).toContain("123.45");
     expect(row?.textContent).toContain("-1.20");
     expect(row?.textContent).toContain("-0.96%");
+  });
+
+  it("computes turnover from HLC3 and volume in crores", async () => {
+    let emit: ((quote: QuoteData) => void) | undefined;
+    const subscribe = vi.fn((_ticker: string, listener: (quote: QuoteData) => void) => {
+      emit = listener;
+      return vi.fn();
+    });
+    const resolve = vi.fn(async (symbol: string) => ({
+      ...resolved(symbol),
+      ticker: `T:${symbol}`,
+      high: 330,
+      low: 300,
+      close: 300,
+    }));
+
+    const root = await render({ aSymbols: ["A"], resolve, quotes: { subscribe } });
+    await vi.waitFor(() => {
+      expect(subscribe).toHaveBeenCalled();
+    });
+
+    emit?.({
+      s: "ok",
+      n: "T:A",
+      v: { lp: 300, high_price: 0, low_price: 0, volume: 10_000_000 },
+    });
+    await vi.waitFor(() => {
+      expect(root.querySelector(".atlas-watchlist__row")?.textContent).toContain("310.0");
+    });
   });
 
   it("ignores a stale page-load rejection after switching lists", async () => {

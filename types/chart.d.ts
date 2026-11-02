@@ -31,6 +31,20 @@ export interface QuoteData {
   errmsg?: string;
 }
 
+export interface SearchSymbolResultItem {
+  symbol: string;
+  full_name: string;
+  description?: string;
+  exchange?: string;
+  ticker?: string;
+  type?: string;
+  name?: string;
+  logo_urls?: string[];
+  Ticker_t?: string;
+  Sym_t?: string;
+  [key: string]: unknown;
+}
+
 export interface Datafeed {
   resolveSymbol(
     symbol: string,
@@ -44,6 +58,13 @@ export interface Datafeed {
     listenerGUID: string,
   ): void;
   unsubscribeQuotes(listenerGUID: string): void;
+  searchSymbols(
+    userInput: string,
+    exchange: string,
+    symbolType: string,
+    onResult: (symbols: SearchSymbolResultItem[]) => void,
+    onError?: (reason?: string) => void,
+  ): void;
 }
 
 export interface HostWatchlistEntry {

@@ -3,12 +3,13 @@ import { describe, expect, it, vi } from "vitest";
 import type { ChartWidget, Datafeed, SymbolInfo } from "@atlas/types/chart";
 import { SymbolsApi } from "./symbols";
 
-function widget(datafeed: Pick<Datafeed, "resolveSymbol">) {
+function widget(datafeed: Pick<Datafeed, "resolveSymbol"> & Partial<Datafeed>) {
   return {
     _options: {
       datafeed: {
         subscribeQuotes: vi.fn(),
         unsubscribeQuotes: vi.fn(),
+        searchSymbols: vi.fn(),
         ...datafeed,
       },
     },
@@ -112,5 +113,38 @@ describe("SymbolsApi", () => {
 
     expect(results.map((result) => result.name)).toEqual(["A", "B", "C"]);
     expect(flushes).toEqual([["A", "B", "C"]]);
+  });
+
+  it("forwards symbol search arguments and results", async () => {
+    const items = [
+      {
+        symbol: "RELIANCE-EQ",
+        full_name: "RELIANCE INDUSTRIES",
+        name: "RELIANCE INDUSTRIES",
+        ticker: "NSEE2885:RELIANCE INDUSTRIES",
+        exchange: "NSE",
+      },
+    ];
+    const searchSymbols = vi.fn(
+      (
+        _query: string,
+        _exchange: string,
+        _type: string,
+        onResult: (results: typeof items) => void,
+      ) => onResult(items),
+    );
+
+    const symbols = new SymbolsApi(
+      widget({ searchSymbols } as unknown as Pick<Datafeed, "resolveSymbol"> & Partial<Datafeed>),
+    );
+
+    await expect(symbols.search("RELIANCE", "NSE", "stock")).resolves.toEqual(items);
+    expect(searchSymbols).toHaveBeenCalledWith(
+      "RELIANCE",
+      "NSE",
+      "stock",
+      expect.any(Function),
+      expect.any(Function),
+    );
   });
 });

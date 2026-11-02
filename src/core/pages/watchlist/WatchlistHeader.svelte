@@ -1,6 +1,10 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import type { WatchList } from "@atlas/core/lib/watchlist/watchlist";
+  import type {
+    WatchList,
+    WatchlistColumnKey,
+    WatchlistColumnVisibility,
+  } from "@atlas/core/lib/watchlist/watchlist";
 
   interface Props {
     title: string;
@@ -8,10 +12,23 @@
     activeId: string | null;
     favorites: string[];
     menuOpen: boolean;
+    overflowOpen: boolean;
+    columns: WatchlistColumnVisibility;
     disabled: boolean;
+    addSymbolDisabled: boolean;
     onToggle: () => void;
+    onToggleOverflow: () => void;
+    onToggleColumn: (column: WatchlistColumnKey) => void;
     onSelect: (id: string) => void;
     onToggleFavorite: (id: string) => void;
+    onAddSymbol: () => void;
+    onAddList: () => void;
+    onAddCombo: () => void;
+    onAddSection: () => void;
+    onRenameList: () => void;
+    onDeleteList: () => void;
+    onEditCombo: () => void;
+    onDeleteCombo: () => void;
     onClose: (restoreFocus?: boolean) => void;
   }
 
@@ -21,15 +38,37 @@
     activeId,
     favorites,
     menuOpen,
+    overflowOpen,
+    columns,
     disabled,
+    addSymbolDisabled,
     onToggle,
+    onToggleOverflow,
+    onToggleColumn,
     onSelect,
     onToggleFavorite,
+    onAddSymbol,
+    onAddList,
+    onAddCombo,
+    onAddSection,
+    onRenameList,
+    onDeleteList,
+    onEditCombo,
+    onDeleteCombo,
     onClose,
   }: Props = $props();
 
+  const columnOptions = [
+    { key: "last", label: "Last" },
+    { key: "change", label: "Change" },
+    { key: "changePercent", label: "Change %" },
+    { key: "turnover", label: "Turnover" },
+  ] as const;
+
   let trigger: HTMLButtonElement;
   let menu = $state<HTMLDivElement>();
+  let overflowMenu = $state<HTMLDivElement>();
+  let activeList = $derived(activeId ? lists[activeId] : undefined);
 
   $effect(() => {
     if (!menuOpen) return;
@@ -40,6 +79,20 @@
       const active = menu?.querySelector<HTMLButtonElement>('[aria-current="true"]');
       const first = menu?.querySelector<HTMLButtonElement>(".atlas-watchlist__menu-item");
       (active ?? first)?.focus();
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  });
+
+  $effect(() => {
+    if (!overflowOpen) return;
+
+    let cancelled = false;
+    void tick().then(() => {
+      if (cancelled || !overflowOpen) return;
+      overflowMenu?.querySelector<HTMLButtonElement>(".atlas-watchlist__overflow-item")?.focus();
     });
 
     return () => {
@@ -181,5 +234,142 @@
         {/each}
       </div>
     {/if}
+  </div>
+
+  <div class="atlas-watchlist__header-actions">
+    <button
+      class="atlas-watchlist__header-action"
+      type="button"
+      title={addSymbolDisabled ? "Combos are read-only" : "Add symbol"}
+      aria-label={addSymbolDisabled ? "Combos are read-only" : "Add symbol"}
+      disabled={addSymbolDisabled}
+      onclick={onAddSymbol}
+    >
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path
+          d="M8 3v10M3 8h10"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+        ></path>
+      </svg>
+    </button>
+    <div class="atlas-watchlist__overflow">
+      <button
+        class="atlas-watchlist__header-action atlas-watchlist__overflow-button"
+        type="button"
+        title="More watchlist actions"
+        aria-label="More watchlist actions"
+        aria-haspopup="menu"
+        aria-expanded={overflowOpen}
+        onclick={onToggleOverflow}
+      >
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <circle cx="3.2" cy="8" r="1.25" fill="currentColor"></circle>
+          <circle cx="8" cy="8" r="1.25" fill="currentColor"></circle>
+          <circle cx="12.8" cy="8" r="1.25" fill="currentColor"></circle>
+        </svg>
+      </button>
+
+      {#if overflowOpen}
+        <div
+          class="atlas-watchlist__overflow-menu"
+          role="menu"
+          aria-label="Watchlist actions"
+          bind:this={overflowMenu}
+        >
+          <button
+            class="atlas-watchlist__menu-item atlas-watchlist__overflow-item"
+            type="button"
+            role="menuitem"
+            onclick={onAddList}
+          >
+            Add new list
+          </button>
+          <button
+            class="atlas-watchlist__menu-item atlas-watchlist__overflow-item"
+            type="button"
+            role="menuitem"
+            onclick={onAddCombo}
+          >
+            Add combo list
+          </button>
+          {#if activeList?.kind === "host"}
+            <button
+              class="atlas-watchlist__menu-item atlas-watchlist__overflow-item"
+              type="button"
+              role="menuitem"
+              onclick={onAddSection}
+            >
+              Add section
+            </button>
+          {/if}
+          {#if activeList}
+            <div class="atlas-watchlist__menu-divider"></div>
+            {#if activeList.kind === "host"}
+              <button
+                class="atlas-watchlist__menu-item atlas-watchlist__overflow-item"
+                type="button"
+                role="menuitem"
+                onclick={onRenameList}
+              >
+                Rename list
+              </button>
+              <button
+                class="atlas-watchlist__menu-item atlas-watchlist__overflow-item is-danger"
+                type="button"
+                role="menuitem"
+                onclick={onDeleteList}
+              >
+                Delete list
+              </button>
+            {:else}
+              <button
+                class="atlas-watchlist__menu-item atlas-watchlist__overflow-item"
+                type="button"
+                role="menuitem"
+                onclick={onEditCombo}
+              >
+                Edit combo
+              </button>
+              <button
+                class="atlas-watchlist__menu-item atlas-watchlist__overflow-item is-danger"
+                type="button"
+                role="menuitem"
+                onclick={onDeleteCombo}
+              >
+                Delete combo
+              </button>
+            {/if}
+          {/if}
+          <div class="atlas-watchlist__menu-divider"></div>
+          <span class="atlas-watchlist__menu-label">Show columns</span>
+          {#each columnOptions as column (column.key)}
+            <button
+              class="atlas-watchlist__menu-item atlas-watchlist__overflow-item"
+              type="button"
+              role="menuitemcheckbox"
+              aria-checked={columns[column.key]}
+              onclick={() => onToggleColumn(column.key)}
+            >
+              <span>{column.label}</span>
+              {#if columns[column.key]}
+                <svg class="atlas-watchlist__check" viewBox="0 0 12 12" aria-hidden="true">
+                  <path
+                    d="M2.5 6.5 5 9l4.5-6"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  ></path>
+                </svg>
+              {/if}
+            </button>
+          {/each}
+        </div>
+      {/if}
+    </div>
   </div>
 </header>

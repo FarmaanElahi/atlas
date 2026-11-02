@@ -16,6 +16,7 @@ import {
 const COMBOS_KEY = watchlistStorageKey("combos");
 const FAVORITES_KEY = watchlistStorageKey("favorites");
 const LAST_COLOR_KEY = watchlistStorageKey("lastColor");
+const SETTINGS_KEY = watchlistStorageKey("settings");
 
 function createStorage(initial: Record<string, unknown> = {}) {
   const values = new Map(Object.entries(initial));
@@ -332,6 +333,107 @@ describe("Watchlist", () => {
     expect(favoriteChanges).toHaveLength(1);
   });
 
+  it("adds and removes symbols on the active host list", async () => {
+    const { watchlist, lists } = createWatchlist();
+
+    await expect(watchlist.addSymbol("NSE:NEW")).resolves.toBe(true);
+    expect(lists.default?.symbols).toEqual(["NSE:RELIANCE", "###Index", "NSE:NIFTY 50", "NSE:NEW"]);
+    await expect(watchlist.addSymbol("NSE:NEW")).resolves.toBe(false);
+
+    await expect(watchlist.removeSymbol("NSE:NEW")).resolves.toBe(true);
+    expect(lists.default?.symbols).not.toContain("NSE:NEW");
+    await expect(watchlist.removeSymbol("NSE:NEW")).resolves.toBe(false);
+  });
+
+  it("adds a symbol to a specific host list", async () => {
+    const { watchlist, lists } = createWatchlist();
+
+    await expect(watchlist.addSymbolToList("red", "NSE:TCS")).resolves.toBe(false);
+    await expect(watchlist.addSymbolToList("red", "NSE:NEW")).resolves.toBe(true);
+    expect(lists.red?.symbols).toEqual(["NSE:TCS", "NSE:NEW"]);
+
+    await expect(watchlist.addSymbolToList("missing", "NSE:NEW")).resolves.toBe(false);
+  });
+
+  it("adds to a colored list through the one-color rule", async () => {
+    const { watchlist, lists } = createWatchlist();
+    await watchlist.setSymbolColor("NSE:SBIN", "Green");
+
+    await expect(watchlist.addSymbolToList("created-1", "NSE:TCS")).resolves.toBe(true);
+    expect(lists.red?.symbols).toEqual([]);
+    expect(lists["created-1"]?.symbols).toEqual(["NSE:SBIN", "NSE:TCS"]);
+  });
+
+  it("removes a symbol from a specific host list", async () => {
+    const { watchlist, lists } = createWatchlist();
+
+    await expect(watchlist.removeSymbolFromList("red", "NSE:TCS")).resolves.toBe(true);
+    expect(lists.red?.symbols).toEqual([]);
+    await expect(watchlist.removeSymbolFromList("red", "NSE:TCS")).resolves.toBe(false);
+    await expect(watchlist.removeSymbolFromList("missing", "NSE:TCS")).resolves.toBe(false);
+  });
+
+  it("rejects symbol add and remove when the active list is a combo", async () => {
+    const combo = { id: "c1", title: "Combo", memberListIds: ["default"] };
+    const { watchlist } = createWatchlist(comboStorage(combo));
+    await watchlist.setActiveList("c1");
+
+    await expect(watchlist.addSymbol("NSE:NEW")).rejects.toThrow("Combo lists are read-only.");
+    await expect(watchlist.removeSymbol("NSE:RELIANCE")).rejects.toThrow(
+      "Combo lists are read-only.",
+    );
+  });
+
+  it("reads and updates watchlist settings", async () => {
+    const { watchlist, values } = createWatchlist({
+      [SETTINGS_KEY]: { showQuotes: false },
+    });
+
+    await expect(watchlist.getSettings()).resolves.toMatchObject({
+      columns: { last: false, change: false, changePercent: false, turnover: false },
+      columnWidths: {
+        symbol: 95,
+        last: 54,
+        change: 44,
+        changePercent: 44,
+        turnover: 49,
+      },
+    });
+
+    const columnWidths = {
+      symbol: 184,
+      last: 64,
+      change: 56,
+      changePercent: 54,
+      turnover: 62,
+    };
+    await expect(watchlist.updateSettings({ columnWidths })).resolves.toMatchObject({
+      columnWidths,
+    });
+    await expect(watchlist.getSettings()).resolves.toMatchObject({ columnWidths });
+    expect(values.get(SETTINGS_KEY)).toMatchObject({ columnWidths });
+  });
+
+  it("notifies settings subscribers of storage changes", async () => {
+    const { watchlist } = createWatchlist();
+    const seen: unknown[] = [];
+    const stop = watchlist.onSettingsChanged((settings) => seen.push(settings));
+
+    await watchlist.updateSettings({
+      columns: { last: false, change: true, changePercent: true, turnover: true },
+    });
+    stop();
+    await watchlist.updateSettings({
+      columnWidths: { symbol: 100, last: 50, change: 40, changePercent: 40, turnover: 45 },
+    });
+
+    expect(seen).toEqual([
+      expect.objectContaining({
+        columns: { last: false, change: true, changePercent: true, turnover: true },
+      }),
+    ]);
+  });
+
   it("writes host lists through create, update, rename, save, and delete", async () => {
     const { watchlist, lists } = createWatchlist();
 
@@ -380,13 +482,14 @@ describe("Watchlist", () => {
     await expect(watchlist.getSymbolColor("NSE:TCS")).resolves.toBe("Red");
 
     await watchlist.setSymbolColor("NSE:TCS", "Green");
-    const green = Object.values(lists).find((list) => list.title === "Green");
+    const greenId = Object.values(lists).find((list) => list.title === "Green")?.id;
     expect(lists.red?.symbols).toEqual([]);
-    expect(green?.symbols).toEqual(["NSE:TCS"]);
+    expect(greenId).toBeDefined();
+    expect(lists[greenId!]?.symbols).toEqual(["NSE:TCS"]);
     await expect(watchlist.getSymbolColor("NSE:TCS")).resolves.toBe("Green");
 
     await watchlist.setSymbolColor("NSE:TCS", null);
-    expect(green?.symbols).toEqual([]);
+    expect(lists[greenId!]?.symbols).toEqual([]);
     await expect(watchlist.getSymbolColor("NSE:TCS")).resolves.toBeNull();
   });
 

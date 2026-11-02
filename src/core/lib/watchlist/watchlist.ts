@@ -23,6 +23,46 @@ export interface ComboPatch {
   memberListIds?: string[];
 }
 
+export interface WatchlistColumnVisibility {
+  last: boolean;
+  change: boolean;
+  changePercent: boolean;
+  turnover: boolean;
+}
+
+export type WatchlistColumnKey = keyof WatchlistColumnVisibility;
+
+export interface WatchlistColumnWidths {
+  symbol: number;
+  last: number;
+  change: number;
+  changePercent: number;
+  turnover: number;
+}
+
+export interface WatchlistSettings {
+  columns: WatchlistColumnVisibility;
+  columnWidths: WatchlistColumnWidths;
+}
+
+export const DEFAULT_WATCHLIST_COLUMNS: WatchlistColumnVisibility = {
+  last: true,
+  change: true,
+  changePercent: true,
+  turnover: true,
+};
+
+export const DEFAULT_WATCHLIST_SETTINGS: WatchlistSettings = {
+  columns: { ...DEFAULT_WATCHLIST_COLUMNS },
+  columnWidths: {
+    symbol: 95,
+    last: 54,
+    change: 44,
+    changePercent: 44,
+    turnover: 49,
+  },
+};
+
 export interface ListSummary {
   id: string;
   title: string;
@@ -34,7 +74,9 @@ export interface ListSummary {
 
 export type WatchlistStorage = Pick<StorageApi, "get" | "set" | "subscribe">;
 
-export function watchlistStorageKey(kind: "combos" | "favorites" | "lastColor"): string {
+export function watchlistStorageKey(
+  kind: "combos" | "favorites" | "lastColor" | "settings",
+): string {
   return `${STORAGE_PREFIX}.${window.location.host}.${kind}`;
 }
 
@@ -189,6 +231,34 @@ export class WatchList {
     await this.storage.set(watchlistStorageKey("lastColor"), color);
   }
 
+  async getSettings(): Promise<WatchlistSettings> {
+    const value = await this.storage.get<StoredWatchlistSettings>(watchlistStorageKey("settings"));
+    return normalizeSettings(value);
+  }
+
+  async updateSettings(patch: Partial<WatchlistSettings>): Promise<WatchlistSettings> {
+    const current = await this.getSettings();
+    const settings: WatchlistSettings = {
+      ...current,
+      ...patch,
+      columns: { ...(patch.columns ?? current.columns) },
+      columnWidths: { ...(patch.columnWidths ?? current.columnWidths) },
+    };
+    await this.storage.set(watchlistStorageKey("settings"), settings);
+    return settings;
+  }
+
+  onSettingsChanged(listener: (settings: WatchlistSettings) => void): () => void {
+    const key = watchlistStorageKey("settings");
+    return this.storage.subscribe((changes) => {
+      const change = changes[key];
+      if (!change) return;
+
+      const value = change.newValue as StoredWatchlistSettings | undefined;
+      listener(normalizeSettings(value));
+    });
+  }
+
   onCombosChanged(listener: (combos: Record<string, ComboDefinition>) => void): () => void {
     const key = watchlistStorageKey("combos");
     return this.storage.subscribe((changes) => {
@@ -251,6 +321,73 @@ export class WatchList {
 
     const host = await this.hostWatchlist;
     return host?.saveList({ ...list, symbols: [...list.symbols] }) ?? false;
+  }
+
+  async addSymbol(symbol: string): Promise<boolean> {
+    const listId = await this.activeHostListId();
+    const host = await this.hostWatchlist;
+    if (!host) throw new Error("Host watchlist is unavailable.");
+
+    const symbols = host.getList(listId) ?? [];
+    if (symbols.includes(symbol)) return false;
+
+    host.updateList(listId, [...symbols, symbol]);
+    return true;
+  }
+
+  async addSymbolToList(listId: string, symbol: string): Promise<boolean> {
+    const combos = await this.loadCombos();
+    if (combos[listId]) throw new Error("Combo lists are read-only.");
+
+    const host = await this.hostWatchlist;
+    if (!host) throw new Error("Host watchlist is unavailable.");
+
+    const target = host.getAllLists()?.[listId];
+    if (!target) return false;
+
+    const symbols = host.getList(listId) ?? [];
+    if (symbols.includes(symbol)) return false;
+
+    const color = colorForTitle(target.title);
+    if (color) {
+      await this.setSymbolColor(symbol, color);
+      return true;
+    }
+
+    host.updateList(listId, [...symbols, symbol]);
+    return true;
+  }
+
+  async removeSymbolFromList(listId: string, symbol: string): Promise<boolean> {
+    const combos = await this.loadCombos();
+    if (combos[listId]) throw new Error("Combo lists are read-only.");
+
+    const host = await this.hostWatchlist;
+    if (!host) throw new Error("Host watchlist is unavailable.");
+
+    const symbols = host.getList(listId) ?? [];
+    if (!symbols.includes(symbol)) return false;
+
+    host.updateList(
+      listId,
+      symbols.filter((item) => item !== symbol),
+    );
+    return true;
+  }
+
+  async removeSymbol(symbol: string): Promise<boolean> {
+    const listId = await this.activeHostListId();
+    const host = await this.hostWatchlist;
+    if (!host) throw new Error("Host watchlist is unavailable.");
+
+    const symbols = host.getList(listId) ?? [];
+    if (!symbols.includes(symbol)) return false;
+
+    host.updateList(
+      listId,
+      symbols.filter((item) => item !== symbol),
+    );
+    return true;
   }
 
   async getSymbolColor(symbol: string): Promise<ColorName | null> {
@@ -384,10 +521,38 @@ export class WatchList {
     return members;
   }
 
+  private async activeHostListId(): Promise<string> {
+    const id = await this.getActiveListId();
+    if (!id) throw new Error("No active watchlist.");
+
+    const combos = await this.loadCombos();
+    if (combos[id]) throw new Error("Combo lists are read-only.");
+    return id;
+  }
+
   private async assertHostList(id: string): Promise<void> {
     const combos = await this.loadCombos();
     if (combos[id]) throw new Error("Combo lists are read-only.");
   }
+}
+
+type StoredWatchlistSettings = Partial<WatchlistSettings> & { showQuotes?: boolean };
+
+function normalizeSettings(value: StoredWatchlistSettings | null | undefined): WatchlistSettings {
+  const { showQuotes, ...stored } = value ?? {};
+  const columns = stored.columns
+    ? { ...DEFAULT_WATCHLIST_COLUMNS, ...stored.columns }
+    : showQuotes === false
+      ? { last: false, change: false, changePercent: false, turnover: false }
+      : { ...DEFAULT_WATCHLIST_COLUMNS };
+
+  return {
+    columns,
+    columnWidths: {
+      ...DEFAULT_WATCHLIST_SETTINGS.columnWidths,
+      ...(stored.columnWidths ?? {}),
+    },
+  };
 }
 
 function summaryForHost(id: string, entry: HostWatchlistEntry): ListSummary {
