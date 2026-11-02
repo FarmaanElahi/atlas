@@ -963,7 +963,9 @@
 
 .atlas-watchlist__columns {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 58px 52px 50px 24px;
+  grid-template-columns:
+    minmax(0, var(--atlas-watchlist-symbol)) minmax(0, var(--atlas-watchlist-last))
+    minmax(0, var(--atlas-watchlist-change)) minmax(0, var(--atlas-watchlist-change-percent)) 24px;
   flex: 0 0 auto;
   align-items: center;
   gap: 6px;
@@ -977,6 +979,31 @@
 
 .atlas-watchlist__columns .is-right {
   text-align: right;
+}
+
+.atlas-watchlist__column {
+  position: relative;
+  min-width: 0;
+}
+
+.atlas-watchlist__column-resizer {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  right: -6px;
+  bottom: 0;
+  width: 7px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.atlas-watchlist__column-resizer:hover,
+.atlas-watchlist__column-resizer:focus-visible {
+  background: color-mix(in srgb, var(--atlas-accent) 45%, transparent);
+  outline: none;
 }
 
 .atlas-watchlist__columns.is-no-quotes,
@@ -1055,7 +1082,9 @@
 
 .atlas-watchlist__row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 58px 52px 50px 24px;
+  grid-template-columns:
+    minmax(0, var(--atlas-watchlist-symbol)) minmax(0, var(--atlas-watchlist-last))
+    minmax(0, var(--atlas-watchlist-change)) minmax(0, var(--atlas-watchlist-change-percent)) 24px;
   align-items: center;
   gap: 6px;
   width: 100%;

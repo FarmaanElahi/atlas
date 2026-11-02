@@ -222,6 +222,12 @@ onFavoritesChanged(listener): () => void;
 interface WatchlistSettings {
   showLogos: boolean;
   showQuotes: boolean;
+  columnWidths: {
+    symbol: number;
+    last: number;
+    change: number;
+    changePercent: number;
+  };
 }
 
 getSettings(): Promise<WatchlistSettings>;
@@ -232,6 +238,13 @@ onSettingsChanged(listener): () => void;
 Settings are Atlas-owned, host-scoped, and stored in `chrome.storage.sync`.
 `showLogos` controls row logos and `showQuotes` controls the Last/Chg/Chg%
 columns. The header settings button exposes both toggles.
+
+`columnWidths` stores the four data-column weight values. The table grid uses
+those values as `fr` tracks, so a resize adjusts the boundary between two
+adjacent columns and the result scales with the panel. Dragging a column
+boundary writes the new widths through `updateSettings`; they persist across
+reloads. Quote columns disappear when `showQuotes` is off; the stored widths are
+kept for when they return.
 
 ## Storage keys
 

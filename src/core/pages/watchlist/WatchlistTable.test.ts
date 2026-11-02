@@ -39,10 +39,12 @@ describe("WatchlistTable", () => {
       activeSymbol: null,
       showLogos: true,
       showQuotes: true,
+      columnWidths: { symbol: 160, last: 58, change: 52, changePercent: 50 },
       canDeleteSymbols: true,
       onDeleteSymbol: vi.fn(),
       onSelectSymbol: vi.fn(),
       onContextMenu: vi.fn(),
+      onColumnWidthsChange: vi.fn(),
       onToggleSection: vi.fn(),
       ...overrides,
     };
@@ -91,6 +93,33 @@ describe("WatchlistTable", () => {
     const root = render(props({ status: "no-active", rows: [] }));
 
     expect(root.textContent).toContain("No active watchlist.");
+  });
+
+  it("resizes a column boundary and reports the new widths", () => {
+    const onColumnWidthsChange = vi.fn();
+    const root = render(props({ onColumnWidthsChange }));
+    const cells = [
+      ...root.querySelectorAll<HTMLElement>(".atlas-watchlist__columns .atlas-watchlist__column"),
+    ];
+    const widths = [160, 58, 52, 50];
+
+    for (const [index, cell] of cells.entries()) {
+      cell.getBoundingClientRect = () => ({ width: widths[index] ?? 0 }) as DOMRect;
+    }
+
+    const resizer = root.querySelector<HTMLButtonElement>(".atlas-watchlist__column-resizer");
+    resizer?.dispatchEvent(
+      new MouseEvent("pointerdown", { bubbles: true, cancelable: true, clientX: 100 }),
+    );
+    document.dispatchEvent(new MouseEvent("pointermove", { bubbles: true, clientX: 110 }));
+    document.dispatchEvent(new MouseEvent("pointerup", { bubbles: true }));
+
+    expect(onColumnWidthsChange).toHaveBeenCalledWith({
+      symbol: 170,
+      last: 48,
+      change: 52,
+      changePercent: 50,
+    });
   });
 
   it("does not select a row for an unrelated key", () => {

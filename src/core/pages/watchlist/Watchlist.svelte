@@ -4,6 +4,7 @@
   import {
     DEFAULT_WATCHLIST_SETTINGS,
     type WatchList,
+    type WatchlistColumnWidths,
     type WatchlistSettings,
   } from "@atlas/core/lib/watchlist/watchlist";
   import WatchlistAddSymbol from "./WatchlistAddSymbol.svelte";
@@ -167,9 +168,16 @@
 
     try {
       settings = await watchlist.updateSettings(patch);
+      error = "";
     } catch (reason) {
       error = reason instanceof Error ? reason.message : "Could not update settings.";
     }
+  }
+
+  function resizeColumns(columnWidths: WatchlistColumnWidths): void {
+    const next = { ...columnWidths };
+    settings = { ...settings, columnWidths: next };
+    void updateSettings({ columnWidths: next });
   }
 
   function openAddSymbol(): void {
@@ -478,10 +486,12 @@
       {activeSymbol}
       showLogos={settings.showLogos}
       showQuotes={settings.showQuotes}
+      columnWidths={settings.columnWidths}
       {canDeleteSymbols}
       onDeleteSymbol={deleteSymbol}
       onSelectSymbol={selectSymbol}
       onContextMenu={openContextMenu}
+      onColumnWidthsChange={resizeColumns}
       onToggleSection={toggleSection}
     />
   </div>

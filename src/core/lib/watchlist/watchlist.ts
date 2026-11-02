@@ -23,14 +23,28 @@ export interface ComboPatch {
   memberListIds?: string[];
 }
 
+export interface WatchlistColumnWidths {
+  symbol: number;
+  last: number;
+  change: number;
+  changePercent: number;
+}
+
 export interface WatchlistSettings {
   showLogos: boolean;
   showQuotes: boolean;
+  columnWidths: WatchlistColumnWidths;
 }
 
 export const DEFAULT_WATCHLIST_SETTINGS: WatchlistSettings = {
   showLogos: true,
   showQuotes: true,
+  columnWidths: {
+    symbol: 160,
+    last: 58,
+    change: 52,
+    changePercent: 50,
+  },
 };
 
 export interface ListSummary {
@@ -209,7 +223,12 @@ export class WatchList {
   }
 
   async updateSettings(patch: Partial<WatchlistSettings>): Promise<WatchlistSettings> {
-    const settings = { ...(await this.getSettings()), ...patch };
+    const current = await this.getSettings();
+    const settings: WatchlistSettings = {
+      ...current,
+      ...patch,
+      columnWidths: { ...(patch.columnWidths ?? current.columnWidths) },
+    };
     await this.storage.set(watchlistStorageKey("settings"), settings);
     return settings;
   }

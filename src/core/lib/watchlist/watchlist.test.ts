@@ -380,16 +380,24 @@ describe("Watchlist", () => {
       [SETTINGS_KEY]: { showQuotes: false },
     });
 
-    await expect(watchlist.getSettings()).resolves.toEqual({
+    await expect(watchlist.getSettings()).resolves.toMatchObject({
       showLogos: true,
       showQuotes: false,
+      columnWidths: { symbol: 160, last: 58, change: 52, changePercent: 50 },
     });
 
-    await expect(watchlist.updateSettings({ showLogos: false })).resolves.toEqual({
+    await expect(watchlist.updateSettings({ showLogos: false })).resolves.toMatchObject({
       showLogos: false,
       showQuotes: false,
     });
-    expect(values.get(SETTINGS_KEY)).toEqual({ showLogos: false, showQuotes: false });
+    expect(values.get(SETTINGS_KEY)).toMatchObject({ showLogos: false, showQuotes: false });
+
+    const columnWidths = { symbol: 184, last: 64, change: 56, changePercent: 54 };
+    await expect(watchlist.updateSettings({ columnWidths })).resolves.toMatchObject({
+      columnWidths,
+    });
+    await expect(watchlist.getSettings()).resolves.toMatchObject({ columnWidths });
+    expect(values.get(SETTINGS_KEY)).toMatchObject({ columnWidths });
   });
 
   it("notifies settings subscribers of storage changes", async () => {
@@ -401,7 +409,7 @@ describe("Watchlist", () => {
     stop();
     await watchlist.updateSettings({ showLogos: false });
 
-    expect(seen).toEqual([{ showLogos: true, showQuotes: false }]);
+    expect(seen).toEqual([expect.objectContaining({ showLogos: true, showQuotes: false })]);
   });
 
   it("writes host lists through create, update, rename, save, and delete", async () => {

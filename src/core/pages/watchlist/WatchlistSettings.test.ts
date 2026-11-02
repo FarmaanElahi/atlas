@@ -22,7 +22,11 @@ describe("WatchlistSettings", () => {
     component = mount(WatchlistSettings, {
       target,
       props: {
-        settings: { showLogos: true, showQuotes: true },
+        settings: {
+          showLogos: true,
+          showQuotes: true,
+          columnWidths: { symbol: 160, last: 58, change: 52, changePercent: 50 },
+        },
         onChange,
         onClose: vi.fn(),
       },

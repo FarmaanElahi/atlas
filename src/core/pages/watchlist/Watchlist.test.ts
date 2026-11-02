@@ -35,10 +35,15 @@ function createApi(aSymbols = ["###Section", "A"], initialFavorites: string[] = 
       favorites = [...ids];
     }),
     onFavoritesChanged: vi.fn(() => () => {}),
-    getSettings: vi.fn(async () => ({ showLogos: true, showQuotes: true })),
+    getSettings: vi.fn(async () => ({
+      showLogos: true,
+      showQuotes: true,
+      columnWidths: { symbol: 160, last: 58, change: 52, changePercent: 50 },
+    })),
     updateSettings: vi.fn(async (patch: Record<string, boolean>) => ({
       showLogos: true,
       showQuotes: true,
+      columnWidths: { symbol: 160, last: 58, change: 52, changePercent: 50 },
       ...patch,
     })),
     onSettingsChanged: vi.fn(() => () => {}),
