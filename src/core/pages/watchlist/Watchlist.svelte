@@ -1,0 +1,252 @@
+<script lang="ts">
+  import { onMount } from "svelte";
+  import { SvelteMap, SvelteSet } from "svelte/reactivity";
+  import type { WatchList } from "@atlas/core/lib/watchlist/watchlist";
+  import WatchlistHeader from "./WatchlistHeader.svelte";
+  import WatchlistTable from "./WatchlistTable.svelte";
+  import type { WatchlistRow, WatchlistStatus } from "./types";
+
+  let root: HTMLDivElement;
+  let lists = $state<Awaited<ReturnType<WatchList["getAllLists"]>>>({});
+  let activeId = $state<Awaited<ReturnType<WatchList["getActiveListId"]>>>(null);
+  let symbols = $state<string[]>([]);
+  let loading = $state(true);
+  let error = $state("");
+  let menuOpen = $state(false);
+  let activeSymbol = $state<string | null>(null);
+
+  const collapsedByList = new SvelteMap<string, SvelteSet<string>>();
+  const emptyCollapsed = new SvelteSet<string>();
+  let generation = 0;
+  let chartCleanup: (() => void) | null = null;
+
+  let rows = $derived(buildRows(symbols, collapsedFor(activeId)));
+  let status: WatchlistStatus = $derived(
+    error
+      ? "error"
+      : loading
+        ? "loading"
+        : Object.keys(lists).length
+          ? activeId
+            ? "ready"
+            : "no-active"
+          : "empty",
+  );
+
+  function api(): WatchList | null {
+    return window.atlasWatchlist ?? null;
+  }
+
+  function titleFor(id: string | null): string {
+    if (!id) return "Watchlist";
+    return lists[id]?.title ?? "Watchlist";
+  }
+
+  function collapsedFor(listId: string | null): SvelteSet<string> {
+    return (listId ? collapsedByList.get(listId) : undefined) ?? emptyCollapsed;
+  }
+
+  function collapseSet(listId: string): SvelteSet<string> {
+    let set = collapsedByList.get(listId);
+    if (!set) {
+      set = new SvelteSet();
+      collapsedByList.set(listId, set);
+    }
+    return set;
+  }
+
+  function buildRows(symbols: string[], collapsed: SvelteSet<string>): WatchlistRow[] {
+    const next: WatchlistRow[] = [];
+    let hidden = false;
+    let sectionIndex = 0;
+
+    for (const item of symbols) {
+      if (item.startsWith("###")) {
+        const title = item.slice(3).trim() || "Section";
+        const key = `${sectionIndex}:${title}`;
+        sectionIndex += 1;
+        hidden = collapsed.has(key);
+        next.push({ kind: "section", key, title, collapsed: hidden });
+        continue;
+      }
+
+      next.push({ kind: "symbol", symbol: item, hidden });
+    }
+
+    return next;
+  }
+
+  function toggleSection(key: string): void {
+    const listId = activeId;
+    if (!listId) return;
+
+    const collapsed = collapseSet(listId);
+    if (collapsed.has(key)) collapsed.delete(key);
+    else collapsed.add(key);
+  }
+
+  function readChartSymbol(): string | null {
+    try {
+      const chart = window.__atlas_tv?.activeChart?.();
+      const symbol = chart?.symbol?.();
+      return typeof symbol === "string" && symbol.trim() ? symbol : null;
+    } catch (error) {
+      console.warn("[atlas:watchlist] Could not read the chart symbol", error);
+      return null;
+    }
+  }
+
+  async function loadPage(expectedId?: string): Promise<void> {
+    const watchlist = api();
+    if (!watchlist) {
+      loading = false;
+      error = "Watchlist API is not available.";
+      return;
+    }
+
+    const gen = ++generation;
+    if (!Object.keys(lists).length) loading = true;
+
+    try {
+      const nextLists = await watchlist.getAllLists();
+      const nextActiveId = await watchlist.getActiveListId();
+      const nextSymbols = nextActiveId ? await watchlist.getList(nextActiveId) : [];
+      if (gen !== generation) return;
+
+      if (expectedId && nextActiveId !== expectedId) {
+        loading = false;
+        error = "The host did not switch watchlists.";
+        return;
+      }
+
+      error = "";
+      lists = nextLists;
+      activeId = nextActiveId;
+      symbols = nextSymbols ?? [];
+      activeSymbol = readChartSymbol();
+      loading = false;
+    } catch (reason) {
+      if (gen !== generation) return;
+      loading = false;
+      error = reason instanceof Error ? reason.message : "Could not load the watchlist.";
+    }
+  }
+
+  function toggleMenu(): void {
+    if (!Object.keys(lists).length) return;
+    const opening = !menuOpen;
+    menuOpen = opening;
+    if (opening) void loadPage();
+  }
+
+  function closeMenu(restoreFocus = false): void {
+    menuOpen = false;
+    if (restoreFocus) {
+      root.querySelector<HTMLButtonElement>(".atlas-watchlist__switcher-button")?.focus();
+    }
+  }
+
+  async function switchList(id: string): Promise<void> {
+    const watchlist = api();
+    if (!watchlist) return;
+
+    if (id === activeId) {
+      menuOpen = false;
+      return;
+    }
+
+    menuOpen = false;
+
+    try {
+      await watchlist.setActiveList(id);
+      await loadPage(id);
+    } catch (reason) {
+      loading = false;
+      error = reason instanceof Error ? reason.message : "Could not switch watchlists.";
+    }
+  }
+
+  async function selectSymbol(symbol: string): Promise<void> {
+    try {
+      const chart = window.__atlas_tv?.activeChart?.();
+      if (!chart?.setSymbol) return;
+      await chart.setSymbol(symbol);
+      activeSymbol = symbol;
+    } catch (error) {
+      console.warn("[atlas:watchlist] Could not set the chart symbol", error);
+    }
+  }
+
+  onMount(() => {
+    const document = root.ownerDocument;
+    const switcher = root.querySelector<HTMLElement>(".atlas-watchlist__switcher");
+
+    const onPointerDown = (event: PointerEvent): void => {
+      if (!menuOpen) return;
+      const target = event.target as Node | null;
+      if (target && switcher?.contains(target)) return;
+      closeMenu();
+    };
+
+    const onKeydown = (event: KeyboardEvent): void => {
+      if (event.key === "Escape" && menuOpen) closeMenu(true);
+    };
+
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeydown);
+
+    try {
+      const chart = window.__atlas_tv?.activeChart?.();
+      if (chart?.onSymbolChanged) {
+        const subscription = chart.onSymbolChanged();
+        if (subscription?.subscribe) {
+          const onSymbolChanged = () => {
+            activeSymbol = readChartSymbol();
+          };
+          subscription.subscribe(null, onSymbolChanged);
+          chartCleanup = () => {
+            try {
+              subscription.unsubscribe?.(null, onSymbolChanged);
+            } catch (error) {
+              console.warn("[atlas:watchlist] Could not unsubscribe from chart symbols", error);
+            }
+          };
+        }
+      }
+    } catch (error) {
+      console.warn("[atlas:watchlist] Could not subscribe to chart symbols", error);
+    }
+
+    void loadPage();
+
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeydown);
+      chartCleanup?.();
+    };
+  });
+</script>
+
+<div class="atlas-page atlas-watchlist" bind:this={root}>
+  <WatchlistHeader
+    title={titleFor(activeId)}
+    {lists}
+    {activeId}
+    {menuOpen}
+    disabled={Object.keys(lists).length === 0}
+    onToggle={toggleMenu}
+    onSelect={switchList}
+    onClose={closeMenu}
+  />
+
+  <div class="atlas-watchlist__body">
+    <WatchlistTable
+      {status}
+      {error}
+      {rows}
+      {activeSymbol}
+      onSelectSymbol={selectSymbol}
+      onToggleSection={toggleSection}
+    />
+  </div>
+</div>
