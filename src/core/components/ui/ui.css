@@ -493,6 +493,11 @@
   outline-offset: -2px;
 }
 
+.atlas-watchlist__section .atlas-watchlist__chevron {
+  width: 18px;
+  height: 18px;
+}
+
 .atlas-watchlist__section.is-collapsed .atlas-watchlist__chevron {
   transform: rotate(-90deg);
 }
