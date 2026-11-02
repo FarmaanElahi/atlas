@@ -48,12 +48,14 @@ describe("WatchlistTable", () => {
       },
       sort: null,
       canSort: true,
+      canRestore: false,
       canDeleteSymbols: true,
       onDeleteSymbol: vi.fn(),
       onSelectSymbol: vi.fn(),
       onContextMenu: vi.fn(),
       onColumnWidthsChange: vi.fn(),
       onSort: vi.fn(),
+      onRestoreSort: vi.fn(),
       onToggleSection: vi.fn(),
       ...overrides,
     };
@@ -111,6 +113,20 @@ describe("WatchlistTable", () => {
 
     const sortedRoot = render(props({ sort: { key: "last", direction: "asc" } }));
     expect(sortedRoot.querySelector(".atlas-watchlist__sort-arrow")?.textContent).toBe("↑");
+  });
+
+  it("offers a restore control after sorting", () => {
+    const onRestoreSort = vi.fn();
+    const root = render(
+      props({
+        sort: { key: "last", direction: "asc" },
+        canRestore: true,
+        onRestoreSort,
+      }),
+    );
+
+    root.querySelector<HTMLButtonElement>('[aria-label="Restore watchlist order"]')?.click();
+    expect(onRestoreSort).toHaveBeenCalledTimes(1);
   });
 
   it("shows the no-active state", () => {

@@ -1373,6 +1373,44 @@
   line-height: 1;
 }
 
+.atlas-watchlist__columns.has-sort-restore .atlas-watchlist__column:last-of-type {
+  padding-right: 22px;
+}
+
+.atlas-watchlist__sort-restore {
+  position: absolute;
+  z-index: 4;
+  top: 50%;
+  right: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--atlas-border);
+  border-radius: 50%;
+  background: var(--atlas-bg);
+  color: var(--atlas-muted);
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.atlas-watchlist__sort-restore:hover {
+  border-color: var(--atlas-accent);
+  color: var(--atlas-accent);
+}
+
+.atlas-watchlist__sort-restore:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--atlas-accent) 60%, transparent);
+  outline-offset: 1px;
+}
+
+.atlas-watchlist__sort-restore svg {
+  width: 12px;
+  height: 12px;
+}
+
 .atlas-watchlist__column {
   position: relative;
   min-width: 0;

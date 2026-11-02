@@ -555,6 +555,16 @@ describe("Watchlist page", () => {
     expect(watchlist.updateList).toHaveBeenCalledWith("a", ["A", "B"]);
     await expect(watchlist.getList("a")).resolves.toEqual(["A", "B"]);
     expect(root.querySelector(".atlas-watchlist__sort-arrow")?.textContent).toBe("↑");
+
+    root.querySelector<HTMLButtonElement>('[aria-label="Restore watchlist order"]')?.click();
+    await vi.waitFor(() => {
+      expect(watchlist.updateList).toHaveBeenLastCalledWith("a", ["B", "A"]);
+      expect(root.querySelector<HTMLElement>(".atlas-watchlist__row")?.dataset.sortSymbol).toBe(
+        "B",
+      );
+    });
+    expect(root.querySelector('[aria-label="Restore watchlist order"]')).toBeNull();
+    expect(root.querySelector(".atlas-watchlist__sort-arrow")).toBeNull();
   });
 
   it("shows the quote columns in the header", async () => {

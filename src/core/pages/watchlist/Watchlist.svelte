@@ -46,6 +46,7 @@
   let settingsOpen = $state(false);
   let contextMenu = $state<{ symbol: string; x: number; y: number } | null>(null);
   let sort = $state<WatchlistSortState | null>(null);
+  let sortSnapshot = $state<string[] | null>(null);
   let sortedListId: string | null = null;
 
   const collapsedByList = new SvelteMap<string, SvelteSet<string>>();
@@ -77,9 +78,11 @@
     const id = activeId;
     if (sortedListId === id) return;
 
-    // The sorted host order persists; the arrow state is session-only per list.
+    // The sorted host order persists; the arrow and restore snapshot are
+    // session-only per list.
     sortedListId = id;
     sort = null;
+    sortSnapshot = null;
   });
 
   function api(): WatchList | null {
@@ -270,15 +273,30 @@
     if (!watchlist || !activeId || lists[activeId]?.kind === "combo") return;
 
     const direction = sort?.key === key && sort.direction === "asc" ? "desc" : "asc";
+    const snapshot = sortSnapshot ?? [...symbols];
     const next = sortWatchlistSymbols(symbols, { key, direction }, captureSortValues(key));
 
     try {
       // Sorting is applied to the host list itself. The members are unchanged;
       // only their order is written back and persists across reloads.
       await watchlist.updateList(activeId, next);
+      sortSnapshot = snapshot;
       sort = { key, direction };
     } catch (error) {
       console.warn("[atlas:watchlist] Could not sort the watchlist", error);
+    }
+  }
+
+  async function restoreSortOrder(): Promise<void> {
+    const watchlist = api();
+    if (!watchlist || !activeId || !sortSnapshot) return;
+
+    try {
+      await watchlist.updateList(activeId, [...sortSnapshot]);
+      sort = null;
+      sortSnapshot = null;
+    } catch (error) {
+      console.warn("[atlas:watchlist] Could not restore the watchlist order", error);
     }
   }
 
@@ -796,7 +814,9 @@
       onColumnWidthsChange={resizeColumns}
       {sort}
       {canSort}
+      canRestore={!!sortSnapshot}
       onSort={cycleSort}
+      onRestoreSort={restoreSortOrder}
       onToggleSection={toggleSection}
     />
   </div>

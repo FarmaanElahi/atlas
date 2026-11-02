@@ -179,6 +179,11 @@ with the host list.
 - Sorting is disabled for read-only combos.
 - The arrow indicator is session-only. The host list order is refreshed through
   `onListChanged`.
+- Before the first sort, the current order is snapshotted in memory. While that
+  snapshot exists, a circular restore control sits at the right edge of the
+  header; clicking it writes the snapshot order back and clears the sort.
+- The snapshot and restore control are session-only and reset when switching
+  lists; they are not stored.
 
 ## Symbol context menu
 
