@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ColorRibbon from "@atlas/core/components/color-ribbon/ColorRibbon.svelte";
   import {
     DEFAULT_WATCHLIST_SETTINGS,
     type WatchlistColumnKey,
@@ -19,12 +20,12 @@
     error: string;
     rows: WatchlistRow[];
     activeSymbol: string | null;
-    showLogos: boolean;
     columns: WatchlistColumnVisibility;
     columnWidths: WatchlistColumnWidths;
     sort: WatchlistSortState | null;
     canSort: boolean;
     canRestore: boolean;
+    canAddSymbol: boolean;
     canDeleteSymbols: boolean;
     onDeleteSymbol: (symbol: string) => void;
     onSelectSymbol: (symbol: string) => void;
@@ -32,6 +33,7 @@
     onColumnWidthsChange: (widths: WatchlistColumnWidths) => void;
     onSort: (key: WatchlistSortKey) => void;
     onRestoreSort: () => void;
+    onAddSymbol: () => void;
     onToggleSection: (key: string) => void;
   }
 
@@ -40,12 +42,12 @@
     error,
     rows,
     activeSymbol,
-    showLogos,
     columns,
     columnWidths,
     sort,
     canSort,
     canRestore,
+    canAddSymbol,
     canDeleteSymbols,
     onDeleteSymbol,
     onSelectSymbol,
@@ -53,6 +55,7 @@
     onColumnWidthsChange,
     onSort,
     onRestoreSort,
+    onAddSymbol,
     onToggleSection,
   }: Props = $props();
 
@@ -69,7 +72,7 @@
     { key: "changePercent", label: "Chg%", name: "Change percent" },
     {
       key: "turnover",
-      label: "T",
+      label: "Turnover",
       name: "Turnover",
       title: "Turnover (₹ crore)",
     },
@@ -254,6 +257,26 @@
     </div>
 
     <div class="atlas-watchlist__columns" class:has-sort-restore={canRestore} role="row">
+      <button
+        class="atlas-watchlist__color-sort"
+        class:is-active={sort?.key === "color"}
+        type="button"
+        aria-label="Sort by color"
+        title={sort?.key === "color"
+          ? `Sorted by color (${sort.direction === "asc" ? "uncolored first" : "colored first"}). Click to ${
+              sort.direction === "asc" ? "reverse" : "unsort"
+            }.`
+          : "Sort by color"}
+        disabled={!canSort}
+        onclick={() => onSort("color")}
+      >
+        <ColorRibbon color={null} />
+        {#if sort?.key === "color"}
+          <span class="atlas-watchlist__color-sort-arrow" aria-hidden="true">
+            {sort.direction === "asc" ? "↑" : "↓"}
+          </span>
+        {/if}
+      </button>
       <span
         class="atlas-watchlist__column"
         role="columnheader"
@@ -355,7 +378,23 @@
 
     <div class="atlas-watchlist__rows" id="atlas-watchlist-rows">
       {#if rows.length === 0}
-        <div class="atlas-watchlist__state">This watchlist is empty.</div>
+        <div class="atlas-watchlist__state is-empty">
+          <span>This watchlist is empty.</span>
+          {#if canAddSymbol}
+            <button class="atlas-watchlist__empty-action" type="button" onclick={onAddSymbol}>
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path
+                  d="M8 3v10M3 8h10"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                ></path>
+              </svg>
+              <span>Add symbol</span>
+            </button>
+          {/if}
+        </div>
       {:else}
         {#each rows as row (rowKey(row))}
           {#if row.kind === "section"}
@@ -369,7 +408,6 @@
             <WatchlistRowView
               symbol={row.symbol}
               {activeSymbol}
-              {showLogos}
               {columns}
               canDelete={canDeleteSymbols}
               onDelete={onDeleteSymbol}

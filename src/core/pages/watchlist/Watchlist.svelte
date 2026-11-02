@@ -11,11 +11,11 @@
   import WatchlistAddSection from "./WatchlistAddSection.svelte";
   import WatchlistAddSymbol from "./WatchlistAddSymbol.svelte";
   import WatchlistContextMenu from "./WatchlistContextMenu.svelte";
+  import WatchlistConfirm from "./WatchlistConfirm.svelte";
   import WatchlistCreateCombo from "./WatchlistCreateCombo.svelte";
   import WatchlistCreateList from "./WatchlistCreateList.svelte";
   import WatchlistFavorites from "./WatchlistFavorites.svelte";
   import WatchlistHeader from "./WatchlistHeader.svelte";
-  import WatchlistSettingsPanel from "./WatchlistSettings.svelte";
   import WatchlistTable from "./WatchlistTable.svelte";
   import { sortWatchlistSymbols } from "./sort";
   import type {
@@ -37,13 +37,19 @@
   let createListOpen = $state(false);
   let createComboOpen = $state(false);
   let createListSymbol: string | null = null;
+  let renameListOpen = $state(false);
+  let editComboOpen = $state(false);
+  let deleteTarget = $state<{
+    id: string;
+    title: string;
+    kind: "host" | "combo";
+  } | null>(null);
   let addSectionOpen = $state(false);
   let sectionAfterSymbol: string | null = null;
   let activeSymbol = $state<string | null>(null);
   let favorites = $state<string[]>([]);
   let settings = $state<WatchlistSettings>(DEFAULT_WATCHLIST_SETTINGS);
   let addOpen = $state(false);
-  let settingsOpen = $state(false);
   let contextMenu = $state<{ symbol: string; x: number; y: number } | null>(null);
   let sort = $state<WatchlistSortState | null>(null);
   let sortSnapshot = $state<string[] | null>(null);
@@ -59,6 +65,7 @@
   const COLUMN_WIDTH_SAVE_DELAY = 400;
 
   let rows = $derived(buildRows(symbols, collapsedFor(activeId)));
+  let activeSummary = $derived(activeId ? lists[activeId] : undefined);
   let addSymbolDisabled = $derived(activeId ? lists[activeId]?.kind === "combo" : true);
   let canDeleteSymbols = $derived(!!activeId && lists[activeId]?.kind !== "combo");
   let canSort = $derived(!!activeId && lists[activeId]?.kind === "host");
@@ -248,8 +255,30 @@
     void updateSettings({ columns });
   }
 
-  function captureSortValues(key: WatchlistSortKey): WatchlistSortValues {
+  async function captureSortValues(
+    key: WatchlistSortKey,
+    sourceSymbols: string[],
+  ): Promise<WatchlistSortValues> {
     const values: WatchlistSortValues = {};
+
+    if (key === "color") {
+      const watchlist = api();
+      if (!watchlist) return values;
+
+      // Color sorting only distinguishes colored from uncolored symbols.
+      // Colored symbols are members of any host list with a color name.
+      const allLists = await watchlist.getAllLists();
+      const colored = new SvelteSet<string>();
+      for (const list of Object.values(allLists)) {
+        if (!list.color) continue;
+        for (const symbol of list.symbols ?? []) colored.add(symbol);
+      }
+
+      for (const symbol of sourceSymbols) {
+        if (!symbol.startsWith("###")) values[symbol] = colored.has(symbol) ? 1 : 0;
+      }
+      return values;
+    }
 
     for (const row of root.querySelectorAll<HTMLElement>(".atlas-watchlist__row")) {
       const symbol = row.dataset.symbol;
@@ -272,11 +301,19 @@
     const watchlist = api();
     if (!watchlist || !activeId || lists[activeId]?.kind === "combo") return;
 
+    // Color sorting cycles ascending, descending, then back to unsorted.
+    if (key === "color" && sort?.key === "color" && sort.direction === "desc" && sortSnapshot) {
+      await restoreSortOrder();
+      return;
+    }
+
     const direction = sort?.key === key && sort.direction === "asc" ? "desc" : "asc";
     const snapshot = sortSnapshot ?? [...symbols];
-    const next = sortWatchlistSymbols(symbols, { key, direction }, captureSortValues(key));
 
     try {
+      const values = await captureSortValues(key, symbols);
+      const next = sortWatchlistSymbols(symbols, { key, direction }, values);
+
       // Sorting is applied to the host list itself. The members are unchanged;
       // only their order is written back and persists across reloads.
       await watchlist.updateList(activeId, next);
@@ -302,15 +339,6 @@
 
   function openAddSymbol(): void {
     addOpen = true;
-    settingsOpen = false;
-    overflowOpen = false;
-    createListOpen = false;
-    createComboOpen = false;
-  }
-
-  function openSettings(): void {
-    settingsOpen = true;
-    addOpen = false;
     overflowOpen = false;
     createListOpen = false;
     createComboOpen = false;
@@ -334,7 +362,6 @@
     overflowOpen = false;
     menuOpen = false;
     addOpen = false;
-    settingsOpen = false;
     createComboOpen = false;
     createListOpen = true;
   }
@@ -343,9 +370,15 @@
     overflowOpen = false;
     menuOpen = false;
     addOpen = false;
-    settingsOpen = false;
     createListOpen = false;
     createComboOpen = true;
+  }
+
+  function openAddSection(): void {
+    if (activeSummary?.kind !== "host") return;
+    sectionAfterSymbol = null;
+    overflowOpen = false;
+    addSectionOpen = true;
   }
 
   async function createList(title: string): Promise<void> {
@@ -369,6 +402,71 @@
     const created = await watchlist.createCombo(title, memberListIds);
     await watchlist.setActiveList(created.id);
     await loadPage(created.id);
+  }
+
+  function openRenameList(): void {
+    if (activeSummary?.kind !== "host") return;
+    overflowOpen = false;
+    renameListOpen = true;
+  }
+
+  function openEditCombo(): void {
+    if (activeSummary?.kind !== "combo") return;
+    overflowOpen = false;
+    editComboOpen = true;
+  }
+
+  function openDeleteList(): void {
+    if (!activeSummary || !activeId) return;
+    overflowOpen = false;
+    deleteTarget = {
+      id: activeId,
+      title: activeSummary.title,
+      kind: activeSummary.kind,
+    };
+  }
+
+  async function renameActiveList(title: string): Promise<void> {
+    const watchlist = api();
+    if (!watchlist || !activeId) throw new Error("Watchlist API is not available.");
+    if (activeSummary?.kind !== "host") throw new Error("Only host lists can be renamed.");
+
+    await watchlist.renameList(activeId, title);
+    await loadPage(activeId);
+  }
+
+  async function updateActiveCombo(title: string, memberListIds: string[]): Promise<void> {
+    const watchlist = api();
+    if (!watchlist || !activeId) throw new Error("Watchlist API is not available.");
+    if (activeSummary?.kind !== "combo") throw new Error("Only combos can be edited.");
+
+    await watchlist.updateCombo(activeId, { title, memberListIds });
+    await loadPage(activeId);
+  }
+
+  async function deleteActiveList(): Promise<void> {
+    const watchlist = api();
+    const target = deleteTarget;
+    if (!watchlist || !target) throw new Error("Watchlist API is not available.");
+
+    if (target.kind === "combo") {
+      await watchlist.deleteCombo(target.id);
+      deleteTarget = null;
+      await loadPage();
+      return;
+    }
+
+    // The host leaves a deleted active list selected. Switch first so the page
+    // still has a valid active list after deletion.
+    const fallback = Object.values(lists).find(
+      (list) => list.kind === "host" && list.id !== target.id,
+    );
+    if (!fallback) throw new Error("Add another watchlist before deleting this one.");
+
+    await watchlist.setActiveList(fallback.id);
+    await watchlist.deleteList(target.id);
+    deleteTarget = null;
+    await loadPage(fallback.id);
   }
 
   function syncActiveListSymbols(): void {
@@ -464,20 +562,22 @@
     const watchlist = api();
     if (!watchlist) throw new Error("Watchlist API is not available.");
     if (!activeId) throw new Error("No active watchlist.");
-    if (!sectionAfterSymbol) throw new Error("No symbol selected for the section.");
 
     const current = await watchlist.getList(activeId);
     if (!current) throw new Error("Could not read the active watchlist.");
 
-    const symbolIndex = current.indexOf(sectionAfterSymbol);
-    if (symbolIndex < 0) throw new Error("The selected symbol is no longer in this list.");
-
     const name = title.trim().replace(/^#+\s*/, "") || "New section";
-    const next = [
-      ...current.slice(0, symbolIndex + 1),
-      `###${name}`,
-      ...current.slice(symbolIndex + 1),
-    ];
+    const marker = `###${name}`;
+
+    let next: string[];
+    if (sectionAfterSymbol) {
+      const symbolIndex = current.indexOf(sectionAfterSymbol);
+      if (symbolIndex < 0) throw new Error("The selected symbol is no longer in this list.");
+
+      next = [...current.slice(0, symbolIndex + 1), marker, ...current.slice(symbolIndex + 1)];
+    } else {
+      next = [...current, marker];
+    }
 
     await watchlist.updateList(activeId, next);
     symbols = next;
@@ -619,11 +719,13 @@
   }
 
   async function selectSymbol(symbol: string): Promise<void> {
+    // Move the selected-row border immediately rather than waiting for the
+    // chart to switch symbols and echo the new active symbol back.
+    activeSymbol = symbol;
     try {
       const chart = window.__atlas_tv?.activeChart?.();
       if (!chart?.setSymbol) return;
       await chart.setSymbol(symbol);
-      activeSymbol = symbol;
     } catch (error) {
       console.warn("[atlas:watchlist] Could not set the chart symbol", error);
     }
@@ -738,7 +840,11 @@
     onAddSymbol={openAddSymbol}
     onAddList={() => openCreateList()}
     onAddCombo={openCreateCombo}
-    onOpenSettings={openSettings}
+    onAddSection={openAddSection}
+    onRenameList={openRenameList}
+    onDeleteList={openDeleteList}
+    onEditCombo={openEditCombo}
+    onDeleteCombo={openDeleteList}
     onClose={closeMenu}
   />
 
@@ -748,6 +854,35 @@
 
   {#if createComboOpen}
     <WatchlistCreateCombo {lists} onSave={createCombo} onClose={() => (createComboOpen = false)} />
+  {/if}
+
+  {#if renameListOpen && activeSummary?.kind === "host"}
+    <WatchlistCreateList
+      initialTitle={activeSummary.title}
+      heading="Rename list"
+      onSave={renameActiveList}
+      onClose={() => (renameListOpen = false)}
+    />
+  {/if}
+
+  {#if editComboOpen && activeSummary?.kind === "combo"}
+    <WatchlistCreateCombo
+      {lists}
+      initialTitle={activeSummary.title}
+      initialMemberListIds={activeSummary.memberListIds ?? []}
+      heading="Edit combo list"
+      onSave={updateActiveCombo}
+      onClose={() => (editComboOpen = false)}
+    />
+  {/if}
+
+  {#if deleteTarget}
+    <WatchlistConfirm
+      heading={deleteTarget.kind === "combo" ? "Delete combo" : "Delete list"}
+      message={`Delete "${deleteTarget.title}"? This cannot be undone.`}
+      onConfirm={deleteActiveList}
+      onClose={() => (deleteTarget = null)}
+    />
   {/if}
 
   {#if addSectionOpen}
@@ -767,14 +902,6 @@
       onRemoved={removeSymbolFromPage}
       onFocus={focusSymbol}
       onClose={() => (addOpen = false)}
-    />
-  {/if}
-
-  {#if settingsOpen}
-    <WatchlistSettingsPanel
-      {settings}
-      onChange={(patch) => void updateSettings(patch)}
-      onClose={() => (settingsOpen = false)}
     />
   {/if}
 
@@ -804,7 +931,6 @@
       {error}
       {rows}
       {activeSymbol}
-      showLogos={settings.showLogos}
       columns={settings.columns}
       columnWidths={settings.columnWidths}
       {canDeleteSymbols}
@@ -815,8 +941,10 @@
       {sort}
       {canSort}
       canRestore={!!sortSnapshot}
+      canAddSymbol={!addSymbolDisabled}
       onSort={cycleSort}
       onRestoreSort={restoreSortOrder}
+      onAddSymbol={openAddSymbol}
       onToggleSection={toggleSection}
     />
   </div>

@@ -390,7 +390,6 @@ describe("Watchlist", () => {
     });
 
     await expect(watchlist.getSettings()).resolves.toMatchObject({
-      showLogos: true,
       columns: { last: false, change: false, changePercent: false, turnover: false },
       columnWidths: {
         symbol: 95,
@@ -399,15 +398,6 @@ describe("Watchlist", () => {
         changePercent: 44,
         turnover: 49,
       },
-    });
-
-    await expect(watchlist.updateSettings({ showLogos: false })).resolves.toMatchObject({
-      showLogos: false,
-      columns: { last: false, change: false, changePercent: false, turnover: false },
-    });
-    expect(values.get(SETTINGS_KEY)).toMatchObject({
-      showLogos: false,
-      columns: { last: false, change: false, changePercent: false, turnover: false },
     });
 
     const columnWidths = {
@@ -433,11 +423,12 @@ describe("Watchlist", () => {
       columns: { last: false, change: true, changePercent: true, turnover: true },
     });
     stop();
-    await watchlist.updateSettings({ showLogos: false });
+    await watchlist.updateSettings({
+      columnWidths: { symbol: 100, last: 50, change: 40, changePercent: 40, turnover: 45 },
+    });
 
     expect(seen).toEqual([
       expect.objectContaining({
-        showLogos: true,
         columns: { last: false, change: true, changePercent: true, turnover: true },
       }),
     ]);

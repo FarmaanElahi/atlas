@@ -6,9 +6,19 @@
     lists: Awaited<ReturnType<WatchList["getAllLists"]>>;
     onSave: (title: string, memberListIds: string[]) => Promise<void>;
     onClose: () => void;
+    initialTitle?: string;
+    initialMemberListIds?: string[];
+    heading?: string;
   }
 
-  let { lists, onSave, onClose }: Props = $props();
+  let {
+    lists,
+    onSave,
+    onClose,
+    initialTitle = "",
+    initialMemberListIds = [],
+    heading = "Add combo list",
+  }: Props = $props();
 
   let dialog = $state<HTMLDialogElement>();
   let input = $state<HTMLInputElement>();
@@ -21,8 +31,11 @@
   let canSave = $derived(!!title.trim() && selectedIds.length > 0 && !saving);
 
   onMount(() => {
+    title = initialTitle;
+    selectedIds = [...initialMemberListIds];
     dialog?.showModal();
     input?.focus();
+    input?.select();
   });
 
   function toggle(id: string): void {
@@ -42,7 +55,7 @@
       dialog?.close();
       onClose();
     } catch (reason) {
-      error = reason instanceof Error ? reason.message : "Could not create the combo list.";
+      error = reason instanceof Error ? reason.message : "Could not save the combo list.";
     } finally {
       saving = false;
     }
@@ -57,7 +70,7 @@
 
 <dialog
   class="atlas-watchlist__dialog is-compact"
-  aria-label="Add combo list"
+  aria-label={heading}
   bind:this={dialog}
   oncancel={(event) => {
     event.preventDefault();
@@ -66,11 +79,11 @@
 >
   <form class="atlas-watchlist__form" onsubmit={(event) => void submit(event)}>
     <div class="atlas-watchlist__panel-header">
-      <span>Add combo list</span>
+      <span>{heading}</span>
       <button
         class="atlas-watchlist__panel-close"
         type="button"
-        aria-label="Close add combo list"
+        aria-label={`Close ${heading.toLowerCase()}`}
         disabled={saving}
         onclick={close}
       >

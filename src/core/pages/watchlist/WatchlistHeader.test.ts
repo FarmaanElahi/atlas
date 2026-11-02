@@ -50,7 +50,11 @@ describe("WatchlistHeader", () => {
       onAddSymbol: vi.fn(),
       onAddList: vi.fn(),
       onAddCombo: vi.fn(),
-      onOpenSettings: vi.fn(),
+      onAddSection: vi.fn(),
+      onRenameList: vi.fn(),
+      onDeleteList: vi.fn(),
+      onEditCombo: vi.fn(),
+      onDeleteCombo: vi.fn(),
       onClose: vi.fn(),
     });
 
@@ -79,7 +83,11 @@ describe("WatchlistHeader", () => {
       onAddSymbol: vi.fn(),
       onAddList: vi.fn(),
       onAddCombo: vi.fn(),
-      onOpenSettings: vi.fn(),
+      onAddSection: vi.fn(),
+      onRenameList: vi.fn(),
+      onDeleteList: vi.fn(),
+      onEditCombo: vi.fn(),
+      onDeleteCombo: vi.fn(),
       onClose: vi.fn(),
     });
 
@@ -124,7 +132,11 @@ describe("WatchlistHeader", () => {
       onAddSymbol: vi.fn(),
       onAddList: vi.fn(),
       onAddCombo: vi.fn(),
-      onOpenSettings: vi.fn(),
+      onAddSection: vi.fn(),
+      onRenameList: vi.fn(),
+      onDeleteList: vi.fn(),
+      onEditCombo: vi.fn(),
+      onDeleteCombo: vi.fn(),
       onClose: vi.fn(),
     });
 
@@ -153,7 +165,11 @@ describe("WatchlistHeader", () => {
       onAddSymbol: vi.fn(),
       onAddList: vi.fn(),
       onAddCombo: vi.fn(),
-      onOpenSettings: vi.fn(),
+      onAddSection: vi.fn(),
+      onRenameList: vi.fn(),
+      onDeleteList: vi.fn(),
+      onEditCombo: vi.fn(),
+      onDeleteCombo: vi.fn(),
       onClose: vi.fn(),
     });
 
@@ -182,7 +198,11 @@ describe("WatchlistHeader", () => {
       onAddSymbol: vi.fn(),
       onAddList: vi.fn(),
       onAddCombo: vi.fn(),
-      onOpenSettings: vi.fn(),
+      onAddSection: vi.fn(),
+      onRenameList: vi.fn(),
+      onDeleteList: vi.fn(),
+      onEditCombo: vi.fn(),
+      onDeleteCombo: vi.fn(),
       onClose: vi.fn(),
     });
 
@@ -202,7 +222,7 @@ describe("WatchlistHeader", () => {
     const onAddSymbol = vi.fn();
     const onAddList = vi.fn();
     const onAddCombo = vi.fn();
-    const onOpenSettings = vi.fn();
+    const onAddSection = vi.fn();
     const root = render({
       title: "A",
       lists,
@@ -221,7 +241,11 @@ describe("WatchlistHeader", () => {
       onAddSymbol,
       onAddList,
       onAddCombo,
-      onOpenSettings,
+      onAddSection,
+      onRenameList: vi.fn(),
+      onDeleteList: vi.fn(),
+      onEditCombo: vi.fn(),
+      onDeleteCombo: vi.fn(),
       onClose: vi.fn(),
     });
 
@@ -229,12 +253,12 @@ describe("WatchlistHeader", () => {
     const items = [...root.querySelectorAll<HTMLButtonElement>(".atlas-watchlist__overflow-item")];
     items.find((item) => item.textContent.trim() === "Add new list")?.click();
     items.find((item) => item.textContent.trim() === "Add combo list")?.click();
-    items.find((item) => item.textContent.trim() === "Watchlist settings")?.click();
+    items.find((item) => item.textContent.trim() === "Add section")?.click();
 
     expect(onAddSymbol).toHaveBeenCalledTimes(1);
     expect(onAddList).toHaveBeenCalledTimes(1);
     expect(onAddCombo).toHaveBeenCalledTimes(1);
-    expect(onOpenSettings).toHaveBeenCalledTimes(1);
+    expect(onAddSection).toHaveBeenCalledTimes(1);
   });
 
   it("toggles a favorite from a menu row", () => {
@@ -257,7 +281,11 @@ describe("WatchlistHeader", () => {
       onAddSymbol: vi.fn(),
       onAddList: vi.fn(),
       onAddCombo: vi.fn(),
-      onOpenSettings: vi.fn(),
+      onAddSection: vi.fn(),
+      onRenameList: vi.fn(),
+      onDeleteList: vi.fn(),
+      onEditCombo: vi.fn(),
+      onDeleteCombo: vi.fn(),
       onClose: vi.fn(),
     });
 
@@ -289,7 +317,11 @@ describe("WatchlistHeader", () => {
       onAddSymbol: vi.fn(),
       onAddList: vi.fn(),
       onAddCombo: vi.fn(),
-      onOpenSettings: vi.fn(),
+      onAddSection: vi.fn(),
+      onRenameList: vi.fn(),
+      onDeleteList: vi.fn(),
+      onEditCombo: vi.fn(),
+      onDeleteCombo: vi.fn(),
       onClose,
     });
 

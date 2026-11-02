@@ -37,7 +37,6 @@ describe("WatchlistTable", () => {
       error: "",
       rows,
       activeSymbol: null,
-      showLogos: true,
       columns: { last: true, change: true, changePercent: true, turnover: true },
       columnWidths: {
         symbol: 95,
@@ -49,6 +48,7 @@ describe("WatchlistTable", () => {
       sort: null,
       canSort: true,
       canRestore: false,
+      canAddSymbol: true,
       canDeleteSymbols: true,
       onDeleteSymbol: vi.fn(),
       onSelectSymbol: vi.fn(),
@@ -56,6 +56,7 @@ describe("WatchlistTable", () => {
       onColumnWidthsChange: vi.fn(),
       onSort: vi.fn(),
       onRestoreSort: vi.fn(),
+      onAddSymbol: vi.fn(),
       onToggleSection: vi.fn(),
       ...overrides,
     };
@@ -100,6 +101,29 @@ describe("WatchlistTable", () => {
     expect(onDeleteSymbol).toHaveBeenLastCalledWith("A");
   });
 
+  it("reports color sort clicks from the header ribbon", () => {
+    const onSort = vi.fn();
+    const root = render(props({ onSort }));
+
+    const colorSort = root.querySelector<HTMLButtonElement>('[aria-label="Sort by color"]');
+    colorSort?.click();
+    expect(onSort).toHaveBeenCalledWith("color");
+    expect(colorSort?.classList.contains("is-active")).toBe(false);
+
+    if (component) unmount(component);
+    component = undefined;
+    target?.remove();
+    target = undefined;
+
+    const activeRoot = render(props({ sort: { key: "color", direction: "asc" }, onSort }));
+    expect(
+      activeRoot
+        .querySelector<HTMLButtonElement>('[aria-label="Sort by color"]')
+        ?.classList.contains("is-active"),
+    ).toBe(true);
+    expect(activeRoot.querySelector(".atlas-watchlist__color-sort-arrow")?.textContent).toBe("↑");
+  });
+
   it("reports header sort clicks and shows the direction arrow", () => {
     const onSort = vi.fn();
     const root = render(props({ onSort }));
@@ -127,6 +151,14 @@ describe("WatchlistTable", () => {
 
     root.querySelector<HTMLButtonElement>('[aria-label="Restore watchlist order"]')?.click();
     expect(onRestoreSort).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens add-symbol from the empty state", () => {
+    const onAddSymbol = vi.fn();
+    const root = render(props({ rows: [], onAddSymbol }));
+
+    root.querySelector<HTMLButtonElement>(".atlas-watchlist__empty-action")?.click();
+    expect(onAddSymbol).toHaveBeenCalledTimes(1);
   });
 
   it("shows the no-active state", () => {

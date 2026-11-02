@@ -41,7 +41,6 @@ export interface WatchlistColumnWidths {
 }
 
 export interface WatchlistSettings {
-  showLogos: boolean;
   columns: WatchlistColumnVisibility;
   columnWidths: WatchlistColumnWidths;
 }
@@ -54,7 +53,6 @@ export const DEFAULT_WATCHLIST_COLUMNS: WatchlistColumnVisibility = {
 };
 
 export const DEFAULT_WATCHLIST_SETTINGS: WatchlistSettings = {
-  showLogos: true,
   columns: { ...DEFAULT_WATCHLIST_COLUMNS },
   columnWidths: {
     symbol: 95,
@@ -549,8 +547,6 @@ function normalizeSettings(value: StoredWatchlistSettings | null | undefined): W
       : { ...DEFAULT_WATCHLIST_COLUMNS };
 
   return {
-    ...DEFAULT_WATCHLIST_SETTINGS,
-    ...stored,
     columns,
     columnWidths: {
       ...DEFAULT_WATCHLIST_SETTINGS.columnWidths,

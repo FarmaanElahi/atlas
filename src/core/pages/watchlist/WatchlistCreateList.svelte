@@ -4,9 +4,11 @@
   interface Props {
     onSave: (title: string) => Promise<void>;
     onClose: () => void;
+    initialTitle?: string;
+    heading?: string;
   }
 
-  let { onSave, onClose }: Props = $props();
+  let { onSave, onClose, initialTitle = "", heading = "Add new list" }: Props = $props();
 
   let dialog = $state<HTMLDialogElement>();
   let input = $state<HTMLInputElement>();
@@ -15,8 +17,10 @@
   let error = $state("");
 
   onMount(() => {
+    title = initialTitle;
     dialog?.showModal();
     input?.focus();
+    input?.select();
   });
 
   async function submit(event: SubmitEvent): Promise<void> {
@@ -31,7 +35,7 @@
       dialog?.close();
       onClose();
     } catch (reason) {
-      error = reason instanceof Error ? reason.message : "Could not create the watchlist.";
+      error = reason instanceof Error ? reason.message : "Could not save the watchlist.";
     } finally {
       saving = false;
     }
@@ -46,7 +50,7 @@
 
 <dialog
   class="atlas-watchlist__dialog is-compact"
-  aria-label="Add new list"
+  aria-label={heading}
   bind:this={dialog}
   oncancel={(event) => {
     event.preventDefault();
@@ -55,11 +59,11 @@
 >
   <form class="atlas-watchlist__form" onsubmit={(event) => void submit(event)}>
     <div class="atlas-watchlist__panel-header">
-      <span>Add new list</span>
+      <span>{heading}</span>
       <button
         class="atlas-watchlist__panel-close"
         type="button"
-        aria-label="Close add new list"
+        aria-label={`Close ${heading.toLowerCase()}`}
         disabled={saving}
         onclick={close}
       >

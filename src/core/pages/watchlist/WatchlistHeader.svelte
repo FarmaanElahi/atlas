@@ -24,7 +24,11 @@
     onAddSymbol: () => void;
     onAddList: () => void;
     onAddCombo: () => void;
-    onOpenSettings: () => void;
+    onAddSection: () => void;
+    onRenameList: () => void;
+    onDeleteList: () => void;
+    onEditCombo: () => void;
+    onDeleteCombo: () => void;
     onClose: (restoreFocus?: boolean) => void;
   }
 
@@ -46,7 +50,11 @@
     onAddSymbol,
     onAddList,
     onAddCombo,
-    onOpenSettings,
+    onAddSection,
+    onRenameList,
+    onDeleteList,
+    onEditCombo,
+    onDeleteCombo,
     onClose,
   }: Props = $props();
 
@@ -60,6 +68,7 @@
   let trigger: HTMLButtonElement;
   let menu = $state<HTMLDivElement>();
   let overflowMenu = $state<HTMLDivElement>();
+  let activeList = $derived(activeId ? lists[activeId] : undefined);
 
   $effect(() => {
     if (!menuOpen) return;
@@ -286,6 +295,54 @@
           >
             Add combo list
           </button>
+          {#if activeList?.kind === "host"}
+            <button
+              class="atlas-watchlist__menu-item atlas-watchlist__overflow-item"
+              type="button"
+              role="menuitem"
+              onclick={onAddSection}
+            >
+              Add section
+            </button>
+          {/if}
+          {#if activeList}
+            <div class="atlas-watchlist__menu-divider"></div>
+            {#if activeList.kind === "host"}
+              <button
+                class="atlas-watchlist__menu-item atlas-watchlist__overflow-item"
+                type="button"
+                role="menuitem"
+                onclick={onRenameList}
+              >
+                Rename list
+              </button>
+              <button
+                class="atlas-watchlist__menu-item atlas-watchlist__overflow-item is-danger"
+                type="button"
+                role="menuitem"
+                onclick={onDeleteList}
+              >
+                Delete list
+              </button>
+            {:else}
+              <button
+                class="atlas-watchlist__menu-item atlas-watchlist__overflow-item"
+                type="button"
+                role="menuitem"
+                onclick={onEditCombo}
+              >
+                Edit combo
+              </button>
+              <button
+                class="atlas-watchlist__menu-item atlas-watchlist__overflow-item is-danger"
+                type="button"
+                role="menuitem"
+                onclick={onDeleteCombo}
+              >
+                Delete combo
+              </button>
+            {/if}
+          {/if}
           <div class="atlas-watchlist__menu-divider"></div>
           <span class="atlas-watchlist__menu-label">Show columns</span>
           {#each columnOptions as column (column.key)}
@@ -311,15 +368,6 @@
               {/if}
             </button>
           {/each}
-          <div class="atlas-watchlist__menu-divider"></div>
-          <button
-            class="atlas-watchlist__menu-item atlas-watchlist__overflow-item"
-            type="button"
-            role="menuitem"
-            onclick={onOpenSettings}
-          >
-            Watchlist settings
-          </button>
         </div>
       {/if}
     </div>

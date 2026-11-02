@@ -6,7 +6,7 @@ export type WatchlistRow =
   | { kind: "section"; key: string; title: string; collapsed: boolean }
   | { kind: "symbol"; key: string; symbol: string; hidden: boolean };
 
-export type WatchlistSortKey = "symbol" | WatchlistColumnKey;
+export type WatchlistSortKey = "symbol" | "color" | WatchlistColumnKey;
 
 export interface WatchlistSortState {
   key: WatchlistSortKey;

@@ -96,6 +96,14 @@ removeSymbol(symbol): Promise<boolean>;
 - The plus button is disabled with a read-only explanation when the active list
   is a combo.
 
+## Sections
+
+Host lists may contain flat section dividers. A list entry beginning with `###`
+is a section header, not a symbol. A collapsed section hides every following
+symbol up to the next section header; expanding it shows those symbols again.
+Sections are never nested, the first section starts expanded, and collapse state
+is session-only and scoped per list.
+
 ## Host list writes
 
 These methods operate on host lists only. Passing a combo ID throws.
@@ -129,6 +137,8 @@ interface ComboDefinition {
 - Members must be existing host lists. Nested combos are rejected.
 - Combo definitions are stored in `chrome.storage.sync`; host symbol contents
   are never copied into storage.
+- The active combo can be renamed, re-membered, or deleted from the overflow
+  menu. Saving an edit refreshes the combo in place and keeps it active.
 - Deleting a combo clears it from the active selection and leaves the host
   active list unchanged.
 
@@ -159,7 +169,11 @@ The `+` action adds a symbol to the active host list. The overflow menu contains
   combo, and switches to it.
 - `Show columns`: independent Last, Change, Change %, and Turnover check items.
   The settings apply across all watchlists for the host.
-- `Watchlist settings`: opens the logo setting.
+- `Rename list` / `Delete list`: shown when the active list is a host list.
+  Renaming opens a prefilled name dialog; deleting requires confirmation.
+- `Edit combo` / `Delete combo`: shown when the active list is a combo. Editing
+  opens the combo dialog with its current name and members selected; deleting
+  requires confirmation.
 
 Combo members are host lists only; combos cannot be nested. Newly created combos
 are read-only, like existing combos.
@@ -177,6 +191,15 @@ with the host list.
 - Sections remain in place and symbols are sorted within each section group.
 - Missing values sort to the end.
 - Sorting is disabled for read-only combos.
+- The color ribbon at the left of the Symbol header sorts by whether symbols are
+  colored, without ordering by a specific color. Color membership is read from
+  the host's color-named lists. Ascending puts uncolored symbols first, then
+  colored symbols; descending reverses the two groups. Symbols within each group
+  keep their existing order. A third click restores the original order.
+- The gray header ribbon stays hidden until the header is hovered. While a color
+  sort is active, a direction arrow remains visible beside it and updates between
+  ascending and descending. Sections and the restore behavior are the same as
+  for column sorts.
 - The arrow indicator is session-only. The host list order is refreshed through
   `onListChanged`.
 - Before the first sort, the current order is snapshotted in memory. While that
@@ -267,7 +290,6 @@ onFavoritesChanged(listener): () => void;
 
 ```ts
 interface WatchlistSettings {
-  showLogos: boolean;
   columns: {
     last: boolean;
     change: boolean;
@@ -289,10 +311,10 @@ onSettingsChanged(listener): () => void;
 ```
 
 Settings are Atlas-owned, host-scoped, and stored in `chrome.storage.sync`.
-`showLogos` controls row logos. `columns` controls the Last, Change, Change %,
-and Turnover columns independently. The header overflow menu has a `Show columns`
-section with a tick for every visible column; these settings apply to every
-watchlist for the host, not to an individual list.
+`columns` controls the Last, Change, Change %, and Turnover columns independently.
+The header overflow menu has a `Show columns` section with a tick for every
+visible column; these settings apply to every watchlist for the host, not to an
+individual list. Logos are always shown.
 
 `columnWidths` stores the five data-column weight values. The table grid uses
 those values as `fr` tracks, so a resize adjusts the boundary between two
@@ -308,7 +330,8 @@ table; the other boundaries stay hidden.
 
 Turnover is computed in the UI because the host quote API has no turnover field:
 `HLC3 × volume / 10,000,000`, where `HLC3 = (high + low + last) / 3`. The value is
-shown as a plain number in crores with one decimal. The column header is `T`.
+shown as a plain number in crores with one decimal. The column header is
+`Turnover`.
 When the quote's high or low is zero, the resolved symbol's high/low values are
 used; the row recomputes turnover whenever a quote or the resolved symbol
 changes.
@@ -340,7 +363,7 @@ The values are small JSON objects/arrays. Host list contents are never stored.
 - **PR3**: Host list writes, combo definitions, favorites, colored-list APIs,
   host/storage event subscriptions, favorites rail, star toggles, and color
   ribbon UI.
-- **PR4**: Symbol search, active-list add/remove, settings API, plus button,
-  search panel, and settings panel.
+- **PR4**: Symbol search, active-list add/remove, settings API, and plus button
+  search panel.
 - **PR5**: Watchlist UI matching and interaction polish, including combo
   creation, editing, and deletion UI.

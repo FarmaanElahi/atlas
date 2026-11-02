@@ -6,7 +6,6 @@
   interface Props {
     symbol: string;
     activeSymbol: string | null;
-    showLogos: boolean;
     columns: WatchlistColumnVisibility;
     canDelete: boolean;
     onDelete: (symbol: string) => void;
@@ -18,7 +17,6 @@
   let {
     symbol,
     activeSymbol,
-    showLogos,
     columns,
     canDelete,
     onDelete,
@@ -173,20 +171,18 @@
     oncontextmenu={onContextMenu}
   >
     <span class="atlas-watchlist__symbol-cell">
-      {#if showLogos}
-        {#if logo && !logoFailed}
-          <img
-            class="atlas-watchlist__logo"
-            src={logo}
-            alt=""
-            loading="lazy"
-            onerror={() => (logoFailed = true)}
-          />
-        {:else}
-          <span class="atlas-watchlist__monogram" aria-hidden="true">
-            {initial(resolved?.name ?? symbol)}
-          </span>
-        {/if}
+      {#if logo && !logoFailed}
+        <img
+          class="atlas-watchlist__logo"
+          src={logo}
+          alt=""
+          loading="lazy"
+          onerror={() => (logoFailed = true)}
+        />
+      {:else}
+        <span class="atlas-watchlist__monogram" aria-hidden="true">
+          {initial(resolved?.name ?? symbol)}
+        </span>
       {/if}
       <span class="atlas-watchlist__name">{resolved?.name ?? symbol}</span>
     </span>
