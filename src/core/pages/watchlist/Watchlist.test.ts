@@ -7,18 +7,14 @@ type Component = ReturnType<typeof mount>;
 let component: Component | undefined;
 let target: HTMLDivElement | undefined;
 
-function snapshot(id: string, title: string, symbols: string[]) {
-  return { id, title, symbols };
-}
-
 function createApi(aSymbols = ["###Section", "A"]) {
   const lists = {
     a: { id: "a", title: "A" },
     b: { id: "b", title: "B" },
   };
-  const snapshots: Record<string, ReturnType<typeof snapshot>> = {
-    a: snapshot("a", "A", aSymbols),
-    b: snapshot("b", "B", ["###B Section", "B"]),
+  const snapshots: Record<string, string[]> = {
+    a: aSymbols,
+    b: ["###B Section", "B"],
   };
   let active = "a";
 
@@ -28,7 +24,7 @@ function createApi(aSymbols = ["###Section", "A"]) {
     setActiveList: vi.fn(async (id: string) => {
       active = id;
     }),
-    getList: vi.fn(async (id?: string) => snapshots[id ?? active] ?? null),
+    getList: vi.fn(async (id: string) => snapshots[id] ?? null),
   };
 
   return { api, snapshots };

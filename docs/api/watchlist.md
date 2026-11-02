@@ -30,29 +30,23 @@ once the chart widget is ready.
 
 ## Contract
 
-| Method              | Behavior                                                                                                       |
-| ------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `getAllLists()`     | Every host list as a map keyed by list ID string: `{ id, title }`.                                             |
-| `getList(id?)`      | A list snapshot, or `null` if the list does not exist. Omit `id` for the host active list.                     |
-| `getActiveListId()` | The host's active list ID as a string, or `null`. It may be a host system list that is not in `getAllLists()`. |
-| `setActiveList(id)` | Set the host's active list. The caller re-reads `getPageData()` to confirm the host accepted the switch.       |
+| Method              | Behavior                                                                                                     |
+| ------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `getAllLists()`     | The host's list map, keyed by list ID string. Each value is the host list object with its title and symbols. |
+| `getList(id)`       | The host's stored native `string[]` for that list, or `null`.                                                |
+| `getActiveListId()` | The host's active list ID, or `null`. It may be a host system list that is not in `getAllLists()`.           |
+| `setActiveList(id)` | Set the host's active list. The caller re-reads `getActiveListId()` and `getList()` to confirm the switch.   |
 
 ```ts
-// getAllLists() summary
-{ id, title }
+// getAllLists()
+{ [id: string]: { title?: string; symbols?: string[] } }
 
-// getList() snapshot
-{ id, title, symbols: string[] }
+// getList(id)
+string[] | null
 ```
 
-`getList` returns a snapshot whose `symbols` is the host's stored native array.
-If the active host list is outside the custom list map but the host can still
-return its symbols, the snapshot title is `Untitled`; if the host cannot return
-it, `getList` is `null`.
-
-The active list drives the rows: `getList()` with no ID reads the host active
-list. Switching the active list is the only thing the PR1 UI needs to do to
-change the symbols.
+The page reads the list map, the host active ID, and the active list's symbols.
+It does not merge them into a snapshot or normalize host values.
 
 ## Symbol resolution
 
@@ -68,10 +62,9 @@ quote. It is still one row; it is not dropped or turned into an error state.
 
 ## Errors
 
-- Reads wait for host attachment. If the host is unsupported, reads return
-  `null` or empty.
-- The page renders a `no-active` state when lists exist but the host active list
-  cannot be resolved.
+- If the host is unsupported, reads return `null` or empty.
+- The page renders a `no-active` state when lists exist but the host has no
+  active list.
 - The page renders an `error` state when a read fails or the host does not
   confirm a list switch.
 

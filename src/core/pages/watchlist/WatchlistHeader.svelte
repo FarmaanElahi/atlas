@@ -114,17 +114,17 @@
         bind:this={menu}
         onkeydown={onMenuKeydown}
       >
-        {#each Object.values(lists) as list (list.id)}
+        {#each Object.entries(lists) as [id, list] (id)}
           <button
             class="atlas-watchlist__menu-item"
-            class:is-active={list.id === activeId}
+            class:is-active={id === activeId}
             type="button"
             role="menuitem"
-            aria-current={list.id === activeId ? "true" : undefined}
-            onclick={() => selectList(list.id)}
+            aria-current={id === activeId ? "true" : undefined}
+            onclick={() => selectList(id)}
           >
-            <span class="atlas-watchlist__menu-title">{list.title}</span>
-            {#if list.id === activeId}
+            <span class="atlas-watchlist__menu-title">{list.title ?? id}</span>
+            {#if id === activeId}
               <svg class="atlas-watchlist__check" viewBox="0 0 12 12" aria-hidden="true">
                 <path
                   d="M2.5 6.5 5 9l4.5-6"

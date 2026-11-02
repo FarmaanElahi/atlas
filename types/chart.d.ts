@@ -4,9 +4,9 @@ export interface Datafeed {
 
 /** The host's native watchlist manager, returned by `widget.watchList()`. */
 export interface HostWatchlist {
-  getAllLists(): Record<string, { title?: string } | null> | null;
+  getAllLists(): Record<string, { title?: string; symbols?: string[] }> | null;
   getList(id: string): string[] | null;
-  getActiveListId(): string | number | null;
+  getActiveListId(): string | null;
   setActiveList(id: string): void;
 }
 

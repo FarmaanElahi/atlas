@@ -8,8 +8,8 @@
 
   let root: HTMLDivElement;
   let lists = $state<Awaited<ReturnType<WatchList["getAllLists"]>>>({});
-  let activeId = $state<string | null>(null);
-  let snapshot = $state<Awaited<ReturnType<WatchList["getList"]>>>(null);
+  let activeId = $state<Awaited<ReturnType<WatchList["getActiveListId"]>>>(null);
+  let symbols = $state<string[]>([]);
   let loading = $state(true);
   let error = $state("");
   let menuOpen = $state(false);
@@ -20,14 +20,14 @@
   let generation = 0;
   let chartCleanup: (() => void) | null = null;
 
-  let rows = $derived(buildRows(snapshot, collapsedFor(snapshot?.id ?? null)));
+  let rows = $derived(buildRows(symbols, collapsedFor(activeId)));
   let status: WatchlistStatus = $derived(
     error
       ? "error"
       : loading
         ? "loading"
         : Object.keys(lists).length
-          ? snapshot
+          ? activeId
             ? "ready"
             : "no-active"
           : "empty",
@@ -39,7 +39,7 @@
 
   function titleFor(id: string | null): string {
     if (!id) return "Watchlist";
-    return lists[id]?.title ?? snapshot?.title ?? "Watchlist";
+    return lists[id]?.title ?? "Watchlist";
   }
 
   function collapsedFor(listId: string | null): SvelteSet<string> {
@@ -55,17 +55,12 @@
     return set;
   }
 
-  function buildRows(
-    list: Awaited<ReturnType<WatchList["getList"]>>,
-    collapsed: SvelteSet<string>,
-  ): WatchlistRow[] {
-    if (!list) return [];
-
+  function buildRows(symbols: string[], collapsed: SvelteSet<string>): WatchlistRow[] {
     const next: WatchlistRow[] = [];
     let hidden = false;
     let sectionIndex = 0;
 
-    for (const item of list.symbols) {
+    for (const item of symbols) {
       if (item.startsWith("###")) {
         const title = item.slice(3).trim() || "Section";
         const key = `${sectionIndex}:${title}`;
@@ -82,7 +77,7 @@
   }
 
   function toggleSection(key: string): void {
-    const listId = snapshot?.id;
+    const listId = activeId;
     if (!listId) return;
 
     const collapsed = collapseSet(listId);
@@ -110,12 +105,12 @@
     }
 
     const gen = ++generation;
-    if (!snapshot) loading = true;
+    if (!Object.keys(lists).length) loading = true;
 
     try {
       const nextLists = await watchlist.getAllLists();
       const nextActiveId = await watchlist.getActiveListId();
-      const nextSnapshot = nextActiveId ? await watchlist.getList(nextActiveId) : null;
+      const nextSymbols = nextActiveId ? await watchlist.getList(nextActiveId) : [];
       if (gen !== generation) return;
 
       if (expectedId && nextActiveId !== expectedId) {
@@ -127,7 +122,7 @@
       error = "";
       lists = nextLists;
       activeId = nextActiveId;
-      snapshot = nextSnapshot;
+      symbols = nextSymbols ?? [];
       activeSymbol = readChartSymbol();
       loading = false;
     } catch (reason) {

@@ -3,13 +3,12 @@ import { describe, expect, it, vi } from "vitest";
 import { WatchList } from "./watchlist";
 
 function createHost() {
-  const lists: Record<string, { id: string; title: string; symbols: string[] }> = {
+  const lists: Record<string, { title: string; symbols: string[] }> = {
     default: {
-      id: "default",
       title: "Watchlist",
       symbols: ["NSE:RELIANCE", "###Index", "NSE:NIFTY 50"],
     },
-    red: { id: "red", title: "red", symbols: ["NSE:TCS"] },
+    red: { title: "red", symbols: ["NSE:TCS"] },
   };
   return {
     lists,
@@ -39,18 +38,15 @@ describe("Watchlist", () => {
     const normal = await watchlist.getList("default");
     const red = await watchlist.getList("red");
 
-    expect(normal?.symbols).toEqual(["NSE:RELIANCE", "###Index", "NSE:NIFTY 50"]);
-    expect(red?.symbols).toEqual(["NSE:TCS"]);
+    expect(normal).toEqual(["NSE:RELIANCE", "###Index", "NSE:NIFTY 50"]);
+    expect(red).toEqual(["NSE:TCS"]);
   });
 
-  it("uses the host active list when no id is passed", async () => {
+  it("reads the host active list id", async () => {
     const host = createHost();
     const watchlist = new WatchList({ watchList: async () => host } as any);
 
     expect(await watchlist.getActiveListId()).toBe("default");
-    const active = await watchlist.getList();
-    expect(active?.id).toBe("default");
-    expect(active?.symbols).toEqual(["NSE:RELIANCE", "###Index", "NSE:NIFTY 50"]);
   });
 
   it("does not substitute the first list when the host active id is outside the map", async () => {
@@ -60,7 +56,7 @@ describe("Watchlist", () => {
 
     const activeId = await watchlist.getActiveListId();
     expect(activeId).toBe("hot");
-    expect(await watchlist.getList(activeId ?? undefined)).toBeNull();
+    expect(await watchlist.getList("hot")).toBeNull();
   });
 
   it("returns null for an unknown list", async () => {
@@ -78,7 +74,6 @@ describe("Watchlist", () => {
     const watchlist = new WatchList({ watchList: async () => host } as any);
 
     const lists = await watchlist.getAllLists();
-    expect(lists["123"]?.id).toBe("123");
     expect(lists["123"]?.title).toBe("Numeric");
   });
 
@@ -91,11 +86,11 @@ describe("Watchlist", () => {
     expect(host.setActiveList).toHaveBeenCalledWith("red");
   });
 
-  it("returns null for a missing id when the host returns an empty array", async () => {
+  it("returns the host's empty symbol array as-is", async () => {
     const host = createHost();
     host.getList.mockReturnValue([]);
     const watchlist = new WatchList({ watchList: async () => host } as any);
 
-    expect(await watchlist.getList("missing")).toBeNull();
+    expect(await watchlist.getList("missing")).toEqual([]);
   });
 });
