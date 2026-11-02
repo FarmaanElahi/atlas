@@ -25,10 +25,8 @@
     onToggleSection,
   }: Props = $props();
 
-  // Index keys tolerate duplicate host sections/symbols. PR2 can switch to
-  // stable occurrence keys when quote rows gain local state.
-  function rowKey(row: WatchlistRow, index: number): string {
-    return row.kind === "section" ? `s:${index}:${row.key}` : `r:${index}:${row.symbol}`;
+  function rowKey(row: WatchlistRow): string {
+    return row.kind === "section" ? `s:${row.key}` : `r:${row.key}`;
   }
 
   function navigate(event: KeyboardEvent): void {
@@ -85,7 +83,7 @@
       {#if rows.length === 0}
         <div class="atlas-watchlist__state">This watchlist is empty.</div>
       {:else}
-        {#each rows as row, index (rowKey(row, index))}
+        {#each rows as row (rowKey(row))}
           {#if row.kind === "section"}
             <WatchlistSection
               sectionKey={row.key}

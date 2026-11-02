@@ -2,4 +2,4 @@ export type WatchlistStatus = "loading" | "ready" | "empty" | "no-active" | "err
 
 export type WatchlistRow =
   | { kind: "section"; key: string; title: string; collapsed: boolean }
-  | { kind: "symbol"; symbol: string; hidden: boolean };
+  | { kind: "symbol"; key: string; symbol: string; hidden: boolean };

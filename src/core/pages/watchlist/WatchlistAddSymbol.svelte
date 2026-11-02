@@ -5,12 +5,13 @@
 
   interface Props {
     existingSymbols: string[];
-    onAdded: () => void;
+    onAdded: (symbol: string) => void;
+    onRemoved: (symbol: string) => void;
     onFocus: (symbol: string) => Promise<void>;
     onClose: () => void;
   }
 
-  let { existingSymbols, onAdded, onFocus, onClose }: Props = $props();
+  let { existingSymbols, onAdded, onRemoved, onFocus, onClose }: Props = $props();
 
   let dialog = $state<HTMLDialogElement>();
   let input = $state<HTMLInputElement>();
@@ -107,7 +108,7 @@
 
       removedSymbols = removedSymbols.filter((item) => item !== symbol);
       addedSymbols = [...addedSymbols, symbol];
-      onAdded();
+      onAdded(symbol);
     } catch (reason) {
       error = reason instanceof Error ? reason.message : "Could not add the symbol.";
     } finally {
@@ -147,7 +148,7 @@
 
       removedSymbols = [...removedSymbols, symbol];
       addedSymbols = addedSymbols.filter((item) => item !== symbol);
-      onAdded();
+      onRemoved(symbol);
     } catch (reason) {
       error = reason instanceof Error ? reason.message : "Could not remove the symbol.";
     } finally {

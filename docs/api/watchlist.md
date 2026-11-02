@@ -82,8 +82,12 @@ removeSymbol(symbol): Promise<boolean>;
 - Focus ensures the symbol exists in the active list, closes the dialog, expands
   sections as needed, and scrolls and focuses that row.
 - Delete removes the symbol from the active list and leaves the dialog open.
-- Adding a result appends it and reloads the list while keeping the dialog open;
-  that row switches to the focus/delete actions.
+- Adding a result appends only that local row while keeping the dialog open; it
+  does not reload the watchlist or recreate existing rows. The added result
+  switches to focus/delete actions.
+- Removing a result removes only that local row and keeps the dialog open.
+- Watchlist rows use stable symbol keys so additions/removals do not recreate
+  unrelated row components or their quote subscriptions.
 - The plus button is disabled with a read-only explanation when the active list
   is a combo.
 

@@ -69,6 +69,7 @@
 
   function buildRows(symbols: string[], collapsed: SvelteSet<string>): WatchlistRow[] {
     const next: WatchlistRow[] = [];
+    const occurrences: Record<string, number> = {};
     let hidden = false;
     let sectionIndex = 0;
 
@@ -82,7 +83,9 @@
         continue;
       }
 
-      next.push({ kind: "symbol", symbol: item, hidden });
+      const occurrence = occurrences[item] ?? 0;
+      occurrences[item] = occurrence + 1;
+      next.push({ kind: "symbol", key: `${occurrence}:${item}`, symbol: item, hidden });
     }
 
     return next;
@@ -176,6 +179,14 @@
     addOpen = false;
   }
 
+  function addSymbolToPage(symbol: string): void {
+    if (!symbols.includes(symbol)) symbols = [...symbols, symbol];
+  }
+
+  function removeSymbolFromPage(symbol: string): void {
+    symbols = symbols.filter((item) => item !== symbol);
+  }
+
   async function focusSymbol(symbol: string): Promise<void> {
     const watchlist = api();
     if (!watchlist) throw new Error("Watchlist API is not available.");
@@ -183,14 +194,13 @@
     const listId = await watchlist.getActiveListId();
     if (!listId) throw new Error("No active watchlist.");
 
-    const symbols = await watchlist.getList(listId);
-    if (!symbols?.includes(symbol)) {
+    if (!symbols.includes(symbol)) {
       await watchlist.addSymbol(symbol);
+      addSymbolToPage(symbol);
     }
 
     addOpen = false;
     collapsedByList.delete(listId);
-    await loadPage();
     await tick();
 
     const row = [...root.querySelectorAll<HTMLButtonElement>(".atlas-watchlist__row")].find(
@@ -354,7 +364,8 @@
   {#if addOpen}
     <WatchlistAddSymbol
       existingSymbols={symbols}
-      onAdded={() => void loadPage()}
+      onAdded={addSymbolToPage}
+      onRemoved={removeSymbolFromPage}
       onFocus={focusSymbol}
       onClose={() => (addOpen = false)}
     />

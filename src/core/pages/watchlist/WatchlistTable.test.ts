@@ -27,8 +27,8 @@ afterEach(() => {
 
 describe("WatchlistTable", () => {
   const rows: WatchlistRow[] = [
-    { kind: "symbol", symbol: "A", hidden: false },
-    { kind: "symbol", symbol: "B", hidden: false },
+    { kind: "symbol", key: "0:A", symbol: "A", hidden: false },
+    { kind: "symbol", key: "0:B", symbol: "B", hidden: false },
   ];
 
   function props(overrides: Partial<Props> = {}): Props {
@@ -60,9 +60,9 @@ describe("WatchlistTable", () => {
   it("renders duplicate section titles and duplicate symbols without duplicate keys", () => {
     const duplicateRows: WatchlistRow[] = [
       { kind: "section", key: "0:Index", title: "Index", collapsed: false },
-      { kind: "symbol", symbol: "A", hidden: false },
+      { kind: "symbol", key: "0:A", symbol: "A", hidden: false },
       { kind: "section", key: "1:Index", title: "Index", collapsed: false },
-      { kind: "symbol", symbol: "A", hidden: false },
+      { kind: "symbol", key: "1:A", symbol: "A", hidden: false },
     ];
 
     const root = render(props({ rows: duplicateRows }));

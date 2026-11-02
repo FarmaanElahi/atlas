@@ -57,7 +57,13 @@ describe("WatchlistAddSymbol", () => {
     document.body.append(target);
     component = mount(WatchlistAddSymbol, {
       target,
-      props: { existingSymbols: [], onAdded, onFocus: vi.fn(async () => {}), onClose },
+      props: {
+        existingSymbols: [],
+        onAdded,
+        onRemoved: vi.fn(),
+        onFocus: vi.fn(async () => {}),
+        onClose,
+      },
     });
 
     const input = target.querySelector<HTMLInputElement>('input[type="search"]');
@@ -75,7 +81,7 @@ describe("WatchlistAddSymbol", () => {
 
     await vi.waitFor(() => {
       expect(addSymbol).toHaveBeenCalledWith("NSEE2885:RELIANCE INDUSTRIES");
-      expect(onAdded).toHaveBeenCalledTimes(1);
+      expect(onAdded).toHaveBeenCalledWith("NSEE2885:RELIANCE INDUSTRIES");
       expect(onClose).not.toHaveBeenCalled();
       expect(target?.querySelector(".atlas-watchlist__result-focus")).not.toBeNull();
     });
@@ -110,6 +116,7 @@ describe("WatchlistAddSymbol", () => {
       props: {
         existingSymbols: ["NSEE2885:RELIANCE INDUSTRIES"],
         onAdded: vi.fn(),
+        onRemoved: vi.fn(),
         onFocus,
         onClose: vi.fn(),
       },
@@ -141,7 +148,7 @@ describe("WatchlistAddSymbol", () => {
       exchange: "NSE",
     };
     const removeSymbol = vi.fn(async () => true);
-    const onAdded = vi.fn();
+    const onRemoved = vi.fn();
 
     window.atlasSymbols = { search: vi.fn(async () => [result]) } as unknown as SymbolsApi;
     window.atlasWatchlist = {
@@ -159,7 +166,8 @@ describe("WatchlistAddSymbol", () => {
       target,
       props: {
         existingSymbols: ["NSEE2885:RELIANCE INDUSTRIES"],
-        onAdded,
+        onAdded: vi.fn(),
+        onRemoved,
         onFocus: vi.fn(async () => {}),
         onClose: vi.fn(),
       },
@@ -179,7 +187,7 @@ describe("WatchlistAddSymbol", () => {
 
     await vi.waitFor(() => {
       expect(removeSymbol).toHaveBeenCalledWith("NSEE2885:RELIANCE INDUSTRIES");
-      expect(onAdded).toHaveBeenCalledTimes(1);
+      expect(onRemoved).toHaveBeenCalledWith("NSEE2885:RELIANCE INDUSTRIES");
     });
   });
 });
