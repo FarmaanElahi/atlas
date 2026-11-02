@@ -59,6 +59,8 @@ export default tseslint.config(
       "src/core/components/widget-bar/widgetbar.ts",
       "src/core/lib/indicator/compile.ts",
       "src/core/lib/indicator/inject.ts",
+      "src/core/lib/indicator/label-geometry.ts",
+      "src/core/lib/indicator/label-source.ts",
       "types/**/*.d.ts",
     ],
     rules: {
