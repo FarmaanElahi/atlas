@@ -1,6 +1,5 @@
 import { mount, tick, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ListSnapshot, ListSummary, WatchlistPageData } from "../../lib/watchlist/watchlist";
 import Watchlist from "./Watchlist.svelte";
 
 type Component = ReturnType<typeof mount>;
@@ -8,23 +7,23 @@ type Component = ReturnType<typeof mount>;
 let component: Component | undefined;
 let target: HTMLDivElement | undefined;
 
-function snapshot(id: string, title: string, symbols: string[]): ListSnapshot {
+function snapshot(id: string, title: string, symbols: string[]) {
   return { id, title, symbols };
 }
 
 function createApi(aSymbols = ["###Section", "A"]) {
-  const lists: Record<string, ListSummary> = {
+  const lists = {
     a: { id: "a", title: "A" },
     b: { id: "b", title: "B" },
   };
-  const snapshots: Record<string, ListSnapshot> = {
+  const snapshots: Record<string, ReturnType<typeof snapshot>> = {
     a: snapshot("a", "A", aSymbols),
     b: snapshot("b", "B", ["###B Section", "B"]),
   };
   let active = "a";
 
   const api = {
-    getPageData: vi.fn(async (): Promise<WatchlistPageData> => ({
+    getPageData: vi.fn(async () => ({
       lists,
       activeId: active,
       snapshot: snapshots[active] ?? null,
@@ -252,7 +251,7 @@ describe("Watchlist page", () => {
     });
 
     let rejectStale: (reason: Error) => void = () => {};
-    const stale = new Promise<WatchlistPageData>((_resolve, reject) => {
+    const stale = new Promise<never>((_resolve, reject) => {
       rejectStale = reject;
     });
     (window.atlasWatchlist as any).getPageData.mockReturnValueOnce(stale);

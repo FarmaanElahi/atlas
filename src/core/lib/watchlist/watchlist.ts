@@ -1,21 +1,6 @@
 import type { HostWatchlist } from "../../../../types/chart";
 import { onChartWidget } from "../../patch/tradingview";
 
-export interface ListSummary {
-  id: string;
-  title: string;
-}
-
-export interface ListSnapshot extends ListSummary {
-  symbols: string[];
-}
-
-export interface WatchlistPageData {
-  lists: Record<string, ListSummary>;
-  activeId: string | null;
-  snapshot: ListSnapshot | null;
-}
-
 /** Host-read API exposed at `window.atlasWatchlist`. */
 export class Watchlist {
   private readonly hostWatchlist: Promise<HostWatchlist | null>;
@@ -38,17 +23,17 @@ export class Watchlist {
     });
   }
 
-  async getAllLists(): Promise<Record<string, ListSummary>> {
+  async getAllLists() {
     const host = await this.hostWatchlist;
     return this.hostLists(host);
   }
 
-  async getActiveListId(): Promise<string | null> {
+  async getActiveListId() {
     const host = await this.hostWatchlist;
     return activeIdOf(host);
   }
 
-  async getList(id?: string): Promise<ListSnapshot | null> {
+  async getList(id?: string) {
     const host = await this.hostWatchlist;
     const listId = id ?? activeIdOf(host);
     if (!listId) return null;
@@ -57,7 +42,7 @@ export class Watchlist {
     return this.snapshotFor(listId, host, lists);
   }
 
-  async getPageData(): Promise<WatchlistPageData> {
+  async getPageData() {
     const host = await this.hostWatchlist;
     const lists = this.hostLists(host);
     const activeId = activeIdOf(host);
@@ -66,31 +51,29 @@ export class Watchlist {
     return { lists, activeId, snapshot };
   }
 
-  async setActiveList(id: string): Promise<void> {
+  async setActiveList(id: string) {
     const host = await this.hostWatchlist;
     host?.setActiveList(id);
   }
 
-  private hostLists(host: HostWatchlist | null): Record<string, ListSummary> {
-    const lists: Record<string, ListSummary> = {};
+  private hostLists(host: HostWatchlist | null) {
+    const all = host?.getAllLists() ?? {};
 
-    if (host) {
-      const all = host.getAllLists();
-      for (const [key, value] of Object.entries(all ?? {})) {
-        if (!value) continue;
-        const id = String(key);
-        lists[id] = { id, title: normalizeTitle(value.title) };
-      }
-    }
-
-    return lists;
+    return Object.fromEntries(
+      Object.entries(all)
+        .filter(([, value]) => value)
+        .map(([key, value]) => [
+          String(key),
+          { id: String(key), title: normalizeTitle(value?.title) },
+        ]),
+    );
   }
 
   private snapshotFor(
     listId: string,
     host: HostWatchlist | null,
-    lists: Record<string, ListSummary>,
-  ): ListSnapshot | null {
+    lists: ReturnType<Watchlist["hostLists"]>,
+  ) {
     const symbols = host?.getList(listId) ?? null;
     const summary = lists[listId];
 
@@ -104,12 +87,12 @@ export class Watchlist {
   }
 }
 
-function activeIdOf(host: HostWatchlist | null): string | null {
+function activeIdOf(host: HostWatchlist | null) {
   const active = host?.getActiveListId();
   if (active === null || active === undefined || active === "") return null;
   return String(active);
 }
 
-function normalizeTitle(title: unknown): string {
+function normalizeTitle(title: unknown) {
   return typeof title === "string" && title.trim() ? title.trim() : "Untitled";
 }

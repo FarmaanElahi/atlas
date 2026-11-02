@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { ResolvedSymbol } from "../../lib/symbols/symbols";
+  import type { Symbols } from "../../lib/symbols/symbols";
 
   interface Props {
     symbol: string;
@@ -10,7 +10,7 @@
 
   let { symbol, activeSymbol, onSelect, onNavigate }: Props = $props();
 
-  let resolved = $state<ResolvedSymbol | null>(null);
+  let resolved = $state<Awaited<ReturnType<Symbols["resolve"]>> | null>(null);
   let logoFailed = $state(false);
 
   $effect(() => {

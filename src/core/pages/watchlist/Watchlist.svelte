@@ -1,20 +1,15 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
-  import type {
-    ListSnapshot,
-    ListSummary,
-    Watchlist,
-    WatchlistPageData,
-  } from "../../lib/watchlist/watchlist";
+  import type { Watchlist } from "../../lib/watchlist/watchlist";
   import WatchlistHeader from "./WatchlistHeader.svelte";
   import WatchlistTable from "./WatchlistTable.svelte";
   import type { WatchlistRow, WatchlistStatus } from "./types";
 
   let root: HTMLDivElement;
-  let lists = $state<Record<string, ListSummary>>({});
+  let lists = $state<Awaited<ReturnType<Watchlist["getAllLists"]>>>({});
   let activeId = $state<string | null>(null);
-  let snapshot = $state<ListSnapshot | null>(null);
+  let snapshot = $state<Awaited<ReturnType<Watchlist["getList"]>>>(null);
   let loading = $state(true);
   let error = $state("");
   let menuOpen = $state(false);
@@ -60,7 +55,10 @@
     return set;
   }
 
-  function buildRows(list: ListSnapshot | null, collapsed: SvelteSet<string>): WatchlistRow[] {
+  function buildRows(
+    list: Awaited<ReturnType<Watchlist["getList"]>>,
+    collapsed: SvelteSet<string>,
+  ): WatchlistRow[] {
     if (!list) return [];
 
     const next: WatchlistRow[] = [];
@@ -103,14 +101,6 @@
     }
   }
 
-  function applyPage(data: WatchlistPageData): void {
-    lists = data.lists;
-    activeId = data.activeId;
-    snapshot = data.snapshot;
-    activeSymbol = readChartSymbol();
-    loading = false;
-  }
-
   async function loadPage(expectedId?: string): Promise<void> {
     const watchlist = api();
     if (!watchlist) {
@@ -133,7 +123,11 @@
       }
 
       error = "";
-      applyPage(data);
+      lists = data.lists;
+      activeId = data.activeId;
+      snapshot = data.snapshot;
+      activeSymbol = readChartSymbol();
+      loading = false;
     } catch (reason) {
       if (gen !== generation) return;
       loading = false;

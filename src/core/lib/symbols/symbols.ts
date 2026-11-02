@@ -1,15 +1,6 @@
 import type { ChartWidget, Datafeed } from "../../../../types/chart";
 import { onChartWidget } from "../../patch/tradingview";
 
-export interface ResolvedSymbol {
-  symbol: string;
-  name: string;
-  ticker: string;
-  description: string;
-  logoUrl: string | null;
-  resolved: boolean;
-}
-
 /** Host datafeed proxy exposed at `window.atlasSymbols`. */
 export class Symbols {
   private readonly datafeed: Promise<Datafeed | null>;
@@ -22,29 +13,27 @@ export class Symbols {
     });
   }
 
-  async resolve(symbol: string): Promise<ResolvedSymbol> {
+  async resolve(symbol: string) {
     const datafeed = await this.datafeed;
     if (!datafeed) return this.fallback(symbol);
 
-    return new Promise((resolve) => {
+    const info = await new Promise<any>((resolve) => {
       try {
-        datafeed.resolveSymbol(
-          symbol,
-          (info) => resolve(mapSymbol(symbol, info) ?? this.fallback(symbol)),
-          () => resolve(this.fallback(symbol)),
-        );
+        datafeed.resolveSymbol(symbol, resolve, () => resolve(null));
       } catch (error) {
         console.warn("[atlas:symbols] resolveSymbol failed", error);
-        resolve(this.fallback(symbol));
+        resolve(null);
       }
     });
+
+    return mapSymbol(symbol, info) ?? this.fallback(symbol);
   }
 
-  async resolveMany(symbols: string[]): Promise<ResolvedSymbol[]> {
+  async resolveMany(symbols: string[]) {
     return Promise.all(symbols.map((symbol) => this.resolve(symbol)));
   }
 
-  private fallback(symbol: string): ResolvedSymbol {
+  private fallback(symbol: string) {
     return {
       symbol,
       name: symbol,
@@ -60,7 +49,7 @@ function readDatafeed(widget: ChartWidget): Datafeed | null {
   return widget._options?.datafeed ?? widget.options?.datafeed ?? widget.datafeed ?? null;
 }
 
-function mapSymbol(symbol: string, info: any): ResolvedSymbol | null {
+function mapSymbol(symbol: string, info: any) {
   if (!info || typeof info !== "object") return null;
 
   const record = info as Record<string, unknown>;
