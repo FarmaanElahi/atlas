@@ -9,7 +9,10 @@ installTradingViewCapture();
 onChartWidget((widget) => {
   window.atlasWatchlist = new WatchList(widget);
   window.atlasSymbols = new Symbols(widget);
+
+  const widgetBar = new WidgetBar();
+  window.atlasWidgetBar = widgetBar;
+  void widgetBar.attach(widget);
 });
 
-window.atlasWidgetBar = new WidgetBar();
 installFindWidgetBarDiscovery();

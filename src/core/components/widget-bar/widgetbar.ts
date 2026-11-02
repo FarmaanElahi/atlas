@@ -1,6 +1,6 @@
-import { onChartWidget } from "../../patch/tradingview";
 import { pages } from "../../pages";
 import { installFindWidgetBar } from "./find-widget-bar";
+import type { ChartWidget } from "../../../../types/chart";
 import type { WidgetBarApi, WidgetDefinition } from "../../../../types/widgetbar";
 
 export class WidgetBar implements WidgetBarApi {
@@ -15,10 +15,6 @@ export class WidgetBar implements WidgetBarApi {
   private activeClass?: string;
 
   constructor() {
-    onChartWidget((widget) => {
-      void this.attach(widget);
-    });
-
     for (const page of pages) this.registerWidget(page);
   }
 
@@ -68,7 +64,7 @@ export class WidgetBar implements WidgetBarApi {
     return this.activeId;
   }
 
-  private async attach(widget: any) {
+  async attach(widget: ChartWidget) {
     if (this.layout) return;
 
     // The widgetbar API is private; the capture layer delivers a ready widget.

@@ -2,17 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MountContext, WidgetBarApi, WidgetDefinition } from "../../../../types/widgetbar";
 import { installFindWidgetBarDiscovery } from "./find-widget-bar";
 
-const chartHook = vi.hoisted(() => ({
-  current: null as ((widget: any) => void) | null,
-}));
-
-vi.mock("../../patch/tradingview", () => ({
-  onChartWidget: (hook: (widget: any) => void) => {
-    chartHook.current = hook;
-    return () => {};
-  },
-}));
-
 vi.mock("../../pages", () => ({ pages: [] }));
 
 import { WidgetBar } from "./widgetbar";
@@ -111,9 +100,7 @@ function createHost(): Host {
 }
 
 async function attach(bar: WidgetBar, widget: any) {
-  chartHook.current?.(widget);
-  await Promise.resolve();
-  await Promise.resolve();
+  await bar.attach(widget);
 }
 
 function makeDefinition(id: string) {
@@ -133,7 +120,6 @@ function makeDefinition(id: string) {
 beforeEach(() => {
   document.body.innerHTML = "";
   document.documentElement.className = "theme-dark";
-  chartHook.current = null;
   delete window.atlasWidgetBar;
   delete window.findWidgetBar;
 });

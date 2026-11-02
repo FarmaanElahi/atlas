@@ -100,14 +100,13 @@ create a bar.
    `core/bootstrap`.
 2. Importing the bootstrap wraps `TradingView.widget` and publishes the first
    constructed widget that exposes `widgetbar()` at `window.__atlas_tv`.
-3. It registers a ready hook that injects `window.atlasWatchlist` and
-   `window.atlasSymbols`, creates the `WidgetBar` controller, installs
-   `window.atlasWidgetBar`, and installs `findWidgetBar` discovery.
+3. It registers a ready hook and installs `findWidgetBar` discovery.
 4. The capture layer waits once for `widget.chartReady` (falling back to
    `widget.onChartReady`) and invokes the ready hooks.
-5. The Watchlist and Symbols APIs are created with the ready widget.
-6. `WidgetBar` resolves `widgetbar()._widgetbar.layout` and installs
-   `findWidgetBar` in the chart iframe.
+5. The ready hook creates the Watchlist and Symbols APIs and creates the
+   `WidgetBar` controller with `window.atlasWidgetBar`.
+6. `WidgetBar.attach(widget)` awaits `widget.widgetbar()`, resolves
+   `_widgetbar.layout`, and installs `findWidgetBar` in the chart iframe.
 7. It creates a host page and Atlas tab for every definition currently in the
    registry.
 
