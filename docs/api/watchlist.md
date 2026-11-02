@@ -77,7 +77,7 @@ not be treated as implemented behavior.
 ## Delivery
 
 - **PR1**: Watchlist read API, Symbols API, and the base symbol-only watchlist UI (switcher, table, rows, sections).
-- **PR2**: Quotes API.
+- **PR2**: Quotes API and base quote columns.
 - **PR3**: combo, favorite, and colored-list APIs.
 - **PR4**: add-symbol and settings APIs.
-- **PR5**: watchlist UI matching and the full UI: pixel-level styling, quote columns, header actions, and interaction polish.
+- **PR5**: watchlist UI matching and interaction polish: pixel-level styling, header actions, and refined quote presentation.

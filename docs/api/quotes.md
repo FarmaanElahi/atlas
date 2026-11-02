@@ -60,8 +60,13 @@ subscribe(ticker: string, listener: (quote: QuoteData) => void): () => void;
 A host error quote is forwarded as `QuoteData` with `s: "error"`. A consumer
 can show no quote data; the symbol row remains present.
 
+## UI
+
+PR2 adds the minimal Last, Chg, and Chg% cells to the watchlist rows. Each row
+resolves its ticker, subscribes, and updates only its own quote state.
+
 ## Non-goals for PR2
 
-- Quote columns or any watchlist UI changes.
+- Pixel-level UI matching, header actions, or full interaction polish (PR5).
 - A global quote store or subscription manager.
 - Symbol resolution; use the Symbols API before subscribing.
