@@ -565,11 +565,10 @@
 .atlas-symbol-color-ribbon {
   position: absolute;
   z-index: 1;
-  top: 50%;
+  top: calc(50% - 8px);
   left: 0;
   width: 14px;
   height: 16px;
-  transform: translateY(-50%);
 }
 
 .atlas-symbol-color-ribbon__button {
@@ -597,11 +596,13 @@
 }
 
 .atlas-symbol-color-ribbon.is-empty .atlas-color-ribbon {
-  opacity: 0.24;
+  opacity: 0.35;
 }
 
-.atlas-symbol-color-ribbon__button:hover .atlas-color-ribbon {
-  opacity: 0.72;
+.atlas-watchlist__row-wrap:hover .atlas-symbol-color-ribbon.is-empty .atlas-color-ribbon,
+.atlas-symbol-color-ribbon__button:hover .atlas-color-ribbon,
+.atlas-symbol-color-ribbon__button:focus-visible .atlas-color-ribbon {
+  opacity: 0.8;
 }
 
 .atlas-symbol-color-ribbon__palette {
