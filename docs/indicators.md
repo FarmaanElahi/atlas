@@ -123,7 +123,7 @@ interface IndicatorStore {
 
 ## Injection
 
-`src/core/indicator/inject.ts` installs a hook with `onBeforeWidgetConstruct` from
+`src/core/lib/indicator/inject.ts` installs a hook with `onBeforeWidgetConstruct` from
 `src/core/patch/tradingview.ts`.
 
 For each widget:

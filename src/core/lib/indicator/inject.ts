@@ -1,4 +1,4 @@
-import { onBeforeWidgetConstruct } from "../patch/tradingview";
+import { onBeforeWidgetConstruct } from "../../patch/tradingview";
 import { buildStudies, type Study } from "./compile";
 import { indicatorStore } from "./store";
 
