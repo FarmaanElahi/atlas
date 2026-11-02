@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "description": "Chart-side toolkit for broker TradingView charts.",
   "minimum_chrome_version": "119",
+  "permissions": ["storage"],
   "content_scripts": [
     {
       "matches": ["*://tv.dhan.co/*"],
