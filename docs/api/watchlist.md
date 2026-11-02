@@ -191,4 +191,5 @@ The values are small JSON objects/arrays. Host list contents are never stored.
   host/storage event subscriptions, favorites rail, star toggles, and color
   ribbon UI.
 - **PR4**: Add-symbol and settings APIs.
-- **PR5**: Watchlist UI matching and interaction polish.
+- **PR5**: Watchlist UI matching and interaction polish, including combo
+  creation, editing, and deletion UI.
