@@ -38,7 +38,7 @@ export function installIndicatorInjection(): void {
   if (installed) return;
   installed = true;
 
-  onBeforeWidgetConstruct((options) => {
+  onBeforeWidgetConstruct((options: any) => {
     if (!options || hookedOptions.has(options)) return;
     hookedOptions.add(options);
 

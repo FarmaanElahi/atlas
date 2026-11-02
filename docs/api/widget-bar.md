@@ -6,7 +6,6 @@ Code:
 
 - `src/core/components/widget-bar/widgetbar.ts`
 - `src/core/components/widget-bar/find-widget-bar.ts`
-- `types/widgetbar.d.ts`
 
 Related: [Atlas architecture](../architecture.md).
 
@@ -37,18 +36,16 @@ interface WidgetDefinition {
   icon: string;
   mount: (context: MountContext) => void;
 }
-
-interface WidgetBarApi {
-  registerWidget(definition: WidgetDefinition): void;
-  openWidget(id: string): void;
-  toggleWidget(id: string): void;
-  closeWidget(): void;
-  getActiveWidget(): string | null;
-}
 ```
 
-The single API instance is available at `window.atlasWidgetBar`. It is the
-`WidgetBar` class instance, not a separate facade.
+The single API instance is available at `window.atlasWidgetBar` and is the
+`WidgetBar` class instance itself:
+
+- `registerWidget(definition)`
+- `openWidget(id)`
+- `toggleWidget(id)`
+- `closeWidget()`
+- `getActiveWidget()`
 
 `WidgetDefinition` fields:
 
@@ -97,14 +94,15 @@ create a bar.
 ## Boot and attach
 
 1. `main.js` runs in the MAIN world at `document_start`.
-2. It creates the `WidgetBar` controller and installs
-   `window.atlasWidgetBar`.
-3. `bootstrapTradingView()` wraps `TradingView.widget` and publishes the first
-   constructed widget that exposes `widgetbar()` at `window.__atlas_tv`.
-4. The constructor receives the captured widget and waits for
-   `widget.onChartReady`.
-5. It resolves `widgetbar()._widgetbar.layout`.
-6. It installs `findWidgetBar` in the chart iframe.
+2. It wraps `TradingView.widget` and publishes the first constructed widget that
+   exposes `widgetbar()` at `window.__atlas_tv`.
+3. It registers a ready hook and installs `findWidgetBar` discovery.
+4. The capture layer waits once for `widget.chartReady` (falling back to
+   `widget.onChartReady`) and invokes the ready hooks.
+5. The ready hook creates the Watchlist and Symbols APIs and creates the
+   `WidgetBar` controller with `window.atlasWidgetBar`.
+6. `WidgetBar.attach(widget)` awaits `widget.widgetbar()`, resolves
+   `_widgetbar.layout`, and installs `findWidgetBar` in the chart iframe.
 7. It creates a host page and Atlas tab for every definition currently in the
    registry.
 
@@ -251,7 +249,7 @@ widget-bar DOM.
 `findWidgetBar()` is installed in same-origin frames:
 
 ```ts
-findWidgetBar(): WidgetBarApi | null
+findWidgetBar(): WidgetBar | null
 ```
 
 It walks up the parent chain until it finds `atlasWidgetBar` or reaches the top.

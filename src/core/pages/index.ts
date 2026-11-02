@@ -1,6 +1,7 @@
 import { mount } from "svelte";
-import type { WidgetDefinition } from "../../../types/widgetbar";
-import { applyTheme, ensureStyles } from "../components/ui/styles";
+import type { Component } from "svelte";
+import type { WidgetDefinition } from "@atlas/core/components/widget-bar/widgetbar";
+import { applyTheme, ensureStyles } from "@atlas/core/components/ui/styles";
 import Earnings from "./earnings/Earnings.svelte";
 import { EARNINGS_ICON, PINE_JS_ICON, SCANNER_ICON, WATCHLIST_ICON } from "./icons";
 import Indicators from "./indicators/Indicators.svelte";
@@ -11,7 +12,7 @@ function page(
   id: string,
   name: string,
   icon: string,
-  component: Parameters<typeof mount>[0],
+  component: Component<Record<string, never>>,
 ): WidgetDefinition {
   return {
     id,

@@ -1,9 +1,20 @@
-import { bootstrapTradingView } from "../core/bootstrap";
-import { installFindWidgetBarDiscovery } from "../core/components/widget-bar/find-widget-bar";
-import { WidgetBar } from "../core/components/widget-bar/widgetbar";
-import { installIndicatorInjection } from "../core/lib/indicator/inject";
+import { installFindWidgetBarDiscovery } from "@atlas/core/components/widget-bar/find-widget-bar";
+import { WidgetBar } from "@atlas/core/components/widget-bar/widgetbar";
+import { installIndicatorInjection } from "@atlas/core/lib/indicator/inject";
+import { SymbolsApi } from "@atlas/core/lib/symbols/symbols";
+import { WatchList } from "@atlas/core/lib/watchlist/watchlist";
+import { installTradingViewCapture, onChartWidget } from "@atlas/core/patch/tradingview";
 
-window.atlasWidgetBar = new WidgetBar();
-installFindWidgetBarDiscovery();
 installIndicatorInjection();
-bootstrapTradingView();
+installTradingViewCapture();
+
+onChartWidget((widget) => {
+  window.atlasWatchlist = new WatchList(widget);
+  window.atlasSymbols = new SymbolsApi(widget);
+
+  const widgetBar = new WidgetBar();
+  window.atlasWidgetBar = widgetBar;
+  void widgetBar.attach(widget);
+});
+
+installFindWidgetBarDiscovery();

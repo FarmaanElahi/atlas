@@ -1,41 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { MountContext, WidgetBarApi, WidgetDefinition } from "../../../../types/widgetbar";
+import type { ChartWidget, HostWidgetBarLayout, HostWidgetBarPage } from "@atlas/types/chart";
+import type { MountContext, WidgetDefinition } from "./widgetbar";
 import { installFindWidgetBarDiscovery } from "./find-widget-bar";
-
-const chartHook = vi.hoisted(() => ({
-  current: null as ((widget: any) => void) | null,
-}));
-
-vi.mock("../../patch/tradingview", () => ({
-  onChartWidget: (hook: (widget: any) => void) => {
-    chartHook.current = hook;
-    return () => {};
-  },
-}));
 
 vi.mock("../../pages", () => ({ pages: [] }));
 
 import { WidgetBar } from "./widgetbar";
 
-type LayoutPage = {
-  name: string;
-  title: string;
-  icon: string;
-  element: () => HTMLElement;
-  tab?: { onActiveStateChange?: (active: boolean) => void };
-};
-
 type Host = {
   frame: HTMLIFrameElement;
   document: Document;
-  layout: {
-    pages: LayoutPage[];
-    createPage: () => LayoutPage;
-    switchPage: (index: number) => void;
-    setMinimizedState: (minimized: boolean) => void;
-    requestOptimalWidth: () => void;
-  };
-  widget: any;
+  layout: HostWidgetBarLayout;
+  widget: ChartWidget;
 };
 
 function required<T extends Element>(element: T | null): T {
@@ -74,7 +50,7 @@ function createHost(): Host {
 
   const pagesContainer = required(frameDocument.querySelector<HTMLElement>(".widgetbar-pages"));
   const hostElement = required(frameDocument.querySelector<HTMLElement>(".host-page"));
-  const pages: LayoutPage[] = [
+  const pages: HostWidgetBarPage[] = [
     { name: "base", title: "Base", icon: "", element: () => hostElement },
   ];
 
@@ -85,7 +61,7 @@ function createHost(): Host {
       element.className = "widgetbar-page";
       pagesContainer.append(element);
 
-      const page: LayoutPage = { name: "", title: "", icon: "", element: () => element };
+      const page: HostWidgetBarPage = { name: "", title: "", icon: "", element: () => element };
       pages.push(page);
       return page;
     },
@@ -99,24 +75,17 @@ function createHost(): Host {
   };
 
   const widget = {
-    onChartReady(callback: () => void) {
-      callback();
-    },
-    widgetbar() {
-      return {
-        _widgetbar: { layout },
-        changeWidgetBarVisibility() {},
-      };
-    },
-  };
+    widgetbar: async () => ({
+      _widgetbar: { layout },
+      changeWidgetBarVisibility() {},
+    }),
+  } as unknown as ChartWidget;
 
   return { frame, document: frameDocument, layout, widget };
 }
 
-async function attach(bar: WidgetBar, widget: any) {
-  chartHook.current?.(widget);
-  await Promise.resolve();
-  await Promise.resolve();
+async function attach(bar: WidgetBar, widget: ChartWidget) {
+  await bar.attach(widget);
 }
 
 function makeDefinition(id: string) {
@@ -136,7 +105,6 @@ function makeDefinition(id: string) {
 beforeEach(() => {
   document.body.innerHTML = "";
   document.documentElement.className = "theme-dark";
-  chartHook.current = null;
   delete window.atlasWidgetBar;
   delete window.findWidgetBar;
 });
@@ -244,15 +212,7 @@ describe("WidgetBar", () => {
 
 describe("findWidgetBar discovery", () => {
   it("injects into existing and later same-origin frames", async () => {
-    const api: WidgetBarApi = {
-      registerWidget() {},
-      openWidget() {},
-      toggleWidget() {},
-      closeWidget() {},
-      getActiveWidget() {
-        return null;
-      },
-    };
+    const api = new WidgetBar();
     const existing = document.createElement("iframe");
     document.body.append(existing);
 

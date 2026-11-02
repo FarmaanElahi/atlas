@@ -27,6 +27,8 @@ points to them.
 | API        | Status      | Document                                    |
 | ---------- | ----------- | ------------------------------------------- |
 | Widget bar | Internal v1 | [docs/api/widget-bar.md](api/widget-bar.md) |
+| Watchlist  | Internal v1 | [docs/api/watchlist.md](api/watchlist.md)   |
+| Symbols    | Internal v1 | [docs/api/symbols.md](api/symbols.md)       |
 | Indicators | Internal v1 | [docs/api/indicators.md](api/indicators.md) |
 
 When adding an API, create one document under `docs/api/` and add one row here.
@@ -39,6 +41,8 @@ Broker page
 ├─ main.js — MAIN world, document_start
 │  ├─ TradingView.widget capture
 │  ├─ WidgetBar API (window.atlasWidgetBar)
+│  ├─ Watchlist API (window.atlasWatchlist)
+│  ├─ Symbols API (window.atlasSymbols)
 │  ├─ Indicator getter injection
 │  └─ findWidgetBar discovery
 │
@@ -46,10 +50,11 @@ Broker page
    └─ host widget bar
       ├─ host tabs and pages
       └─ Atlas tabs and page roots
+         ├─ Watchlist page
          └─ Indicators editor
 ```
 
-The top-level page owns the API. The chart iframe owns the DOM. Same-origin
+The top-level page owns the APIs. The chart iframe owns the DOM. Same-origin
 access and `findWidgetBar()` connect the two.
 
 ## Shared constraints
@@ -65,6 +70,10 @@ access and `findWidgetBar()` connect the two.
 
 - Widget-bar contract, lifecycle, and rationale:
   [docs/api/widget-bar.md](api/widget-bar.md)
+- Watchlist contract and host-list behavior:
+  [docs/api/watchlist.md](api/watchlist.md)
+- Symbols contract and host symbol resolution:
+  [docs/api/symbols.md](api/symbols.md)
 - Indicator authoring, storage, and injection contract:
   [docs/api/indicators.md](api/indicators.md)
 - Repository instructions and commands: [AGENTS.md](../AGENTS.md)

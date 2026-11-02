@@ -8,7 +8,6 @@
   import { onMount, tick } from "svelte";
 
   import { indicatorStore, type IndicatorScript } from "../../lib/indicator/store";
-  import { PINE_JS_ICON } from "../icons";
 
   interface EditorScript extends IndicatorScript {
     saved: boolean;
@@ -225,7 +224,8 @@
       savedEnabled: script.enabled,
     }));
 
-    if (scripts.length) selectScript(scripts[0].id);
+    const first = scripts[0];
+    if (first) selectScript(first.id);
     else {
       activeId = null;
       status = "";
@@ -433,7 +433,19 @@
   </div>
 
   <div class="atlas-pine-title-row" bind:this={menuRoot}>
-    <span class="atlas-pine-logo" aria-hidden="true">{@html PINE_JS_ICON}</span>
+    <span class="atlas-pine-logo" aria-hidden="true">
+      <svg
+        viewBox="0 0 44 44"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="3"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M17 13l-8 9 8 9M27 13l8 9-8 9" />
+        <path d="M25 11l-6 22" />
+      </svg>
+    </span>
 
     {#if activeScript && !activeScript.saved}
       <input
