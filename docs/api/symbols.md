@@ -28,10 +28,9 @@ chart widget is ready.
 
 ## Contract
 
-| Method                 | Behavior                                                                                                                                  |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `resolve(symbol)`      | Resolve one host symbol ID. Returns the host `SymbolInfo`, or `null` on failure.                                                          |
-| `resolveMany(symbols)` | Resolve host symbol IDs in input order. Calls `resolveSymbol` for each input; the host owns batching and caching. Results are `SymbolInfo | null`. |
+| Method            | Behavior                                                                         |
+| ----------------- | -------------------------------------------------------------------------------- |
+| `resolve(symbol)` | Resolve one host symbol ID. Returns the host `SymbolInfo`, or `null` on failure. |
 
 `SymbolInfo` is the standard TradingView shape. The fields used by PR1 are:
 
