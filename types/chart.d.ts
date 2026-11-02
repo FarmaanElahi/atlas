@@ -46,12 +46,33 @@ export interface Datafeed {
   unsubscribeQuotes(listenerGUID: string): void;
 }
 
+export interface HostWatchlistEntry {
+  id: string;
+  title?: string;
+  symbols?: string[];
+}
+
+export interface HostSubscription<TArgs extends unknown[] = unknown[]> {
+  subscribe(object: unknown, member: (...args: TArgs) => void): void;
+  unsubscribe(object: unknown, member: (...args: TArgs) => void): void;
+}
+
 /** The host's native watchlist manager, returned by `widget.watchList()`. */
 export interface HostWatchlist {
-  getAllLists(): Record<string, { title?: string; symbols?: string[] }> | null;
+  getAllLists(): Record<string, HostWatchlistEntry> | null;
   getList(id: string): string[] | null;
   getActiveListId(): string | null;
   setActiveList(id: string): void;
+  createList(title?: string, symbols?: string[], listId?: string): HostWatchlistEntry | null;
+  updateList(id: string, symbols: string[]): void;
+  renameList(id: string, title: string): void;
+  deleteList(id: string): void;
+  saveList(list: { id: string; title: string; symbols: string[] }): boolean;
+  onListChanged(): HostSubscription<[id: string]>;
+  onActiveListChanged(): HostSubscription<[]>;
+  onListAdded(): HostSubscription<[id: string, symbols: string[]]>;
+  onListRemoved(): HostSubscription<[id: string]>;
+  onListRenamed(): HostSubscription<[id: string, oldTitle: string, newTitle: string]>;
 }
 
 export interface ChartOptions {

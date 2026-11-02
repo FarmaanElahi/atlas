@@ -26,9 +26,9 @@ afterEach(() => {
 
 describe("WatchlistHeader", () => {
   const lists = {
-    a: { id: "a", title: "A" },
-    b: { id: "b", title: "B" },
-  };
+    a: { id: "a", title: "A", kind: "host" },
+    b: { id: "b", title: "B", kind: "host" },
+  } as const;
 
   it("selects a list from the menu", () => {
     const onSelect = vi.fn();
