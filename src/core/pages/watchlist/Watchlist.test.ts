@@ -508,6 +508,26 @@ describe("Watchlist page", () => {
     });
   });
 
+  it("reconciles a stale row when the host delete returns false", async () => {
+    const root = await render({ aSymbols: ["A"] });
+    await vi.waitFor(() => {
+      expect(root.querySelectorAll(".atlas-watchlist__row")).toHaveLength(1);
+    });
+
+    const watchlist = window.atlasWatchlist as unknown as {
+      removeSymbol: ReturnType<typeof vi.fn>;
+      getList: ReturnType<typeof vi.fn>;
+    };
+    watchlist.removeSymbol.mockResolvedValueOnce(false);
+    watchlist.getList.mockResolvedValueOnce([]);
+
+    root.querySelector<HTMLButtonElement>(".atlas-watchlist__row-delete")?.click();
+
+    await vi.waitFor(() => {
+      expect(root.querySelectorAll(".atlas-watchlist__row")).toHaveLength(0);
+    });
+  });
+
   it("subscribes after resolution and unsubscribes when the row unmounts", async () => {
     const unsubscribe = vi.fn();
     const subscribe = vi.fn(() => unsubscribe);

@@ -1253,6 +1253,11 @@
 .atlas-watchlist__row-delete svg {
   width: 14px;
   height: 14px;
+  pointer-events: none;
+}
+
+.atlas-watchlist__result-actions button svg {
+  pointer-events: none;
 }
 
 .atlas-watchlist__row {

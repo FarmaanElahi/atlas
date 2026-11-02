@@ -334,7 +334,18 @@
 
     try {
       const removed = await watchlist.removeSymbol(symbol);
-      if (removed) removeSymbolFromPage(symbol);
+      if (removed) {
+        removeSymbolFromPage(symbol);
+        return;
+      }
+
+      // The host may already have dropped the symbol while the page still shows
+      // a stale row. Re-read the active list so the delete is not a silent no-op.
+      if (activeId) {
+        console.warn("[atlas:watchlist] Host did not remove symbol; reconciling list", symbol);
+        symbols = (await watchlist.getList(activeId)) ?? [];
+        syncActiveListSymbols();
+      }
     } catch (error) {
       console.warn("[atlas:watchlist] Could not delete symbol", error);
     }
