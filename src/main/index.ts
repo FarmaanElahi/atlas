@@ -1,5 +1,6 @@
 import { installFindWidgetBarDiscovery } from "@atlas/core/components/widget-bar/find-widget-bar";
 import { WidgetBar } from "@atlas/core/components/widget-bar/widgetbar";
+import { ChartInkApi } from "@atlas/core/lib/chartink/chartink";
 import { EarningsApi } from "@atlas/core/lib/earnings/earnings";
 import { installIndicatorInjection } from "@atlas/core/lib/indicator/inject";
 import { installIndicatorLabels } from "@atlas/core/lib/indicator/label-source";
@@ -16,6 +17,7 @@ installTradingViewCapture();
 
 const storageApi = new StorageApi();
 window.atlasStorage = storageApi;
+window.atlasChartInk = new ChartInkApi(storageApi);
 window.atlasEarnings = new EarningsApi();
 
 onChartWidget((widget) => {

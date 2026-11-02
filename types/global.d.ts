@@ -1,3 +1,4 @@
+import type { ChartInkApi } from "@atlas/core/lib/chartink/chartink";
 import type { EarningsApi } from "@atlas/core/lib/earnings/earnings";
 import type { PlatformSymbolsApi } from "@atlas/core/lib/platform-symbols/platform-symbols";
 import type { QuotesApi } from "@atlas/core/lib/quotes/quotes";
@@ -13,6 +14,7 @@ declare global {
     TradingView?: TradingViewNamespace;
     atlasWidgetBar?: WidgetBar;
     atlasWatchlist?: WatchList;
+    atlasChartInk?: ChartInkApi;
     atlasEarnings?: EarningsApi;
     atlasSymbols?: SymbolsApi;
     atlasPlatformSymbols?: PlatformSymbolsApi;

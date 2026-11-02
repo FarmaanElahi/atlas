@@ -12,7 +12,8 @@ Code:
 - `src/background/index.ts` — worker entry that installs the router
 
 Related: [Atlas architecture](../architecture.md), [Storage API](storage.md),
-[Earnings API](earnings.md), [Platform Symbols API](platform-symbols.md).
+[Earnings API](earnings.md), [ChartInk API](chartink.md),
+[Platform Symbols API](platform-symbols.md).
 
 ## Purpose
 
@@ -265,6 +266,25 @@ The worker registers `earnings/request` with `registerBackgroundHandler`.
 `EarningsService` owns the cache, NSE requests, and the 30-minute alarm. The page
 bridge timeout is 60 seconds; the worker uses 20-second NSE requests and a
 10-second warm-up retry.
+
+## ChartInk example
+
+ChartInk uses both layers without cache or storage:
+
+```text
+window.atlasChartInk
+  → PageBridgeClient (atlas:chartink:request)
+  → content script
+  → requestBackground("chartink/run")
+  → service worker: GET scan page → POST ChartInk process
+  → normalized snapshot
+  → ChartInk page
+```
+
+The worker registers `chartink/run` with `registerBackgroundHandler`.
+`ChartInkService` is stateless: no cache, no alarm, and no result storage. Saved
+scans and shortcut groups belong to `ChartInkApi`, which persists only
+configuration through the storage API.
 
 ## Adding a consumer
 

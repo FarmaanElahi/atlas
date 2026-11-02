@@ -34,6 +34,7 @@ points to them.
 | Storage           | Internal v1       | [docs/api/storage.md](api/storage.md)                     |
 | Background bridge | Internal v1       | [docs/api/background-bridge.md](api/background-bridge.md) |
 | Earnings          | Internal v1       | [docs/api/earnings.md](api/earnings.md)                   |
+| ChartInk          | Internal v1       | [docs/api/chartink.md](api/chartink.md)                   |
 | Indicators        | Internal v1       | [docs/api/indicators.md](api/indicators.md)               |
 
 When adding an API, create one document under `docs/api/` and add one row here.
@@ -47,6 +48,7 @@ Broker page
 │  ├─ TradingView.widget capture
 │  ├─ WidgetBar API (window.atlasWidgetBar)
 │  ├─ Watchlist API (window.atlasWatchlist)
+│  ├─ ChartInk API (window.atlasChartInk)
 │  ├─ Earnings API (window.atlasEarnings)
 │  ├─ Symbols API (window.atlasSymbols)
 │  ├─ Platform Symbols API (window.atlasPlatformSymbols)
@@ -56,10 +58,12 @@ Broker page
 │
 ├─ content.js — isolated world, document_start
 │  ├─ page bridge for chrome.storage.sync
+│  ├─ ChartInk bridge → background service worker
 │  └─ earnings bridge → background service worker
 │
 ├─ background.js — extension service worker
 │  ├─ background action router
+│  ├─ ChartInk page/process fetcher (stateless)
 │  └─ NSE fetch, cache, and refresh alarm
 │
 └─ chart iframe — same-origin
@@ -68,6 +72,7 @@ Broker page
       └─ Atlas tabs and page roots
          ├─ Watchlist page
          ├─ Earnings page
+         ├─ ChartInk page
          └─ Indicators editor
 ```
 
@@ -86,6 +91,9 @@ access and `findWidgetBar()` connect the two.
 - Host coordination is event-driven; no polling timers. One-shot timers are
   limited to named timeout, debounce, or transient-UI duties, never as a race
   workaround.
+- ChartInk results are volatile. The page owns their 60-second refresh while it
+  is active and visible; no result is written to extension storage, and no
+  background alarm refreshes a scanner.
 - Host-boundary values may use `any`; business checks stay separate.
 - UI styles are injected into the chart iframe, not the top-level document.
 
@@ -103,6 +111,8 @@ access and `findWidgetBar()` connect the two.
   [docs/api/background-bridge.md](api/background-bridge.md)
 - Earnings calendar contract and cache:
   [docs/api/earnings.md](api/earnings.md)
+- ChartInk scans, groups, and volatile results:
+  [docs/api/chartink.md](api/chartink.md)
 - Indicator authoring, storage, and injection contract:
   [docs/api/indicators.md](api/indicators.md)
 - Storage bridge and `chrome.storage.sync` contract:

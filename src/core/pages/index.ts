@@ -2,10 +2,10 @@ import { mount } from "svelte";
 import type { Component } from "svelte";
 import type { WidgetDefinition } from "@atlas/core/components/widget-bar/widgetbar";
 import { applyTheme, ensureStyles } from "@atlas/core/components/ui/styles";
+import ChartInk from "./chartink/ChartInk.svelte";
 import Earnings from "./earnings/Earnings.svelte";
 import { EARNINGS_ICON, PINE_JS_ICON, SCANNER_ICON, WATCHLIST_ICON } from "./icons";
 import Indicators from "./indicators/Indicators.svelte";
-import Scanner from "./scanner/Scanner.svelte";
 import Watchlist from "./watchlist/Watchlist.svelte";
 
 function page(
@@ -29,6 +29,6 @@ function page(
 export const pages: WidgetDefinition[] = [
   page("watchlist", "Watchlist", WATCHLIST_ICON, Watchlist),
   page("earnings", "Earnings", EARNINGS_ICON, Earnings),
-  page("scanner", "Scanner", SCANNER_ICON, Scanner),
+  page("chartink", "ChartInk", SCANNER_ICON, ChartInk),
   page("indicators", "Indicators", PINE_JS_ICON, Indicators),
 ];
