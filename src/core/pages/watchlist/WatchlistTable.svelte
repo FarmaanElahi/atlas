@@ -83,7 +83,6 @@
     for (const column of visibleColumns) {
       tracks.push(`minmax(0, var(${widthVariables[column.key]}))`);
     }
-    tracks.push("24px");
     return tracks.join(" ");
   });
 
@@ -238,7 +237,6 @@
           {/if}
         </span>
       {/each}
-      <span aria-hidden="true"></span>
     </div>
 
     <div class="atlas-watchlist__rows" id="atlas-watchlist-rows">
