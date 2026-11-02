@@ -11,10 +11,12 @@ import { installTradingViewCapture, onChartWidget } from "@atlas/core/patch/trad
 installIndicatorInjection();
 installIndicatorLabels();
 installTradingViewCapture();
-window.atlasStorage = new StorageApi();
+
+const storageApi = new StorageApi();
+window.atlasStorage = storageApi;
 
 onChartWidget((widget) => {
-  window.atlasWatchlist = new WatchList(widget);
+  window.atlasWatchlist = new WatchList(widget, storageApi);
   window.atlasSymbols = new SymbolsApi(widget);
   window.atlasQuotes = new QuotesApi(widget);
 

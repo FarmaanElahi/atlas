@@ -26,9 +26,9 @@ afterEach(() => {
 
 describe("WatchlistHeader", () => {
   const lists = {
-    a: { id: "a", title: "A" },
-    b: { id: "b", title: "B" },
-  };
+    a: { id: "a", title: "A", kind: "host" },
+    b: { id: "b", title: "B", kind: "host" },
+  } as const;
 
   it("selects a list from the menu", () => {
     const onSelect = vi.fn();
@@ -36,10 +36,12 @@ describe("WatchlistHeader", () => {
       title: "A",
       lists,
       activeId: "a",
+      favorites: [],
       menuOpen: true,
       disabled: false,
       onToggle: vi.fn(),
       onSelect,
+      onToggleFavorite: vi.fn(),
       onClose: vi.fn(),
     });
 
@@ -54,10 +56,12 @@ describe("WatchlistHeader", () => {
       title: "A",
       lists,
       activeId: "a",
+      favorites: [],
       menuOpen: true,
       disabled: false,
       onToggle: vi.fn(),
       onSelect: vi.fn(),
+      onToggleFavorite: vi.fn(),
       onClose: vi.fn(),
     });
 
@@ -83,16 +87,41 @@ describe("WatchlistHeader", () => {
     expect(root.ownerDocument.activeElement).toBe(items[0]);
   });
 
+  it("toggles a favorite from a menu row", () => {
+    const onToggleFavorite = vi.fn();
+    const root = render({
+      title: "A",
+      lists,
+      activeId: "a",
+      favorites: ["b"],
+      menuOpen: true,
+      disabled: false,
+      onToggle: vi.fn(),
+      onSelect: vi.fn(),
+      onToggleFavorite,
+      onClose: vi.fn(),
+    });
+
+    const favoriteButtons = [
+      ...root.querySelectorAll<HTMLButtonElement>(".atlas-watchlist__favorite-toggle"),
+    ];
+    favoriteButtons[1]?.click();
+
+    expect(onToggleFavorite).toHaveBeenCalledWith("b");
+  });
+
   it("closes the menu on Escape", () => {
     const onClose = vi.fn();
     const root = render({
       title: "A",
       lists,
       activeId: "a",
+      favorites: [],
       menuOpen: true,
       disabled: false,
       onToggle: vi.fn(),
       onSelect: vi.fn(),
+      onToggleFavorite: vi.fn(),
       onClose,
     });
 

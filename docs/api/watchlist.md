@@ -1,83 +1,195 @@
 # Watchlist API
 
-Status: **internal v1 (PR1), host reads only**
+Status: **internal v1 (PR3)**
 
 Code: `src/core/lib/watchlist/watchlist.ts`.
 
-Related: [Widget bar API](widget-bar.md), [Symbols API](symbols.md),
-[Atlas architecture](../architecture.md).
+Related: [Storage API](storage.md), [Symbols API](symbols.md),
+[Quotes API](quotes.md), [Atlas architecture](../architecture.md).
 
 ## Purpose
 
-The Watchlist API is the global read surface for the Atlas Watchlist. It proxies
-the host chart's native watchlist (`IWatchListApi`) and exposes host lists to API
-consumers. It does not own list contents, ids, or active-list state.
-
-PR1 is read-only. Writes, combo definitions, favorites, and color mutations are
-PR3/PR4 work and are not exposed by this class yet.
+The Watchlist API is the unified data surface for the Atlas Watchlist. It wraps
+the host chart's native watchlist and owns Atlas-only combo definitions and
+favorite pins. The page consumes the API; it does not branch on whether a list
+is a host list or a combo.
 
 The API is a `WatchList` class instance at `window.atlasWatchlist`, injected
 once the chart widget is ready.
 
 ## Host assumptions
 
-- The host chart exposes `widget.watchList()` and `IWatchListApi`.
+- The host chart exposes `widget.watchList()` and its native watchlist manager.
 - Host lists use the native format: a flat `string[]` of host symbol IDs, where a
   `###` prefix marks a section divider.
-- The host owns list contents, names, order, ids, and persistence.
-- If the host API is missing, the Watchlist API stays inert. This is not a
-  supported v1 host.
+- The host owns host list contents, names, order, ids, and persistence.
+- Combo definitions and favorite pins are Atlas-owned and live in
+  `chrome.storage.sync`.
+- If the host API is missing, reads return `null` or empty and writes are no-ops.
 
-## Contract
-
-| Method              | Behavior                                                                                                     |
-| ------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `getAllLists()`     | The host's list map, keyed by list ID string. Each value is the host list object with its title and symbols. |
-| `getList(id)`       | The host's stored native `string[]` for that list, or `null`.                                                |
-| `getActiveListId()` | The host's active list ID, or `null`. It may be a host system list that is not in `getAllLists()`.           |
-| `setActiveList(id)` | Set the host's active list. The caller re-reads `getActiveListId()` and `getList()` to confirm the switch.   |
+## Unified list reads
 
 ```ts
-// getAllLists()
-{ [id: string]: { title?: string; symbols?: string[] } }
-
-// getList(id)
-string[] | null
+getAllLists(): Promise<Record<string, ListSummary>>;
+getList(id: string): Promise<string[] | null>;
+getActiveListId(): Promise<string | null>;
+setActiveList(id: string): Promise<void>;
 ```
 
-A consumer reads the list map, the host active ID, and the active list's
-symbols. It does not merge them into a snapshot or normalize host values.
+`getAllLists()` returns host lists and Atlas combos in one map:
 
-## Symbol resolution
+```ts
+interface ListSummary {
+  id: string;
+  title: string;
+  kind: "host" | "combo";
+  symbols?: string[]; // host lists only
+  color?: ColorName; // colored host lists only
+  memberListIds?: string[]; // combos only
+}
+```
 
-Every row is resolved through the global Symbols API (`window.atlasSymbols`),
-which wraps the host datafeed's `resolveSymbol`. The display name is
-`symbolInfo.name`; the logo comes from the resolved symbol's `logo_urls`; the
-quote key is `symbolInfo.ticker` (falling back to `symbolInfo.name` when the host
-omits it). Each row resolves its own raw host symbol. The host datafeed caches
-and batches resolutions; the Symbols API keeps no second cache.
+`getList(id)` is the only symbol read path:
 
-A failed resolution keeps the raw host symbol as plain text, with no logo and no
-quote. It is still one row; it is not dropped or turned into an error state.
+- A host list returns its native symbol array, including `###` section entries.
+- A combo reads each member host list and returns the flat, deduplicated union
+  of raw host symbol IDs. Section entries are removed. No symbols are cached.
+- An unknown list returns `null`.
+
+The active list can be a host list or a combo. Selecting a combo is session-local
+and leaves the host active list unchanged; after a reload the host active list is
+used again.
+
+## Host list writes
+
+These methods operate on host lists only. Passing a combo ID throws.
+
+| Method                                 | Behavior                                                          |
+| -------------------------------------- | ----------------------------------------------------------------- |
+| `createList(title, symbols?, listId?)` | Creates a host list and returns its summary.                      |
+| `updateList(id, symbols)`              | Replaces the native symbol array.                                 |
+| `renameList(id, title)`                | Renames a host list.                                              |
+| `deleteList(id)`                       | Deletes a host list.                                              |
+| `saveList(list)`                       | Saves a complete host list; returns whether it was newly created. |
+
+## Combos
+
+```ts
+getCombo(id): Promise<ComboDefinition | null>;
+createCombo(title, memberListIds): Promise<ComboDefinition>;
+updateCombo(id, patch): Promise<void>;
+deleteCombo(id): Promise<void>;
+```
+
+```ts
+interface ComboDefinition {
+  id: string;
+  title: string;
+  memberListIds: string[];
+}
+```
+
+- A combo holds only an ordered set of host list IDs.
+- Members must be existing host lists. Nested combos are rejected.
+- Combo definitions are stored in `chrome.storage.sync`; host symbol contents
+  are never copied into storage.
+- Deleting a combo clears it from the active selection and leaves the host
+  active list unchanged.
+
+## Favorites
+
+```ts
+getFavorites(): Promise<string[]>;
+setFavorites(ids: string[]): Promise<void>;
+```
+
+A favorite is a pinned list or combo ID, not a symbol. Favorites are deduplicated
+and stored in `chrome.storage.sync`. Missing or deleted lists remain stored until
+the caller removes them.
+
+The page shows favorites in a horizontal rail below the switcher. Each favorite
+is a round chip containing only the first grapheme of the list title; there is no
+text label. The chip background follows the Atlas theme. Each dropdown row has a
+star toggle.
+
+## Colored lists
+
+A colored list is a normal host list whose title is one of the reserved color
+names: `Red`, `Blue`, `Green`, `Yellow`, `Purple`, `Cyan`, `Pink`. Matching is
+case-insensitive after trimming. No color map is stored.
+
+```ts
+getSymbolColor(symbol): Promise<ColorName | null>;
+setSymbolColor(symbol, color): Promise<void>;
+getLastColor(): Promise<ColorName | null>;
+setLastColor(color): Promise<void>;
+```
+
+- `getSymbolColor` scans host lists in palette order and returns the first color
+  containing the symbol.
+- `setSymbolColor(symbol, color)` removes the symbol from every other colored
+  list and adds it to the target. A missing color-named host list is created.
+- `setSymbolColor(symbol, null)` removes the symbol from all colored lists.
+- `getLastColor` / `setLastColor` persist the last color chosen in the UI. The
+  value is host-scoped and stored in sync storage.
+- The one-color rule is enforced by Atlas. Host-side memberships outside the API
+  are not removed on read.
+
+### Color ribbon UI
+
+Each watchlist row has a reusable color ribbon before the symbol:
+
+- An uncolored ribbon applies the last-used color on click. If no last color is
+  stored, it opens the seven-color palette.
+- A colored ribbon clears the color on click.
+- Right-click opens the explicit palette, allowing the last-used color to be
+  changed.
+- The ribbon re-reads its symbol when host list events fire, so additions,
+  removals, renames, and list changes update it without polling.
+
+## Events
+
+```ts
+onListChanged(listener): () => void;
+onActiveListChanged(listener): () => void;
+onListAdded(listener): () => void;
+onListRemoved(listener): () => void;
+onListRenamed(listener): () => void;
+onCombosChanged(listener): () => void;
+onFavoritesChanged(listener): () => void;
+```
+
+- Host events proxy the native watchlist events.
+- Combo and favorite events come from the shared Storage API's real-time
+  `chrome.storage.sync` changes.
+- Every event method returns a cleanup function.
+
+## Storage keys
+
+Watchlist preferences are namespaced per host:
+
+```text
+atlas.watchlist.v1.<host>.combos
+atlas.watchlist.v1.<host>.favorites
+atlas.watchlist.v1.<host>.lastColor
+```
+
+The values are small JSON objects/arrays. Host list contents are never stored.
 
 ## Errors
 
-- If the host is unsupported, reads return `null` or empty.
-- A consumer renders a `no-active` state when lists exist but the host has no
-  active list.
-- A consumer renders an `error` state when a read fails or the host does not
-  confirm a list switch.
-
-## Not in PR1
-
-Host mutations, combo definitions, favorites, color mutations, and event
-subscriptions are PR3/PR4 work. They are not methods on the PR1 class and must
-not be treated as implemented behavior.
+- A failed host read returns `null` or empty.
+- Host mutations with a combo ID throw.
+- A combo member must exist in the host list map.
+- Storage failures reject the caller promise.
 
 ## Delivery
 
-- **PR1**: Watchlist read API, Symbols API, and the base symbol-only watchlist UI (switcher, table, rows, sections).
+- **PR1**: Watchlist read API, Symbols API, and the base symbol-only UI.
 - **PR2**: Quotes API and base quote columns.
-- **PR3**: combo, favorite, and colored-list APIs.
-- **PR4**: add-symbol and settings APIs.
-- **PR5**: watchlist UI matching and interaction polish: pixel-level styling, header actions, and refined quote presentation.
+- **PR3**: Host list writes, combo definitions, favorites, colored-list APIs,
+  host/storage event subscriptions, favorites rail, star toggles, and color
+  ribbon UI.
+- **PR4**: Add-symbol and settings APIs.
+- **PR5**: Watchlist UI matching and interaction polish, including combo
+  creation, editing, and deletion UI.

@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
   import type { WatchList } from "@atlas/core/lib/watchlist/watchlist";
+  import WatchlistFavorites from "./WatchlistFavorites.svelte";
   import WatchlistHeader from "./WatchlistHeader.svelte";
   import WatchlistTable from "./WatchlistTable.svelte";
   import type { WatchlistRow, WatchlistStatus } from "./types";
@@ -14,6 +15,7 @@
   let error = $state("");
   let menuOpen = $state(false);
   let activeSymbol = $state<string | null>(null);
+  let favorites = $state<string[]>([]);
 
   const collapsedByList = new SvelteMap<string, SvelteSet<string>>();
   const emptyCollapsed = new SvelteSet<string>();
@@ -132,6 +134,33 @@
     }
   }
 
+  async function loadFavorites(): Promise<void> {
+    const watchlist = api();
+    if (!watchlist) return;
+
+    try {
+      favorites = await watchlist.getFavorites();
+    } catch (error) {
+      console.warn("[atlas:watchlist] Could not load favorites", error);
+    }
+  }
+
+  async function toggleFavorite(id: string): Promise<void> {
+    const watchlist = api();
+    if (!watchlist) return;
+
+    const next = favorites.includes(id)
+      ? favorites.filter((favoriteId) => favoriteId !== id)
+      : [...favorites, id];
+
+    try {
+      await watchlist.setFavorites(next);
+      favorites = next;
+    } catch (reason) {
+      error = reason instanceof Error ? reason.message : "Could not update favorites.";
+    }
+  }
+
   function toggleMenu(): void {
     if (!Object.keys(lists).length) return;
     const opening = !menuOpen;
@@ -217,11 +246,18 @@
       console.warn("[atlas:watchlist] Could not subscribe to chart symbols", error);
     }
 
+    const watchlist = api();
+    const favoritesCleanup = watchlist?.onFavoritesChanged((ids) => {
+      favorites = ids;
+    });
+
     void loadPage();
+    void loadFavorites();
 
     return () => {
       document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onKeydown);
+      favoritesCleanup?.();
       chartCleanup?.();
     };
   });
@@ -232,12 +268,16 @@
     title={titleFor(activeId)}
     {lists}
     {activeId}
+    {favorites}
     {menuOpen}
     disabled={Object.keys(lists).length === 0}
     onToggle={toggleMenu}
     onSelect={switchList}
+    onToggleFavorite={toggleFavorite}
     onClose={closeMenu}
   />
+
+  <WatchlistFavorites {lists} {favorites} {activeId} onSelect={switchList} />
 
   <div class="atlas-watchlist__body">
     <WatchlistTable
