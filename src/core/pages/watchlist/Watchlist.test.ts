@@ -71,7 +71,7 @@ async function render(
 ): Promise<HTMLDivElement> {
   const { api } = createApi(options.aSymbols);
   const chart = createChart(options.chartSymbol ?? null);
-  window.atlasWatchlist = api as any;
+  window.atlasWatchlist = api;
   window.atlasSymbols = {
     resolveMany:
       options.resolveMany ?? vi.fn(async (symbols: string[]) => resolvedSymbols(symbols)),

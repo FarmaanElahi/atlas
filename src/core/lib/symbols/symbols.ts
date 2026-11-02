@@ -1,23 +1,24 @@
-import type { ResolvedSymbol } from "../../../../types/symbols";
+import type { ResolvedSymbol, SymbolsApi } from "../../../../types/symbols";
 import { onChartWidget } from "../../patch/tradingview";
 
-export class Symbols {
-  private readonly ready: Promise<void>;
-  private readonly markReady: () => void;
-  private widget: any = null;
-  private datafeed: any = null;
-  private attaching = false;
+interface Datafeed {
+  resolveSymbol(symbol: string, onResolve: (info: any) => void, onError: () => void): void;
+}
+
+/** Host datafeed proxy exposed at `window.atlasSymbols`. */
+export class Symbols implements SymbolsApi {
+  private readonly datafeed: Promise<Datafeed | null>;
 
   constructor() {
-    let resolveReady!: () => void;
-    this.ready = new Promise<void>((resolve) => {
-      resolveReady = resolve;
-    });
-    this.markReady = resolveReady;
-
-    onChartWidget((widget) => {
-      this.widget = widget;
-      this.attach();
+    this.datafeed = new Promise((resolve) => {
+      onChartWidget((widget) => {
+        try {
+          resolve(readDatafeed(widget));
+        } catch (error) {
+          console.warn("[atlas:symbols] Could not read the host datafeed", error);
+          resolve(null);
+        }
+      });
     });
   }
 
@@ -43,10 +44,7 @@ export class Symbols {
     symbols: string[],
     results: Map<string, ResolvedSymbol>,
   ): Promise<void> {
-    await this.ready;
-
-    const datafeed = this.datafeed ?? readDatafeed(this.widget);
-    if (datafeed) this.datafeed = datafeed;
+    const datafeed = await this.datafeed;
 
     if (!datafeed) {
       for (const symbol of symbols) results.set(symbol, this.fallback(symbol));
@@ -93,19 +91,6 @@ export class Symbols {
     });
   }
 
-  private attach(): void {
-    if (this.attaching) return;
-    this.attaching = true;
-
-    try {
-      this.datafeed = readDatafeed(this.widget) ?? this.datafeed;
-    } catch (error) {
-      console.warn("[atlas:symbols] Could not read the host datafeed", error);
-    } finally {
-      this.markReady();
-    }
-  }
-
   private fallback(symbol: string): ResolvedSymbol {
     return {
       symbol,
@@ -118,7 +103,7 @@ export class Symbols {
   }
 }
 
-function readDatafeed(widget: any): any {
+function readDatafeed(widget: any): Datafeed | null {
   const candidates = [widget?._options?.datafeed, widget?.options?.datafeed, widget?.datafeed];
 
   for (const candidate of candidates) {

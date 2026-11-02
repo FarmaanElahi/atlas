@@ -1,36 +1,46 @@
-import type { ListSnapshot, ListSummary, WatchlistPageData } from "../../../../types/watchlist";
+import type {
+  HostWatchlist,
+  ListSnapshot,
+  ListSummary,
+  WatchlistApi,
+  WatchlistPageData,
+} from "../../../../types/watchlist";
 import { onChartWidget } from "../../patch/tradingview";
 
-export class Watchlist {
-  private readonly ready: Promise<void>;
-  private readonly markReady: () => void;
-  private host: any = null;
-  private attaching = false;
+/** Host-read API exposed at `window.atlasWatchlist`. */
+export class Watchlist implements WatchlistApi {
+  private readonly hostWatchlist: Promise<HostWatchlist | null>;
 
   constructor() {
-    let resolveReady!: () => void;
-    this.ready = new Promise<void>((resolve) => {
-      resolveReady = resolve;
-    });
-    this.markReady = resolveReady;
+    this.hostWatchlist = new Promise((resolve) => {
+      onChartWidget(async (widget) => {
+        try {
+          if (typeof widget.watchList !== "function") {
+            resolve(null);
+            return;
+          }
 
-    onChartWidget((widget) => {
-      void this.attach(widget);
+          resolve((await widget.watchList()) ?? null);
+        } catch (error) {
+          console.warn("[atlas:watchlist] Host watchlist is unavailable", error);
+          resolve(null);
+        }
+      });
     });
   }
 
   async getAllLists(): Promise<Record<string, ListSummary>> {
-    const host = await this.ensureHost();
+    const host = await this.hostWatchlist;
     return this.hostLists(host);
   }
 
   async getActiveListId(): Promise<string | null> {
-    const host = await this.ensureHost();
+    const host = await this.hostWatchlist;
     return activeIdOf(host);
   }
 
   async getList(id?: string): Promise<ListSnapshot | null> {
-    const host = await this.ensureHost();
+    const host = await this.hostWatchlist;
     const listId = id ?? activeIdOf(host);
     if (!listId) return null;
 
@@ -39,7 +49,7 @@ export class Watchlist {
   }
 
   async getPageData(): Promise<WatchlistPageData> {
-    const host = await this.ensureHost();
+    const host = await this.hostWatchlist;
     const lists = this.hostLists(host);
     const activeId = activeIdOf(host);
     const snapshot = activeId ? this.snapshotFor(activeId, host, lists) : null;
@@ -48,42 +58,19 @@ export class Watchlist {
   }
 
   async setActiveList(id: string): Promise<void> {
-    const host = await this.ensureHost();
-    if (!host) return;
-
-    host.setActiveList(id);
+    const host = await this.hostWatchlist;
+    host?.setActiveList(id);
   }
 
-  private async attach(widget: any): Promise<void> {
-    if (this.attaching) return;
-    this.attaching = true;
-
-    try {
-      if (typeof widget.watchList !== "function") return;
-      const result = widget.watchList();
-      const host = result && typeof result.then === "function" ? await result : result;
-      if (host) this.host = host;
-    } catch (error) {
-      console.warn("[atlas:watchlist] Host watchlist is unavailable", error);
-    } finally {
-      this.markReady();
-    }
-  }
-
-  private async ensureHost(): Promise<any> {
-    await this.ready;
-    return this.host;
-  }
-
-  private hostLists(host: any): Record<string, ListSummary> {
+  private hostLists(host: HostWatchlist | null): Record<string, ListSummary> {
     const lists: Record<string, ListSummary> = {};
 
     if (host) {
-      const all = host.getAllLists() as Record<string, any> | null;
+      const all = host.getAllLists();
       for (const [key, value] of Object.entries(all ?? {})) {
         if (!value) continue;
         const id = String(key);
-        lists[id] = summaryFor(id, value);
+        lists[id] = { id, title: normalizeTitle(value.title) };
       }
     }
 
@@ -92,40 +79,26 @@ export class Watchlist {
 
   private snapshotFor(
     listId: string,
-    host: any,
+    host: HostWatchlist | null,
     lists: Record<string, ListSummary>,
   ): ListSnapshot | null {
-    const symbols = host?.getList?.(listId);
+    const symbols = host?.getList(listId) ?? null;
     const summary = lists[listId];
 
-    if (!summary && (symbols === null || symbols === undefined || symbols.length === 0)) {
-      return null;
-    }
-
-    const base: ListSummary = summary ?? {
-      id: listId,
-      title: "Untitled",
-    };
+    if (!summary && (symbols === null || symbols.length === 0)) return null;
 
     return {
-      ...base,
       id: listId,
+      title: summary?.title ?? "Untitled",
       symbols: symbols ?? [],
     };
   }
 }
 
-function activeIdOf(host: any): string | null {
-  const active = host?.getActiveListId?.();
+function activeIdOf(host: HostWatchlist | null): string | null {
+  const active = host?.getActiveListId();
   if (active === null || active === undefined || active === "") return null;
   return String(active);
-}
-
-function summaryFor(id: string, value: any): ListSummary {
-  return {
-    id,
-    title: normalizeTitle(value?.title),
-  };
 }
 
 function normalizeTitle(title: unknown): string {

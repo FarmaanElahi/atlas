@@ -2,8 +2,12 @@
   import { onMount } from "svelte";
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
   import type { ResolvedSymbol } from "../../../../types/symbols";
-  import type { ListSnapshot, ListSummary, WatchlistPageData } from "../../../../types/watchlist";
-  import type { Watchlist } from "../../lib/watchlist/watchlist";
+  import type {
+    ListSnapshot,
+    ListSummary,
+    WatchlistApi,
+    WatchlistPageData,
+  } from "../../../../types/watchlist";
   import WatchlistHeader from "./WatchlistHeader.svelte";
   import WatchlistTable from "./WatchlistTable.svelte";
   import type { WatchlistRow, WatchlistStatus } from "./types";
@@ -37,7 +41,7 @@
           : "empty",
   );
 
-  function api(): Watchlist | null {
+  function api(): WatchlistApi | null {
     return window.atlasWatchlist ?? null;
   }
 
