@@ -1,7 +1,13 @@
-import type { HostWatchlist } from "./watchlist";
-
 export interface Datafeed {
   resolveSymbol(symbol: string, onResolve: (info: any) => void, onError: () => void): void;
+}
+
+/** The host's native watchlist manager, returned by `widget.watchList()`. */
+export interface HostWatchlist {
+  getAllLists(): Record<string, { title?: string } | null> | null;
+  getList(id: string): string[] | null;
+  getActiveListId(): string | number | null;
+  setActiveList(id: string): void;
 }
 
 /** The chart widget captured from `TradingView.widget`. */

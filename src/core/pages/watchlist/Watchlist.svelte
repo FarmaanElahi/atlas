@@ -1,12 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
-  import type {
-    ListSnapshot,
-    ListSummary,
-    WatchlistApi,
-    WatchlistPageData,
-  } from "../../../../types/watchlist";
+  import type { ListSnapshot, ListSummary, WatchlistPageData } from "../../../../types/watchlist";
+  import type { WatchlistApi } from "../../../../types/watchlist-api";
   import WatchlistHeader from "./WatchlistHeader.svelte";
   import WatchlistTable from "./WatchlistTable.svelte";
   import type { WatchlistRow, WatchlistStatus } from "./types";

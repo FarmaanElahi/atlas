@@ -1,10 +1,6 @@
-import type {
-  HostWatchlist,
-  ListSnapshot,
-  ListSummary,
-  WatchlistApi,
-  WatchlistPageData,
-} from "../../../../types/watchlist";
+import type { HostWatchlist } from "../../../../types/chart";
+import type { ListSnapshot, ListSummary, WatchlistPageData } from "../../../../types/watchlist";
+import type { WatchlistApi } from "../../../../types/watchlist-api";
 import { onChartWidget } from "../../patch/tradingview";
 
 /** Host-read API exposed at `window.atlasWatchlist`. */

@@ -1,5 +1,5 @@
 import type { SymbolsApi } from "./symbols";
-import type { WatchlistApi } from "./watchlist";
+import type { WatchlistApi } from "./watchlist-api";
 import type { WidgetBarApi } from "./widgetbar";
 
 declare global {
