@@ -149,7 +149,7 @@
   }
 </script>
 
-<div class="atlas-watchlist__row-wrap">
+<div class="atlas-watchlist__row-wrap" class:is-selected={selected}>
   <SymbolColorRibbon {symbol} />
 
   <button
