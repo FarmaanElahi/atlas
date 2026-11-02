@@ -11,7 +11,8 @@ permissions:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Do not cancel a main-branch run: it may be publishing an alpha release.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
@@ -45,3 +46,71 @@ jobs:
 
       - name: Build extension
         run: pnpm build
+
+      - name: Upload main build
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: atlas-bundle
+          path: bundle
+          if-no-files-found: error
+
+  alpha-release:
+    name: Publish alpha release
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Download built extension
+        uses: actions/download-artifact@v4
+        with:
+          name: atlas-bundle
+          path: bundle
+
+      - name: Prepare alpha package
+        run: |
+          # Commit count makes reruns of the same main commit idempotent.
+          BASE_VERSION="$(node -p 'require("./package.json").version')"
+          BUILD_NUMBER="$(git rev-list --count HEAD)"
+          TAG="v${BASE_VERSION}-alpha.${BUILD_NUMBER}"
+          ASSET="atlas-${TAG}.zip"
+          export BASE_VERSION BUILD_NUMBER
+
+          node -e "
+            const fs = require('node:fs');
+            const file = 'bundle/manifest.json';
+            const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
+            manifest.version = process.env.BASE_VERSION + '.' + process.env.BUILD_NUMBER;
+            fs.writeFileSync(file, JSON.stringify(manifest, null, 2) + '\n');
+          "
+
+          (cd bundle && zip -qr "../${ASSET}" .)
+
+          echo "TAG=${TAG}" >> "$GITHUB_ENV"
+          echo "ASSET=${ASSET}" >> "$GITHUB_ENV"
+          echo "BUILD_NUMBER=${BUILD_NUMBER}" >> "$GITHUB_ENV"
+          echo "BASE_VERSION=${BASE_VERSION}" >> "$GITHUB_ENV"
+
+      - name: Publish GitHub prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ASSET" --clobber
+          else
+            gh release create "$TAG" "$ASSET" \
+              --target "$GITHUB_SHA" \
+              --title "Atlas alpha ${BUILD_NUMBER}" \
+              --notes "Automated alpha build from main. Commit: ${GITHUB_SHA}. Extension manifest version: ${BASE_VERSION}.${BUILD_NUMBER}. Unzip and load the folder from chrome://extensions → Developer mode → Load unpacked." \
+              --prerelease
+          fi
