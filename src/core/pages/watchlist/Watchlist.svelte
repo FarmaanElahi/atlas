@@ -658,6 +658,21 @@
     setSymbols(symbols.filter((item) => item.trim().toLowerCase() !== normalized));
   }
 
+  function nextVisibleSymbol(symbol: string): string | null {
+    const visible: string[] = [];
+    for (const row of rows) {
+      if (row.kind === "symbol" && !row.hidden) visible.push(row.symbol);
+    }
+
+    const normalized = symbol.trim().toLowerCase();
+    const index = visible.findIndex((item) => item.trim().toLowerCase() === normalized);
+    if (index < 0) return null;
+
+    // Prefer the row below. If the deleted row was last, keep the user in the
+    // table by selecting the row above it instead.
+    return visible[index + 1] ?? visible[index - 1] ?? null;
+  }
+
   async function addSymbolToList(listId: string, symbol: string): Promise<void> {
     const watchlist = api();
     if (!watchlist) throw new Error("Watchlist API is not available.");
@@ -779,11 +794,22 @@
     if (!watchlist || !listId) return;
     if (lists[listId]?.kind === "combo") return;
 
+    const normalized = symbol.trim().toLowerCase();
+    const selectedRow = [...root.querySelectorAll<HTMLButtonElement>(".atlas-watchlist__row")].find(
+      (row) => row.dataset.symbol?.trim().toLowerCase() === normalized,
+    );
+    const wasSelected =
+      selectedRow?.classList.contains("is-selected") === true ||
+      (!!selectedRowSymbol && selectedRowSymbol.trim().toLowerCase() === normalized) ||
+      (!!activeSymbol && activeSymbol.trim().toLowerCase() === normalized);
+    const nextSymbol = wasSelected ? nextVisibleSymbol(symbol) : null;
+
     try {
       const removed = await watchlist.removeSymbolFromList(listId, symbol);
       if (removed) {
-        if (selectedRowSymbol === symbol) selectedRowSymbol = null;
+        if (wasSelected) selectedRowSymbol = null;
         removeSymbolFromPage(symbol);
+        if (nextSymbol) void selectSymbol(nextSymbol);
         return;
       }
 
@@ -792,6 +818,10 @@
       console.warn("[atlas:watchlist] Host did not remove symbol; reconciling list", symbol);
       const next = await watchlist.getList(listId);
       if (next) applyHostSymbols(next);
+      if (nextSymbol) {
+        if (wasSelected) selectedRowSymbol = null;
+        void selectSymbol(nextSymbol);
+      }
     } catch (error) {
       console.warn("[atlas:watchlist] Could not delete symbol", error);
     }

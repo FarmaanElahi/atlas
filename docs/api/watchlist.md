@@ -352,8 +352,12 @@ reports `Backspace` rather than `Delete`.
   still equals the host casing.
 - The row is removed locally without reloading the list. The subsequent host
   event is reconciled in place.
-- Selection is cleared after a successful delete and when the active list
-  changes.
+- After deleting the selected row, the next visible row below it becomes
+  selected and drives the chart. If the deleted row was last, the nearest
+  visible row above it is selected instead. This applies to both keyboard
+  deletion and the row trash action.
+- Selection is cleared only when the deleted row has no remaining visible row,
+  or when the active list changes.
 
 ## Symbol selection
 

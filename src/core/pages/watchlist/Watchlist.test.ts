@@ -1215,6 +1215,74 @@ describe("Watchlist page", () => {
     ).toHaveBeenCalledWith("a", "A");
   });
 
+  it("selects the next row after deleting the selected row with the trash action", async () => {
+    const root = await render({ aSymbols: ["A", "B", "C"] });
+    await vi.waitFor(() => {
+      expect(root.querySelectorAll(".atlas-watchlist__row")).toHaveLength(3);
+    });
+
+    const rows = [...root.querySelectorAll<HTMLButtonElement>(".atlas-watchlist__row")];
+    rows[1]?.click();
+    await vi.waitFor(() => {
+      expect(rows[1]?.classList.contains("is-selected")).toBe(true);
+    });
+
+    root.querySelectorAll<HTMLButtonElement>(".atlas-watchlist__row-delete")[1]?.click();
+
+    await vi.waitFor(() => {
+      expect(root.querySelectorAll(".atlas-watchlist__row")).toHaveLength(2);
+      expect(
+        root.querySelector<HTMLElement>(".atlas-watchlist__row.is-selected")?.dataset.symbol,
+      ).toBe("C");
+    });
+    expect(currentChart?.setSymbol).toHaveBeenLastCalledWith("C");
+  });
+
+  it("selects the next row after deleting the selected row with the keyboard", async () => {
+    const root = await render({ aSymbols: ["A", "B", "C"] });
+    await vi.waitFor(() => {
+      expect(root.querySelectorAll(".atlas-watchlist__row")).toHaveLength(3);
+    });
+
+    const rows = [...root.querySelectorAll<HTMLButtonElement>(".atlas-watchlist__row")];
+    rows[1]?.click();
+    await vi.waitFor(() => {
+      expect(rows[1]?.classList.contains("is-selected")).toBe(true);
+    });
+
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true }));
+
+    await vi.waitFor(() => {
+      expect(root.querySelectorAll(".atlas-watchlist__row")).toHaveLength(2);
+      expect(
+        root.querySelector<HTMLElement>(".atlas-watchlist__row.is-selected")?.dataset.symbol,
+      ).toBe("C");
+    });
+    expect(currentChart?.setSymbol).toHaveBeenLastCalledWith("C");
+  });
+
+  it("keeps the selection in the table when the last row is deleted", async () => {
+    const root = await render({ aSymbols: ["A", "B", "C"] });
+    await vi.waitFor(() => {
+      expect(root.querySelectorAll(".atlas-watchlist__row")).toHaveLength(3);
+    });
+
+    const rows = [...root.querySelectorAll<HTMLButtonElement>(".atlas-watchlist__row")];
+    rows[2]?.click();
+    await vi.waitFor(() => {
+      expect(rows[2]?.classList.contains("is-selected")).toBe(true);
+    });
+
+    root.querySelectorAll<HTMLButtonElement>(".atlas-watchlist__row-delete")[2]?.click();
+
+    await vi.waitFor(() => {
+      expect(root.querySelectorAll(".atlas-watchlist__row")).toHaveLength(2);
+      expect(
+        root.querySelector<HTMLElement>(".atlas-watchlist__row.is-selected")?.dataset.symbol,
+      ).toBe("B");
+    });
+  });
+
   it("deletes the selected row with Delete when the chart holds focus", async () => {
     const root = await render({ aSymbols: ["A", "B"] });
     await vi.waitFor(() => {
