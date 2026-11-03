@@ -58,6 +58,7 @@
   const collapsedByList = new SvelteMap<string, SvelteSet<string>>();
   const emptyCollapsed = new SvelteSet<string>();
   let generation = 0;
+  let symbolsRequest = 0;
   let chartCleanup: (() => void) | null = null;
   let settingsWrite: Promise<void> = Promise.resolve();
 
@@ -174,8 +175,7 @@
       if (!removed) return;
 
       await watchlist.updateList(listId, next);
-      symbols = next;
-      syncActiveListSymbols();
+      setSymbols(next);
 
       // Keep collapse state attached to the same section after indices shift.
       const collapsed = collapseSet(listId);
@@ -230,7 +230,7 @@
       error = "";
       lists = nextLists;
       activeId = nextActiveId;
-      symbols = nextSymbols ?? [];
+      setSymbols(nextSymbols ?? []);
       activeSymbol = readChartSymbol();
       loading = false;
     } catch (reason) {
@@ -346,6 +346,7 @@
       // Sorting is applied to the host list itself. The members are unchanged;
       // only their order is written back and persists across reloads.
       await watchlist.updateList(activeId, next);
+      setSymbols(next);
       sortSnapshot = snapshot;
       sort = { key, direction };
     } catch (error) {
@@ -359,6 +360,7 @@
 
     try {
       await watchlist.updateList(activeId, [...sortSnapshot]);
+      setSymbols([...sortSnapshot]);
       sort = null;
       sortSnapshot = null;
     } catch (error) {
@@ -510,15 +512,25 @@
     };
   }
 
+  function setSymbols(next: string[]): void {
+    // Invalidate list reads already in flight. Host list events can arrive
+    // before the host has applied a sort or delete, so a stale read must not
+    // overwrite newer local state.
+    symbolsRequest += 1;
+    symbols = next;
+    if (activeId && lists[activeId]?.kind === "host") syncActiveListSymbols();
+  }
+
   function refreshActiveSymbols(): void {
     const watchlist = api();
     const id = activeId;
     if (!watchlist || !id) return;
 
+    const request = ++symbolsRequest;
     void watchlist
       .getList(id)
       .then((next) => {
-        if (id !== activeId || next === null) return;
+        if (request !== symbolsRequest || id !== activeId || next === null) return;
 
         symbols = next;
         // A combo is a live union of its member lists, so only host lists keep
@@ -530,14 +542,35 @@
       });
   }
 
+  const listSummaryRequests = new SvelteMap<string, number>();
+
+  function refreshListSummary(id: string): void {
+    const watchlist = api();
+    const summary = lists[id];
+    if (!watchlist || !summary || summary.kind !== "host") return;
+
+    const request = (listSummaryRequests.get(id) ?? 0) + 1;
+    listSummaryRequests.set(id, request);
+    void watchlist
+      .getList(id)
+      .then((next) => {
+        if (listSummaryRequests.get(id) !== request || next === null) return;
+
+        const current = lists[id];
+        if (!current) return;
+        lists = { ...lists, [id]: { ...current, symbols: next } };
+      })
+      .catch((error) => {
+        console.warn("[atlas:watchlist] Could not refresh the list summary", error);
+      });
+  }
+
   function addSymbolToPage(symbol: string): void {
-    if (!symbols.includes(symbol)) symbols = [...symbols, symbol];
-    syncActiveListSymbols();
+    setSymbols(symbols.includes(symbol) ? symbols : [...symbols, symbol]);
   }
 
   function removeSymbolFromPage(symbol: string): void {
-    symbols = symbols.filter((item) => item !== symbol);
-    syncActiveListSymbols();
+    setSymbols(symbols.filter((item) => item !== symbol));
   }
 
   async function addSymbolToList(listId: string, symbol: string): Promise<void> {
@@ -558,7 +591,7 @@
 
       if (activeId) {
         const nextActive = await watchlist.getList(activeId);
-        symbols = nextActive ?? [];
+        setSymbols(nextActive ?? []);
       }
     } catch (error) {
       console.warn("[atlas:watchlist] Could not add symbol to list", error);
@@ -582,7 +615,7 @@
         };
       }
 
-      if (listId === activeId) symbols = nextSymbols ?? [];
+      if (listId === activeId) setSymbols(nextSymbols ?? []);
     } catch (error) {
       console.warn("[atlas:watchlist] Could not remove symbol from list", error);
       throw error;
@@ -629,8 +662,7 @@
     }
 
     await watchlist.updateList(activeId, next);
-    symbols = next;
-    syncActiveListSymbols();
+    setSymbols(next);
     sectionAfterSymbol = null;
   }
 
@@ -672,8 +704,7 @@
       // The host may already have dropped the symbol while the page still shows
       // a stale row. Re-read the displayed list so the delete is not a silent no-op.
       console.warn("[atlas:watchlist] Host did not remove symbol; reconciling list", symbol);
-      symbols = (await watchlist.getList(listId)) ?? [];
-      syncActiveListSymbols();
+      setSymbols((await watchlist.getList(listId)) ?? []);
     } catch (error) {
       console.warn("[atlas:watchlist] Could not delete symbol", error);
     }
@@ -826,16 +857,28 @@
     const watchlist = api();
     const listCleanup = watchlist?.onListChanged((id) => {
       const currentId = activeId;
-      if (!currentId) return;
-
-      const current = lists[currentId];
-      const isActiveHostList = id === currentId;
+      const current = currentId ? lists[currentId] : undefined;
+      const isActiveHostList = !!currentId && id === currentId;
       const isActiveComboMember =
         current?.kind === "combo" && (current.memberListIds ?? []).includes(id);
-      if (!isActiveHostList && !isActiveComboMember) return;
-
-      refreshActiveSymbols();
+      if (isActiveHostList || isActiveComboMember) refreshActiveSymbols();
+      if (!isActiveHostList) refreshListSummary(id);
     });
+    const reloadPage = () => {
+      void loadPage();
+    };
+    const listAddedCleanup = watchlist?.onListAdded(reloadPage);
+    const listRemovedCleanup = watchlist?.onListRemoved((id) => {
+      if (lists[id]) {
+        const next = { ...lists };
+        delete next[id];
+        lists = next;
+      }
+      reloadPage();
+    });
+    const listRenamedCleanup = watchlist?.onListRenamed(reloadPage);
+    const activeListCleanup = watchlist?.onActiveListChanged(reloadPage);
+    const combosCleanup = watchlist?.onCombosChanged(reloadPage);
     const favoritesCleanup = watchlist?.onFavoritesChanged((ids) => {
       favorites = ids;
     });
@@ -851,6 +894,11 @@
       document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onKeydown);
       listCleanup?.();
+      listAddedCleanup?.();
+      listRemovedCleanup?.();
+      listRenamedCleanup?.();
+      activeListCleanup?.();
+      combosCleanup?.();
       favoritesCleanup?.();
       settingsCleanup?.();
       chartCleanup?.();

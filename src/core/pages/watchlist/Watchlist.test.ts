@@ -34,6 +34,7 @@ function createApi(aSymbols = ["###Section", "A"], initialFavorites: string[] = 
   let favorites = [...initialFavorites];
   let created = 0;
   const listChangedListeners = new Set<(id: string) => void>();
+  const activeListListeners = new Set<() => void>();
 
   const api = {
     getAllLists: vi.fn(async () => lists),
@@ -145,6 +146,14 @@ function createApi(aSymbols = ["###Section", "A"], initialFavorites: string[] = 
     onListAdded: vi.fn(() => () => {}),
     onListRemoved: vi.fn(() => () => {}),
     onListRenamed: vi.fn(() => () => {}),
+    onActiveListChanged: vi.fn((listener: () => void) => {
+      activeListListeners.add(listener);
+      return () => activeListListeners.delete(listener);
+    }),
+    onCombosChanged: vi.fn(() => () => {}),
+    emitActiveListChanged: () => {
+      for (const listener of activeListListeners) listener();
+    },
   };
 
   return { api, snapshots };
@@ -235,6 +244,44 @@ describe("Watchlist page", () => {
       this.open = false;
       this.dispatchEvent(new Event("close"));
     };
+  });
+
+  it("subscribes to host list and combo lifecycle events", async () => {
+    await render();
+    await vi.waitFor(() => {
+      expect(document.querySelector(".atlas-watchlist__row")).not.toBeNull();
+    });
+
+    const api = window.atlasWatchlist as unknown as Record<string, ReturnType<typeof vi.fn>>;
+    for (const event of [
+      "onListChanged",
+      "onListAdded",
+      "onListRemoved",
+      "onListRenamed",
+      "onActiveListChanged",
+      "onCombosChanged",
+    ]) {
+      expect(api[event]).toHaveBeenCalled();
+    }
+  });
+
+  it("follows a host active-list change", async () => {
+    const root = await render();
+    await vi.waitFor(() => {
+      expect(root.querySelector(".atlas-watchlist__switcher-title")?.textContent).toBe("A");
+    });
+
+    const api = window.atlasWatchlist as unknown as {
+      setActiveList: (id: string) => Promise<void>;
+      emitActiveListChanged: () => void;
+    };
+    await api.setActiveList("b");
+    api.emitActiveListChanged();
+
+    await vi.waitFor(() => {
+      expect(root.querySelector(".atlas-watchlist__switcher-title")?.textContent).toBe("B");
+      expect(root.querySelector<HTMLElement>(".atlas-watchlist__row")?.dataset.symbol).toBe("B");
+    });
   });
 
   it("switches the rendered list through the header menu", async () => {
@@ -903,6 +950,32 @@ describe("Watchlist page", () => {
     });
     expect(root.querySelector('[aria-label="Restore watchlist order"]')).toBeNull();
     expect(root.querySelector(".atlas-watchlist__sort-arrow")).toBeNull();
+  });
+
+  it("deletes a selected row while a sort is active", async () => {
+    const root = await render({ aSymbols: ["B", "A"] });
+    await vi.waitFor(() => {
+      expect(root.querySelectorAll(".atlas-watchlist__row")).toHaveLength(2);
+    });
+
+    root.querySelector<HTMLButtonElement>('[aria-label="Sort by Symbol"]')?.click();
+    await vi.waitFor(() => {
+      expect(root.querySelector<HTMLElement>(".atlas-watchlist__row")?.dataset.sortSymbol).toBe(
+        "A",
+      );
+      expect(root.querySelector(".atlas-watchlist__sort-arrow")?.textContent).toBe("↑");
+    });
+
+    root.querySelector<HTMLButtonElement>(".atlas-watchlist__row")?.click();
+    root.querySelector<HTMLButtonElement>(".atlas-watchlist__row-delete")?.click();
+
+    await vi.waitFor(() => {
+      expect(root.querySelectorAll(".atlas-watchlist__row")).toHaveLength(1);
+    });
+    expect(
+      (window.atlasWatchlist as unknown as { removeSymbolFromList: ReturnType<typeof vi.fn> })
+        .removeSymbolFromList,
+    ).toHaveBeenCalledWith("a", "A");
   });
 
   it("sorts by color with uncolored symbols first in ascending order", async () => {
