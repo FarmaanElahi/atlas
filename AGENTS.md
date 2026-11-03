@@ -37,6 +37,14 @@ Reload the extension from `chrome://extensions` after a build.
 - `no-empty` is enabled with `allowEmptyCatch: false`. Do not swallow errors in empty catch blocks.
 - UI pages use Svelte 5. Do not use component `<style>` blocks; panels mount inside the chart iframe, so shared UI CSS is injected into the iframe instead.
 
+## Test data safety
+
+- Never modify, clear, rename, or delete existing user or broker data while testing. This includes watchlists, symbols, combos, favorites, colors, and settings.
+- For watchlist testing, create your own temporary watchlist with a unique test name. Add only the symbols needed for the test to that list.
+- Perform all testing against the temporary watchlist. Do not test against, or open, an existing user list.
+- Delete the temporary watchlist and its test symbols when the work is done. Do not leave test data behind.
+- If reproducing a bug seems to require an existing list, stop and ask first. Do not use the list by default.
+
 ## Test
 
 - Run `pnpm check` (typecheck + lint + format check) and `pnpm test`. The Husky pre-commit hook runs both.

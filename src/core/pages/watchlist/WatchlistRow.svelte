@@ -1,11 +1,14 @@
 <script lang="ts">
   import SymbolColorRibbon from "@atlas/core/components/color-ribbon/SymbolColorRibbon.svelte";
-  import type { WatchlistColumnVisibility } from "@atlas/core/lib/watchlist/watchlist";
-  import type { QuoteData, QuoteValues, SymbolInfo } from "@atlas/types/chart";
+  import { getQuoteStore } from "@atlas/core/lib/quotes/quote-store";
+  import { getSymbolCache } from "@atlas/core/lib/symbols/symbol-cache";
+  import type { ColorName, WatchlistColumnVisibility } from "@atlas/core/lib/watchlist/watchlist";
+  import type { QuoteValues, SymbolInfo } from "@atlas/types/chart";
 
   interface Props {
     symbol: string;
     activeSymbol: string | null;
+    color: ColorName | null;
     columns: WatchlistColumnVisibility;
     canDelete: boolean;
     onDelete: (symbol: string) => void;
@@ -17,6 +20,7 @@
   let {
     symbol,
     activeSymbol,
+    color,
     columns,
     canDelete,
     onDelete,
@@ -25,47 +29,31 @@
     onContextMenu,
   }: Props = $props();
 
-  let resolved = $state<SymbolInfo | null>(null);
-  let quote = $state<QuoteData | null>(null);
+  const symbolCache = getSymbolCache();
+  const quoteStore = getQuoteStore();
   let logoFailed = $state(false);
-  let requestedSymbol: string | null = null;
-  let resolveGeneration = 0;
 
+  let resolved = $derived(symbolCache?.get(symbol) ?? null);
+  let quote = $derived.by(() => {
+    const ticker = resolved?.ticker ?? resolved?.name;
+    const next = ticker && quoteStore ? quoteStore.get(ticker) : null;
+    return next?.s === "ok" ? next : null;
+  });
+
+  let resolvedKey = "";
   $effect(() => {
-    const current = symbol;
-    const symbolsApi = window.atlasSymbols;
-    if (!symbolsApi) return;
-
-    // Parent list updates can re-run this effect with the same symbol. Keep the
-    // resolved row stable instead of flashing the raw symbol again.
-    if (requestedSymbol === current) return;
-
-    requestedSymbol = current;
-    const generation = ++resolveGeneration;
-    resolved = null;
-    logoFailed = false;
-
-    void symbolsApi
-      .resolve(current)
-      .then((result) => {
-        if (generation === resolveGeneration) resolved = result;
-      })
-      .catch(() => {
-        if (generation === resolveGeneration) resolved = null;
-      });
+    const key = symbol.trim().toLowerCase();
+    if (key !== resolvedKey) {
+      resolvedKey = key;
+      logoFailed = false;
+    }
+    if (symbolCache) void symbolCache.resolve(symbol);
   });
 
   $effect(() => {
     const ticker = resolved?.ticker ?? resolved?.name;
-    quote = null;
-    if (!ticker) return;
-
-    const quotesApi = window.atlasQuotes;
-    if (!quotesApi) return;
-
-    return quotesApi.subscribe(ticker, (next) => {
-      quote = next.s === "ok" ? next : null;
-    });
+    if (!ticker || !quoteStore) return;
+    return quoteStore.acquire(ticker);
   });
 
   let logo = $derived(logoUrl(resolved));
@@ -144,7 +132,11 @@
   }
 
   function onKeydown(event: KeyboardEvent): void {
-    if (event.key !== "Delete" || !canDelete) {
+    if (event.key !== "Delete" && event.key !== "Backspace") {
+      onNavigate(event);
+      return;
+    }
+    if (!canDelete) {
       onNavigate(event);
       return;
     }
@@ -156,7 +148,7 @@
 </script>
 
 <div class="atlas-watchlist__row-wrap" class:is-selected={selected}>
-  <SymbolColorRibbon {symbol} />
+  <SymbolColorRibbon {symbol} {color} />
 
   <button
     class="atlas-watchlist__row"

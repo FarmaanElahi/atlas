@@ -3,11 +3,15 @@
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
   import {
     DEFAULT_WATCHLIST_SETTINGS,
+    colorForTitle,
+    type ColorName,
     type WatchList,
     type WatchlistColumnKey,
     type WatchlistColumnWidths,
     type WatchlistSettings,
   } from "@atlas/core/lib/watchlist/watchlist";
+  import { SubscriptionBag } from "@atlas/core/lib/watchlist/subscriptions";
+  import { getSymbolCache } from "@atlas/core/lib/symbols/symbol-cache";
   import WatchlistAddSection from "./WatchlistAddSection.svelte";
   import WatchlistAddSymbol from "./WatchlistAddSymbol.svelte";
   import WatchlistContextMenu from "./WatchlistContextMenu.svelte";
@@ -47,6 +51,8 @@
   let addSectionOpen = $state(false);
   let sectionAfterSymbol: string | null = null;
   let activeSymbol = $state<string | null>(null);
+  let pendingSymbol: string | null = null;
+  let selectedRowSymbol: string | null = null;
   let favorites = $state<string[]>([]);
   let settings = $state<WatchlistSettings>(DEFAULT_WATCHLIST_SETTINGS);
   let addOpen = $state(false);
@@ -63,6 +69,14 @@
   let settingsWrite: Promise<void> = Promise.resolve();
 
   let rows = $derived(buildRows(symbols, collapsedFor(activeId)));
+  let symbolColors = $derived.by(() => {
+    const colors = new SvelteMap<string, ColorName>();
+    for (const list of Object.values(lists)) {
+      if (list.kind !== "host" || !list.color) continue;
+      for (const symbol of list.symbols ?? []) colors.set(symbol, list.color);
+    }
+    return colors;
+  });
   let activeSummary = $derived(activeId ? lists[activeId] : undefined);
   let addSymbolDisabled = $derived(activeId ? lists[activeId]?.kind === "combo" : true);
   let canDeleteSymbols = $derived(!!activeId && lists[activeId]?.kind !== "combo");
@@ -121,16 +135,22 @@
     for (const item of symbols) {
       if (item.startsWith("###")) {
         const title = item.slice(3).trim() || "Section";
-        const key = `${sectionIndex}:${title}`;
+        const key = `${sectionIndex}:${title.trim().toLowerCase()}`;
         sectionIndex += 1;
         hidden = collapsed.has(key);
         next.push({ kind: "section", key, title, collapsed: hidden });
         continue;
       }
 
-      const occurrence = occurrences[item] ?? 0;
-      occurrences[item] = occurrence + 1;
-      next.push({ kind: "symbol", key: `${occurrence}:${item}`, symbol: item, hidden });
+      const normalized = item.trim().toLowerCase();
+      const occurrence = occurrences[normalized] ?? 0;
+      occurrences[normalized] = occurrence + 1;
+      next.push({
+        kind: "symbol",
+        key: `${occurrence}:${normalized}`,
+        symbol: item,
+        hidden,
+      });
     }
 
     return next;
@@ -204,6 +224,20 @@
     }
   }
 
+  async function resolveSymbols(next: string[]): Promise<void> {
+    const cache = getSymbolCache();
+    if (!cache) return;
+
+    const unique = new SvelteMap<string, string>();
+    for (const item of next) {
+      if (item.startsWith("###")) continue;
+      const symbol = item.trim();
+      if (symbol) unique.set(symbol.toLowerCase(), symbol);
+    }
+
+    await Promise.all([...unique.values()].map((symbol) => cache.resolve(symbol)));
+  }
+
   async function loadPage(expectedId?: string): Promise<void> {
     const watchlist = api();
     if (!watchlist) {
@@ -219,6 +253,7 @@
       const nextLists = await watchlist.getAllLists();
       const nextActiveId = await watchlist.getActiveListId();
       const nextSymbols = nextActiveId ? await watchlist.getList(nextActiveId) : [];
+      await resolveSymbols(nextSymbols ?? []);
       if (gen !== generation) return;
 
       if (expectedId && nextActiveId !== expectedId) {
@@ -229,6 +264,7 @@
 
       error = "";
       lists = nextLists;
+      if (activeId !== nextActiveId) selectedRowSymbol = null;
       activeId = nextActiveId;
       setSymbols(nextSymbols ?? []);
       activeSymbol = readChartSymbol();
@@ -237,6 +273,35 @@
       if (gen !== generation) return;
       loading = false;
       error = reason instanceof Error ? reason.message : "Could not load the watchlist.";
+    }
+  }
+
+  async function refreshLists(): Promise<void> {
+    const watchlist = api();
+    if (!watchlist) return;
+
+    try {
+      lists = await watchlist.getAllLists();
+      if (activeId && lists[activeId]?.kind === "host") syncActiveListSymbols();
+    } catch (error) {
+      console.warn("[atlas:watchlist] Could not refresh list metadata", error);
+    }
+  }
+
+  async function refreshActiveList(): Promise<void> {
+    const watchlist = api();
+    if (!watchlist) return;
+
+    try {
+      const nextActiveId = await watchlist.getActiveListId();
+      const nextSymbols = nextActiveId ? await watchlist.getList(nextActiveId) : [];
+      await resolveSymbols(nextSymbols ?? []);
+      if (activeId !== nextActiveId) selectedRowSymbol = null;
+      activeId = nextActiveId;
+      setSymbols(nextSymbols ?? []);
+      if (nextActiveId && !lists[nextActiveId]) await refreshLists();
+    } catch (error) {
+      console.warn("[atlas:watchlist] Could not refresh the active list", error);
     }
   }
 
@@ -521,6 +586,21 @@
     if (activeId && lists[activeId]?.kind === "host") syncActiveListSymbols();
   }
 
+  function applyHostSymbols(next: string[]): void {
+    // Reuse the casing already displayed for symbols the host re-reports.
+    // Dhan can return the same symbol with different casing after a write;
+    // using that string directly changes row keys and reloads every logo.
+    const known = new Map(symbols.map((symbol) => [symbol.trim().toLowerCase(), symbol]));
+    const reconciled = next.map((symbol) => known.get(symbol.trim().toLowerCase()) ?? symbol);
+    if (
+      reconciled.length === symbols.length &&
+      reconciled.every((symbol, index) => symbol === symbols[index])
+    ) {
+      return;
+    }
+    setSymbols(reconciled);
+  }
+
   function refreshActiveSymbols(): void {
     const watchlist = api();
     const id = activeId;
@@ -532,10 +612,9 @@
       .then((next) => {
         if (request !== symbolsRequest || id !== activeId || next === null) return;
 
-        symbols = next;
         // A combo is a live union of its member lists, so only host lists keep
         // a mutable symbols snapshot in the list map.
-        if (lists[id]?.kind === "host") syncActiveListSymbols();
+        applyHostSymbols(next);
       })
       .catch((error) => {
         console.warn("[atlas:watchlist] Could not refresh the active list", error);
@@ -566,11 +645,17 @@
   }
 
   function addSymbolToPage(symbol: string): void {
-    setSymbols(symbols.includes(symbol) ? symbols : [...symbols, symbol]);
+    const normalized = symbol.trim().toLowerCase();
+    setSymbols(
+      symbols.some((item) => item.trim().toLowerCase() === normalized)
+        ? symbols
+        : [...symbols, symbol],
+    );
   }
 
   function removeSymbolFromPage(symbol: string): void {
-    setSymbols(symbols.filter((item) => item !== symbol));
+    const normalized = symbol.trim().toLowerCase();
+    setSymbols(symbols.filter((item) => item.trim().toLowerCase() !== normalized));
   }
 
   async function addSymbolToList(listId: string, symbol: string): Promise<void> {
@@ -591,7 +676,7 @@
 
       if (activeId) {
         const nextActive = await watchlist.getList(activeId);
-        setSymbols(nextActive ?? []);
+        if (nextActive) applyHostSymbols(nextActive);
       }
     } catch (error) {
       console.warn("[atlas:watchlist] Could not add symbol to list", error);
@@ -615,7 +700,7 @@
         };
       }
 
-      if (listId === activeId) setSymbols(nextSymbols ?? []);
+      if (listId === activeId && nextSymbols) applyHostSymbols(nextSymbols);
     } catch (error) {
       console.warn("[atlas:watchlist] Could not remove symbol from list", error);
       throw error;
@@ -697,6 +782,7 @@
     try {
       const removed = await watchlist.removeSymbolFromList(listId, symbol);
       if (removed) {
+        if (selectedRowSymbol === symbol) selectedRowSymbol = null;
         removeSymbolFromPage(symbol);
         return;
       }
@@ -704,7 +790,8 @@
       // The host may already have dropped the symbol while the page still shows
       // a stale row. Re-read the displayed list so the delete is not a silent no-op.
       console.warn("[atlas:watchlist] Host did not remove symbol; reconciling list", symbol);
-      setSymbols((await watchlist.getList(listId)) ?? []);
+      const next = await watchlist.getList(listId);
+      if (next) applyHostSymbols(next);
     } catch (error) {
       console.warn("[atlas:watchlist] Could not delete symbol", error);
     }
@@ -717,7 +804,7 @@
     const listId = await watchlist.getActiveListId();
     if (!listId) throw new Error("No active watchlist.");
 
-    if (!symbols.includes(symbol)) {
+    if (!symbols.some((item) => item.trim().toLowerCase() === symbol.trim().toLowerCase())) {
       const added = await watchlist.addSymbolToList(listId, symbol);
       if (added) addSymbolToPage(symbol);
     }
@@ -802,17 +889,28 @@
     // Move the selected-row border immediately rather than waiting for the
     // chart to switch symbols and echo the new active symbol back.
     activeSymbol = symbol;
+    selectedRowSymbol = symbol;
+    const chart = window.__atlas_tv?.activeChart?.();
+    if (!chart?.setSymbol) return;
+
+    pendingSymbol = symbol;
     try {
-      const chart = window.__atlas_tv?.activeChart?.();
-      if (!chart?.setSymbol) return;
       await chart.setSymbol(symbol);
     } catch (error) {
       console.warn("[atlas:watchlist] Could not set the chart symbol", error);
+    } finally {
+      if (pendingSymbol === symbol) pendingSymbol = null;
     }
   }
 
   onMount(() => {
     const document = root.ownerDocument;
+    let topDocument: Document | null = null;
+    try {
+      topDocument = window.top?.document ?? null;
+    } catch {
+      // A cross-origin host page cannot be observed; keep the page listener.
+    }
     const switcher = root.querySelector<HTMLElement>(".atlas-watchlist__switcher");
 
     const overflow = root.querySelector<HTMLElement>(".atlas-watchlist__overflow");
@@ -824,13 +922,63 @@
     };
 
     const onKeydown = (event: KeyboardEvent): void => {
+      if (event.key === "Delete" || event.key === "Backspace") {
+        if (event.defaultPrevented || event.repeat || !canDeleteSymbols || !selectedRowSymbol)
+          return;
+        if (
+          menuOpen ||
+          overflowOpen ||
+          addOpen ||
+          contextMenu ||
+          createListOpen ||
+          createComboOpen ||
+          renameListOpen ||
+          editComboOpen ||
+          deleteTarget ||
+          addSectionOpen ||
+          document.querySelector("dialog[open]") ||
+          topDocument?.querySelector("dialog[open]")
+        ) {
+          return;
+        }
+
+        // The chart moves focus to the host page body, so Delete can arrive
+        // outside this iframe. Check the tag instead of using instanceof, which
+        // would fail for an element from the top document's realm.
+        const target = event.target as HTMLElement | null;
+        if (
+          target?.tagName === "INPUT" ||
+          target?.tagName === "TEXTAREA" ||
+          target?.tagName === "SELECT" ||
+          target?.isContentEditable
+        ) {
+          return;
+        }
+
+        event.preventDefault();
+        event.stopPropagation();
+        void deleteSymbol(selectedRowSymbol);
+        return;
+      }
+
       if (event.key !== "Escape") return;
       if (menuOpen) closeMenu(true);
       else if (overflowOpen) closeOverflow(true);
     };
 
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeydown);
+    // The chart's canvas lives in the top document on tv.dhan.co. Listening
+    // there (in capture phase) keeps Delete working when the chart owns focus.
+    const keyListeners: Array<{ document: Document; capture: boolean }> = [
+      { document, capture: false },
+    ];
+    if (topDocument && topDocument !== document) {
+      keyListeners.push({ document: topDocument, capture: true });
+    }
+
+    for (const listener of keyListeners) {
+      listener.document.addEventListener("pointerdown", onPointerDown, listener.capture);
+      listener.document.addEventListener("keydown", onKeydown, listener.capture);
+    }
 
     try {
       const chart = window.__atlas_tv?.activeChart?.();
@@ -838,7 +986,15 @@
         const subscription = chart.onSymbolChanged();
         if (subscription?.subscribe) {
           const onSymbolChanged = () => {
-            activeSymbol = readChartSymbol();
+            const next = readChartSymbol();
+            if (pendingSymbol) {
+              if (next?.trim() === pendingSymbol.trim()) {
+                activeSymbol = next;
+                pendingSymbol = null;
+              }
+              return;
+            }
+            activeSymbol = next;
           };
           subscription.subscribe(null, onSymbolChanged);
           chartCleanup = () => {
@@ -855,52 +1011,87 @@
     }
 
     const watchlist = api();
-    const listCleanup = watchlist?.onListChanged((id) => {
-      const currentId = activeId;
-      const current = currentId ? lists[currentId] : undefined;
-      const isActiveHostList = !!currentId && id === currentId;
-      const isActiveComboMember =
-        current?.kind === "combo" && (current.memberListIds ?? []).includes(id);
-      if (isActiveHostList || isActiveComboMember) refreshActiveSymbols();
-      if (!isActiveHostList) refreshListSummary(id);
-    });
-    const reloadPage = () => {
-      void loadPage();
-    };
-    const listAddedCleanup = watchlist?.onListAdded(reloadPage);
-    const listRemovedCleanup = watchlist?.onListRemoved((id) => {
-      if (lists[id]) {
+    const subscriptions = new SubscriptionBag();
+    subscriptions.add(
+      watchlist?.onListChanged((id) => {
+        const currentId = activeId;
+        const current = currentId ? lists[currentId] : undefined;
+        const isActiveHostList = !!currentId && id === currentId;
+        const isActiveComboMember =
+          current?.kind === "combo" && (current.memberListIds ?? []).includes(id);
+        if (isActiveHostList || isActiveComboMember) refreshActiveSymbols();
+        if (!isActiveHostList) refreshListSummary(id);
+      }),
+    );
+    subscriptions.add(watchlist?.onListAdded(() => void refreshLists()));
+    subscriptions.add(
+      watchlist?.onListRemoved((id) => {
+        const currentId = activeId;
+        const current = currentId ? lists[currentId] : undefined;
+        const isActiveHostList = !!currentId && id === currentId;
+        const isActiveComboMember =
+          current?.kind === "combo" && (current.memberListIds ?? []).includes(id);
+        if (lists[id]) {
+          const next = { ...lists };
+          delete next[id];
+          lists = next;
+        }
+        if (isActiveHostList) void refreshActiveList();
+        else if (isActiveComboMember) refreshActiveSymbols();
+      }),
+    );
+    subscriptions.add(
+      watchlist?.onListRenamed((id, _oldTitle, newTitle) => {
+        const current = lists[id];
+        if (!current) return;
+        const next = { ...current, title: newTitle };
+        const color = colorForTitle(newTitle);
+        if (color) next.color = color;
+        else delete next.color;
+        lists = { ...lists, [id]: next };
+      }),
+    );
+    subscriptions.add(watchlist?.onActiveListChanged(() => void refreshActiveList()));
+    subscriptions.add(
+      watchlist?.onCombosChanged((combos) => {
         const next = { ...lists };
-        delete next[id];
+        for (const [id, list] of Object.entries(next)) {
+          if (list.kind === "combo") delete next[id];
+        }
+        for (const combo of Object.values(combos)) {
+          next[combo.id] = {
+            id: combo.id,
+            title: combo.title,
+            kind: "combo",
+            memberListIds: [...combo.memberListIds],
+          };
+        }
         lists = next;
-      }
-      reloadPage();
-    });
-    const listRenamedCleanup = watchlist?.onListRenamed(reloadPage);
-    const activeListCleanup = watchlist?.onActiveListChanged(reloadPage);
-    const combosCleanup = watchlist?.onCombosChanged(reloadPage);
-    const favoritesCleanup = watchlist?.onFavoritesChanged((ids) => {
-      favorites = ids;
-    });
-    const settingsCleanup = watchlist?.onSettingsChanged((next) => {
-      settings = next;
-    });
+        if (activeId && combos[activeId]) refreshActiveSymbols();
+        else if (activeId && !lists[activeId]) void refreshActiveList();
+      }),
+    );
+    subscriptions.add(
+      watchlist?.onFavoritesChanged((ids) => {
+        favorites = ids;
+      }),
+    );
+    subscriptions.add(
+      watchlist?.onSettingsChanged((next) => {
+        settings = next;
+      }),
+    );
 
     void loadPage();
     void loadFavorites();
     void loadSettings();
 
     return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeydown);
-      listCleanup?.();
-      listAddedCleanup?.();
-      listRemovedCleanup?.();
-      listRenamedCleanup?.();
-      activeListCleanup?.();
-      combosCleanup?.();
-      favoritesCleanup?.();
-      settingsCleanup?.();
+      for (const listener of keyListeners) {
+        listener.document.removeEventListener("pointerdown", onPointerDown, listener.capture);
+        listener.document.removeEventListener("keydown", onKeydown, listener.capture);
+      }
+      subscriptions.clear();
       chartCleanup?.();
     };
   });
@@ -983,6 +1174,7 @@
   {#if addOpen}
     <WatchlistAddSymbol
       listId={activeId}
+      colors={symbolColors}
       existingSymbols={symbols}
       onAdded={addSymbolToPage}
       onRemoved={removeSymbolFromPage}
@@ -1017,6 +1209,7 @@
       {error}
       {rows}
       {activeSymbol}
+      colors={symbolColors}
       columns={settings.columns}
       columnWidths={settings.columnWidths}
       {canDeleteSymbols}

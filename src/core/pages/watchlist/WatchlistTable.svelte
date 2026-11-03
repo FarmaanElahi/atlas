@@ -3,6 +3,7 @@
   import { navigateTableRows } from "@atlas/core/components/table/navigate-rows";
   import {
     DEFAULT_WATCHLIST_SETTINGS,
+    type ColorName,
     type WatchlistColumnKey,
     type WatchlistColumnVisibility,
     type WatchlistColumnWidths,
@@ -21,6 +22,7 @@
     error: string;
     rows: WatchlistRow[];
     activeSymbol: string | null;
+    colors: ReadonlyMap<string, ColorName>;
     columns: WatchlistColumnVisibility;
     columnWidths: WatchlistColumnWidths;
     sort: WatchlistSortState | null;
@@ -44,6 +46,7 @@
     error,
     rows,
     activeSymbol,
+    colors,
     columns,
     columnWidths,
     sort,
@@ -394,6 +397,7 @@
             <WatchlistRowView
               symbol={row.symbol}
               {activeSymbol}
+              color={colors.get(row.symbol) ?? null}
               {columns}
               canDelete={canDeleteSymbols}
               onDelete={onDeleteSymbol}

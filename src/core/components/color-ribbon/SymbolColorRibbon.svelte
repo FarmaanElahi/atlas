@@ -6,11 +6,16 @@
 
   interface Props {
     symbol: string;
+    color?: ColorName | null;
   }
 
-  let { symbol }: Props = $props();
+  let { symbol, color }: Props = $props();
 
-  let color = $state<ColorName | null>(null);
+  let selfColor = $state<ColorName | null>(null);
+  let optimisticColor = $state<ColorName | null | undefined>(undefined);
+  let currentColor = $derived(
+    optimisticColor !== undefined ? optimisticColor : color !== undefined ? color : selfColor,
+  );
   let paletteOpen = $state(false);
   let contextMenu = $state(false);
   let busy = $state(false);
@@ -19,15 +24,19 @@
   let paletteLeft = $state(0);
   let paletteTop = $state(0);
 
-  let title = $derived(color ? `Remove ${color} color` : "Set symbol color");
+  let title = $derived(currentColor ? `Remove ${currentColor} color` : "Set symbol color");
+
   let shortName = $derived(symbol.split(":").at(-1)?.trim() || symbol);
 
   $effect(() => {
+    optimisticColor = undefined;
+    if (color !== undefined) return;
+
     const current = symbol;
     const watchlist = window.atlasWatchlist;
     let active = true;
     let generation = 0;
-    color = null;
+    selfColor = null;
     paletteOpen = false;
     contextMenu = false;
 
@@ -38,11 +47,11 @@
       void watchlist
         .getSymbolColor(current)
         .then((next) => {
-          if (active && currentGeneration === generation) color = next;
+          if (active && currentGeneration === generation) selfColor = next;
         })
         .catch((error) => {
           console.warn("[atlas:watchlist] Could not read symbol color", error);
-          if (active && currentGeneration === generation) color = null;
+          if (active && currentGeneration === generation) selfColor = null;
         });
     };
 
@@ -95,7 +104,7 @@
     try {
       await watchlist.setSymbolColor(symbol, next);
       await watchlist.setLastColor(next);
-      color = next;
+      optimisticColor = next;
       paletteOpen = false;
       contextMenu = false;
     } catch (error) {
@@ -112,11 +121,11 @@
     const watchlist = window.atlasWatchlist;
     if (!watchlist || busy) return;
 
-    if (color) {
+    if (currentColor) {
       busy = true;
       try {
         await watchlist.setSymbolColor(symbol, null);
-        color = null;
+        optimisticColor = null;
       } catch (error) {
         console.warn("[atlas:watchlist] Could not clear symbol color", error);
       } finally {
@@ -152,7 +161,7 @@
   }
 </script>
 
-<div class="atlas-symbol-color-ribbon" class:is-empty={!color} class:is-open={paletteOpen}>
+<div class="atlas-symbol-color-ribbon" class:is-empty={!currentColor} class:is-open={paletteOpen}>
   <button
     class="atlas-symbol-color-ribbon__button"
     type="button"
@@ -164,7 +173,7 @@
     onclick={onRibbonClick}
     oncontextmenu={onRibbonContextMenu}
   >
-    <ColorRibbon {color} />
+    <ColorRibbon color={currentColor} />
   </button>
 
   {#if paletteOpen}
@@ -185,10 +194,10 @@
         {#each COLOR_NAMES as name (name)}
           <button
             class="atlas-symbol-color-ribbon__choice"
-            class:is-selected={color === name}
+            class:is-selected={currentColor === name}
             type="button"
             role="menuitemradio"
-            aria-checked={color === name}
+            aria-checked={currentColor === name}
             aria-label={`${name} color`}
             title={name}
             onclick={() => void applyColor(name)}

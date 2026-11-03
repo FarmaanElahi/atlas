@@ -1,11 +1,12 @@
 # Watchlist API
 
-Status: **internal v1 (PR4)**
+Status: **internal v1**
 
 Code: `src/core/lib/watchlist/watchlist.ts`.
 
 Related: [Storage API](storage.md), [Symbols API](symbols.md),
-[Quotes API](quotes.md), [Atlas architecture](../architecture.md).
+[Quotes API](quotes.md), [Watchlist state](../architecture/watchlist-state.md),
+[Atlas architecture](../architecture.md).
 
 ## Purpose
 
@@ -53,7 +54,9 @@ interface ListSummary {
 
 - A host list returns its native symbol array, including `###` section entries.
 - A combo reads each member host list and returns the flat, deduplicated union
-  of raw host symbol IDs. Section entries are removed. No symbols are cached.
+  of raw host symbol IDs. Section entries are removed. The `WatchList` API keeps
+  no symbol snapshot; the rendering layer uses the shared `SymbolCache` described
+  below.
 - An unknown list returns `null`.
 
 The active list can be a host list or a combo. Selecting a combo is session-local
@@ -66,13 +69,16 @@ used again.
 addSymbol(symbol): Promise<boolean>;
 addSymbolToList(listId, symbol): Promise<boolean>;
 removeSymbol(symbol): Promise<boolean>;
+removeSymbolFromList(listId, symbol): Promise<boolean>;
 ```
 
 - `addSymbol` and `removeSymbol` operate only on the host active list.
-- `addSymbolToList` targets a specific host list, rejecting combos. For a colored
-  list it uses the one-color rule.
-- Adding appends the host symbol ID; duplicates return `false`.
-- Removing removes the symbol; missing symbols return `false`.
+- `addSymbolToList` and `removeSymbolFromList` target a specific host list,
+  rejecting combos. For a colored list, adding uses the one-color rule.
+- Adding appends the host symbol ID; duplicates return `false`. Duplicate checks
+  trim surrounding whitespace and compare case-insensitively.
+- Removing finds the matching host entry with the same trimmed, case-insensitive
+  identity and removes that exact entry; missing symbols return `false`.
 - Combo active lists reject both operations.
 - The plus button opens a fixed-size native modal dialog centered over the chart.
   It does not resize with search results or empty states, and result scrolling
@@ -105,8 +111,9 @@ Sections are never nested, the first section starts expanded, and collapse state
 is session-only and scoped per list. Atlas does not strip empty section markers;
 an empty section remains rendered until it is explicitly deleted. The host may
 normalize empty sections when it writes a list. Hovering a section reveals a
-delete action; pressing Delete while the section is focused does the same.
-Deleting a section removes only its `###` marker and leaves its symbols in place.
+delete action; pressing Delete or Backspace while the section is focused does the
+same. Deleting a section removes only its `###` marker and leaves its symbols in
+place.
 
 ## Host list writes
 
@@ -119,6 +126,97 @@ These methods operate on host lists only. Passing a combo ID throws.
 | `renameList(id, title)`                | Renames a host list.                                              |
 | `deleteList(id)`                       | Deletes a host list.                                              |
 | `saveList(list)`                       | Saves a complete host list; returns whether it was newly created. |
+
+## Shared rendering state
+
+The `WatchList` object owns list metadata and active-list symbols. Watchlist rows
+and ribbons are presentational and read shared caches instead of starting their
+own host subscriptions.
+
+### SymbolCache
+
+Code: `src/core/lib/symbols/symbol-cache.ts`.
+
+```ts
+get(symbol: string): SymbolInfo | null;
+resolve(symbol: string): Promise<SymbolInfo | null>;
+```
+
+- Keys are trimmed and lowercased, so host list events that change only a
+  symbol's display casing reuse the same resolved info.
+- Concurrent lookups for one symbol share a single host request.
+- Successful and failed lookups are cached. A failed lookup resolves to `null`
+  and remains a completed outcome so remounted rows do not retry and change
+  later.
+- The row displays the raw host symbol when resolution failed; it does not drop
+  the row.
+
+### QuoteStore
+
+Code: `src/core/lib/quotes/quote-store.ts`.
+
+```ts
+get(ticker: string): QuoteData | null;
+acquire(ticker: string): () => void;
+```
+
+- Quotes are cached by resolved ticker for the session.
+- `acquire` starts one datafeed subscription per ticker and reference-counts
+  consumers. The returned release function is idempotent.
+- Releasing the last consumer stops the datafeed subscription but retains the
+  last quote, so a remount paints the previous quote immediately.
+- Rows only display successful quotes (`s === "ok"`).
+
+### Subscription lifecycle
+
+`SubscriptionBag` (`src/core/lib/watchlist/subscriptions.ts`) collects the
+page's host and storage subscription cleanup functions and releases them exactly
+once. `add` is safe after `clear`: a late cleanup is called immediately.
+
+### Initial symbol resolution
+
+When a list is loaded, the page resolves every non-section symbol through
+`SymbolCache` and waits for the whole batch to settle before rendering rows.
+Successful and failed lookups both count as settled. Failed symbols render with
+the raw host ID. No symbols are filtered out. The page shows its existing
+loading state until the batch completes, so the UI never paints unresolved rows
+and then swaps in resolved names or logos.
+
+### Stable row identity and host casing
+
+- Row keys use the trimmed, lowercased symbol plus an occurrence number for
+  duplicates. Section keys use their index plus the normalized title.
+- When the host re-reports the same members, the page keeps the casing already
+  displayed and ignores a no-op reconciliation. This prevents row remounts,
+  logo reloads, and quote subscription churn caused by Dhan changing symbol
+  casing after a write.
+- Deletion, duplicate checks, and focus checks use the same case-insensitive
+  identity, so a host casing change cannot make a visible row undeletable.
+
+## Broker-specific behavior
+
+### Dhan
+
+Dhan does not persist a watchlist replacement made by passing the complete
+symbol array to `updateList` in one call. A bulk update can change the chart's
+in-memory watchlist while leaving Dhan's persisted watchlist unchanged.
+
+Add symbols one at a time and let each host update complete before sending the
+next:
+
+```ts
+const current = watchlist.getList(id) ?? [];
+watchlist.updateList(id, [...current, symbol]);
+```
+
+Do not use `updateList` as a bulk import or restore mechanism for Dhan lists.
+Bulk replacement is a host-model operation, not a reliable Dhan persistence
+path. The add-symbol UI follows the one-symbol path.
+
+Symbol deletion and column sorting also write a replacement array through the
+host API. Apply the change optimistically, then treat the next host list read as
+authoritative. If Dhan rejects or reverts that replacement, the UI must reconcile
+to the host result rather than pretending the local edit persisted.
 
 ## Combos
 
@@ -158,9 +256,11 @@ and stored in `chrome.storage.sync`. Missing or deleted lists remain stored unti
 the caller removes them.
 
 The page shows favorites in a horizontal rail below the switcher. Each favorite
-is a round chip containing only the first grapheme of the list title; there is no
-text label. The chip background follows the Atlas theme. Each dropdown row has a
-star toggle.
+is a 22px round chip containing only the first grapheme of the list title; there
+is no text label. Unselected chips use the normal panel background and text
+colors, with a hover background. The selected chip uses the theme's foreground as
+its background and the theme's background as its content color; it does not use
+an accent border or accent text. Each dropdown row has a star toggle.
 
 ## Header actions
 
@@ -233,10 +333,35 @@ The context menu is not available on read-only combos.
 
 ## Symbol row deletion
 
-Hovering a symbol row reveals a trash action. Pressing Delete while that row is
-focused removes the symbol as well. Deletion is available for host lists,
-including colored lists, but not for read-only combos. Rows update in place; the
-list is not reloaded.
+Hovering a symbol row reveals a trash action. When a row is selected or focused,
+pressing Delete or Backspace removes it. This includes the Mac delete key, which
+reports `Backspace` rather than `Delete`.
+
+- Deletion is available for host lists, including colored lists, but not for
+  read-only combos.
+- The selected row is tracked independently from the chart symbol. Clicking or
+  keyboard-navigating to a row records that row as the delete target.
+- The chart moves focus to the host page body during symbol changes. The page
+  listens for Delete/Backspace on its own document and, on a same-origin host,
+  on the top document in capture phase. This keeps keyboard deletion working
+  when the chart owns focus.
+- The handler ignores inputs, textareas, selects, contenteditable elements,
+  open dialogs, open menus, and key repeat.
+- The host removal matches the stored symbol case-insensitively after trimming.
+  The exact host entry is removed; the page does not assume the displayed casing
+  still equals the host casing.
+- The row is removed locally without reloading the list. The subsequent host
+  event is reconciled in place.
+- Selection is cleared after a successful delete and when the active list
+  changes.
+
+## Symbol selection
+
+Clicking a row or moving through rows with the keyboard marks the target row
+selected immediately and sets the chart symbol. While that chart switch is
+pending, chart `onSymbolChanged` echoes that do not match the target are ignored.
+This prevents the selection border from jumping back to the previous symbol
+during load.
 
 ## Colored lists
 
@@ -265,11 +390,16 @@ setLastColor(color): Promise<void>;
 
 Each watchlist row has a reusable color ribbon before the symbol:
 
+- When the row provides a `color` prop, the ribbon is controlled: the page's
+  shared symbol-color map supplies the color and the ribbon does not create its
+  own host/storage subscriptions. The add-symbol results use the same map.
 - An uncolored ribbon applies the last-used color on click. If no last color is
   stored, it opens the seven-color palette.
 - A colored ribbon clears the color on click.
 - Right-click opens the explicit palette, allowing the last-used color to be
   changed.
+- Color changes update optimistically; the ribbon reflects the new color before
+  the host event completes and reconciles when the host list data arrives.
 - The ribbon re-reads its symbol when host list events fire, so additions,
   removals, renames, and list changes update it without polling.
 
@@ -289,6 +419,22 @@ onFavoritesChanged(listener): () => void;
 - Combo and favorite events come from the shared Storage API's real-time
   `chrome.storage.sync` changes.
 - Every event method returns a cleanup function.
+
+The page applies each event only to what it affects:
+
+| Event                      | Page action                                                                                                            |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `onListChanged(id)`        | Re-read `getList(id)`. Refresh the active host list or active combo members; otherwise refresh only that list summary. |
+| `onListAdded(id)`          | Refresh list metadata only. The active symbol list is not reloaded.                                                    |
+| `onListRemoved(id)`        | Drop that list entry. Re-read the active list only if the removed list was active or a member of the active combo.     |
+| `onListRenamed(id, ...)`   | Update that list's title and derived color only.                                                                       |
+| `onActiveListChanged()`    | Re-read the active list id and its symbols only; wait for symbol resolution before replacing the rendered rows.        |
+| `onCombosChanged(combos)`  | Replace combo entries; refresh the active combo when it is affected.                                                   |
+| favorites/settings changes | Replace the corresponding page field.                                                                                  |
+
+`onListChanged` never calls `loadPage()`. Host refreshes preserve existing symbol
+casing and are ignored when membership and order are unchanged, so unrelated
+rows are not recreated.
 
 ## Settings
 
@@ -356,6 +502,10 @@ The values are small JSON objects/arrays. Host list contents are never stored.
 ## Errors
 
 - A failed host read returns `null` or empty.
+- A failed symbol resolution is cached as `null`; the row remains with the raw
+  host symbol and no quote.
+- Removing a symbol that is not present under the same case-insensitive identity
+  returns `false`.
 - Host mutations with a combo ID throw.
 - A combo member must exist in the host list map.
 - Storage failures reject the caller promise.
@@ -371,3 +521,7 @@ The values are small JSON objects/arrays. Host list contents are never stored.
   search panel.
 - **PR5**: Watchlist UI matching and interaction polish, including combo
   creation, editing, and deletion UI.
+- **PR6**: Shared quote/symbol caches and subscription cleanup, event-level list
+  reconciliation, stable row identity and host-casing preservation, pending
+  chart-selection sequencing, keyboard deletion (Delete/Backspace), and the
+  initial symbol-resolution gate.
