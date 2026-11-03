@@ -817,10 +817,13 @@
       // a stale row. Re-read the displayed list so the delete is not a silent no-op.
       console.warn("[atlas:watchlist] Host did not remove symbol; reconciling list", symbol);
       const next = await watchlist.getList(listId);
-      if (next) applyHostSymbols(next);
-      if (nextSymbol) {
-        if (wasSelected) selectedRowSymbol = null;
-        void selectSymbol(nextSymbol);
+      if (next) {
+        applyHostSymbols(next);
+        const stillPresent = next.some((item) => item.trim().toLowerCase() === normalized);
+        if (!stillPresent && nextSymbol) {
+          if (wasSelected) selectedRowSymbol = null;
+          void selectSymbol(nextSymbol);
+        }
       }
     } catch (error) {
       console.warn("[atlas:watchlist] Could not delete symbol", error);
