@@ -1283,6 +1283,36 @@ describe("Watchlist page", () => {
     });
   });
 
+  it("does not move selection when the host delete fails and the row remains", async () => {
+    const root = await render({ aSymbols: ["A", "B"] });
+    await vi.waitFor(() => {
+      expect(root.querySelectorAll(".atlas-watchlist__row")).toHaveLength(2);
+    });
+
+    const rows = [...root.querySelectorAll<HTMLButtonElement>(".atlas-watchlist__row")];
+    rows[1]?.click();
+    await vi.waitFor(() => {
+      expect(rows[1]?.classList.contains("is-selected")).toBe(true);
+    });
+
+    const watchlist = window.atlasWatchlist as unknown as {
+      removeSymbolFromList: ReturnType<typeof vi.fn>;
+      getList: ReturnType<typeof vi.fn>;
+    };
+    watchlist.removeSymbolFromList.mockResolvedValueOnce(false);
+    watchlist.getList.mockResolvedValueOnce(["A", "B"]);
+
+    rows[1]?.parentElement
+      ?.querySelector<HTMLButtonElement>(".atlas-watchlist__row-delete")
+      ?.click();
+
+    await vi.waitFor(() => {
+      expect(watchlist.removeSymbolFromList).toHaveBeenCalledWith("a", "B");
+      expect(root.querySelectorAll(".atlas-watchlist__row")).toHaveLength(2);
+      expect(rows[1]?.classList.contains("is-selected")).toBe(true);
+    });
+  });
+
   it("deletes the selected row with Delete when the chart holds focus", async () => {
     const root = await render({ aSymbols: ["A", "B"] });
     await vi.waitFor(() => {
