@@ -1,10 +1,12 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import SymbolColorRibbon from "@atlas/core/components/color-ribbon/SymbolColorRibbon.svelte";
+  import type { ColorName } from "@atlas/core/lib/watchlist/watchlist";
   import type { SearchSymbolResultItem } from "@atlas/types/chart";
 
   interface Props {
     listId: string | null;
+    colors?: ReadonlyMap<string, ColorName>;
     existingSymbols: string[];
     onAdded: (symbol: string) => void;
     onRemoved: (symbol: string) => void;
@@ -12,7 +14,15 @@
     onClose: () => void;
   }
 
-  let { listId, existingSymbols, onAdded, onRemoved, onFocus, onClose }: Props = $props();
+  let {
+    listId,
+    colors = new Map(),
+    existingSymbols,
+    onAdded,
+    onRemoved,
+    onFocus,
+    onClose,
+  }: Props = $props();
 
   let dialog = $state<HTMLDialogElement>();
   let input = $state<HTMLInputElement>();
@@ -319,7 +329,10 @@
               aria-selected={resultKey(result) === selectedKey}
             >
               <div class="atlas-watchlist__result-symbol">
-                <SymbolColorRibbon symbol={resultKey(result)} />
+                <SymbolColorRibbon
+                  symbol={resultKey(result)}
+                  color={colors.get(resultKey(result)) ?? null}
+                />
 
                 <span class="atlas-watchlist__result-avatar">
                   {#if logo(result) && !logoFailed(result)}

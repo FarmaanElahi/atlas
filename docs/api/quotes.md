@@ -1,8 +1,9 @@
 # Quotes API
 
-Status: **internal v1 (PR2)**
+Status: **internal v1**
 
-Code: `src/core/lib/quotes/quotes.ts`, `types/chart.d.ts`.
+Code: `src/core/lib/quotes/quotes.ts`,
+`src/core/lib/quotes/quote-store.ts`, `types/chart.d.ts`.
 
 Related: [Watchlist API](watchlist.md), [Symbols API](symbols.md),
 [Atlas architecture](../architecture.md).
@@ -10,11 +11,14 @@ Related: [Watchlist API](watchlist.md), [Symbols API](symbols.md),
 ## Purpose
 
 The Quotes API subscribes a consumer to the host datafeed's quote stream for one
-resolved symbol ticker. Subscriptions belong to the consumer; there is no global
-quote store or global subscription coordinator.
+resolved symbol ticker. It is the low-level datafeed adapter.
 
-It is a `QuotesApi` class instance at `window.atlasQuotes`, injected once the
-chart widget is ready.
+Watchlist rows do not call `QuotesApi.subscribe` directly. They acquire a ticker
+from the shared `QuoteStore`, which owns one reference-counted datafeed
+subscription per ticker and retains the last quote for remounts.
+
+`QuotesApi` is a class instance at `window.atlasQuotes`, injected once the chart
+widget is ready.
 
 ## Host assumptions
 
@@ -33,9 +37,29 @@ subscribe(ticker: string, listener: (quote: QuoteData) => void): () => void;
 
 - `subscribe` starts one host subscription and returns its cleanup function.
 - The cleanup function unsubscribes the same listener GUID and is idempotent.
-- Each row/component owns its subscription. Removing the component removes the
-  subscription through the effect cleanup.
-- There is no Atlas-level quote cache, polling loop, or timer.
+- `QuotesApi` is a thin adapter. Callers that render multiple rows should use
+  `QuoteStore` so one ticker has one host subscription.
+- There is no polling loop or timer.
+
+## Shared QuoteStore
+
+Code: `src/core/lib/quotes/quote-store.ts`.
+
+```ts
+get(ticker: string): QuoteData | null;
+acquire(ticker: string): () => void;
+```
+
+- `get` returns the last cached quote for a ticker immediately, including while a
+  remount is re-acquiring the subscription.
+- `acquire` increments the ticker reference count, creating the host
+  subscription on the first reference.
+- The returned release function is idempotent. Releasing the last reference stops
+  the host subscription; the cached quote is retained.
+- A datafeed error quote is stored like any other quote. The row shows quote
+  cells only for `s === "ok"`; the symbol row remains present.
+- `QuoteStore` is created per `window.atlasQuotes` instance, so a new chart API
+  does not reuse cached data from a previous API object.
 
 ## Quote data
 
@@ -62,11 +86,15 @@ can show no quote data; the symbol row remains present.
 
 ## UI
 
-PR2 adds the minimal Last, Chg, and Chg% cells to the watchlist rows. Each row
-resolves its ticker, subscribes, and updates only its own quote state.
+Watchlist rows use the resolved ticker (falling back to the resolved name) to
+look up `QuoteStore`. The row renders Last, Chg, Chg%, and Turnover from the
+cached quote. Quote cells are not cleared merely because a row remounts. Initial
+row rendering waits until every symbol in the list has been resolved; quotes may
+arrive after the rows mount.
 
-## Non-goals for PR2
+## Non-goals
 
-- Pixel-level UI matching, header actions, or full interaction polish (PR5).
-- A global quote store or subscription manager.
-- Symbol resolution; use the Symbols API before subscribing.
+- Pixel-level UI matching, header actions, or full interaction polish.
+- A separate quote master; the host datafeed is the source.
+- Symbol resolution; use the Symbols API and its shared cache before
+  subscribing.

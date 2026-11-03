@@ -1,6 +1,6 @@
 import { mount, tick, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ChartWidget, QuoteData } from "@atlas/types/chart";
+import type { ChartWidget, QuoteData, SymbolInfo } from "@atlas/types/chart";
 import type { QuotesApi } from "@atlas/core/lib/quotes/quotes";
 import type { SymbolsApi } from "@atlas/core/lib/symbols/symbols";
 import type { WatchList } from "@atlas/core/lib/watchlist/watchlist";
@@ -10,6 +10,7 @@ type Component = ReturnType<typeof mount>;
 
 let component: Component | undefined;
 let target: HTMLDivElement | undefined;
+let currentChart: ReturnType<typeof createChart> | undefined;
 
 function createApi(aSymbols = ["###Section", "A"], initialFavorites: string[] = []) {
   const lists: Record<
@@ -160,13 +161,25 @@ function createApi(aSymbols = ["###Section", "A"], initialFavorites: string[] = 
 }
 
 function createChart(activeSymbol: string | null = null) {
+  const symbolListeners = new Set<() => void>();
+
   return {
     symbol: vi.fn(() => activeSymbol),
     setSymbol: vi.fn(async () => {}),
     onSymbolChanged: vi.fn(() => ({
-      subscribe: vi.fn(),
-      unsubscribe: vi.fn(),
+      subscribe: vi.fn((_context: unknown, listener: () => void) => {
+        symbolListeners.add(listener);
+      }),
+      unsubscribe: vi.fn((_context: unknown, listener: () => void) => {
+        symbolListeners.delete(listener);
+      }),
     })),
+    emitSymbolChanged: () => {
+      for (const listener of symbolListeners) listener();
+    },
+    setActiveSymbol: (next: string | null) => {
+      activeSymbol = next;
+    },
   };
 }
 
@@ -190,6 +203,7 @@ async function render(
 ): Promise<HTMLDivElement> {
   const { api } = createApi(options.aSymbols, options.favorites);
   const chart = createChart(options.chartSymbol ?? null);
+  currentChart = chart;
   window.atlasWatchlist = api as unknown as WatchList;
   window.atlasSymbols = {
     resolve: options.resolve ?? vi.fn(async (symbol: string) => resolved(symbol)),
@@ -228,6 +242,7 @@ afterEach(() => {
   target?.remove();
   component = undefined;
   target = undefined;
+  currentChart = undefined;
   delete window.atlasWatchlist;
   delete window.atlasSymbols;
   delete window.atlasQuotes;
@@ -265,6 +280,37 @@ describe("Watchlist page", () => {
     }
   });
 
+  it("waits for every symbol resolution before showing the rows", async () => {
+    const pending = new Map<string, (info: SymbolInfo | null) => void>();
+    const resolve = vi.fn(
+      (symbol: string) =>
+        new Promise<SymbolInfo | null>((settle) => {
+          pending.set(symbol, settle);
+        }),
+    );
+    const root = await render({ aSymbols: ["A", "B"], resolve });
+
+    await vi.waitFor(() => {
+      expect(pending.size).toBe(2);
+    });
+    expect(root.querySelectorAll(".atlas-watchlist__row")).toHaveLength(0);
+    expect(root.textContent).toContain("Loading watchlist");
+
+    pending.get("A")?.(resolved("A"));
+    await tick();
+    expect(root.querySelectorAll(".atlas-watchlist__row")).toHaveLength(0);
+
+    pending.get("B")?.(null);
+    await vi.waitFor(() => {
+      expect(root.querySelectorAll(".atlas-watchlist__row")).toHaveLength(2);
+    });
+    expect(
+      [...root.querySelectorAll<HTMLElement>(".atlas-watchlist__row")].map(
+        (row) => row.dataset.symbol,
+      ),
+    ).toEqual(["A", "B"]);
+  });
+
   it("follows a host active-list change", async () => {
     const root = await render();
     await vi.waitFor(() => {
@@ -282,6 +328,30 @@ describe("Watchlist page", () => {
       expect(root.querySelector(".atlas-watchlist__switcher-title")?.textContent).toBe("B");
       expect(root.querySelector<HTMLElement>(".atlas-watchlist__row")?.dataset.symbol).toBe("B");
     });
+  });
+
+  it("keeps existing rows when the host re-reports symbol casing", async () => {
+    const root = await render({ aSymbols: ["A", "B"] });
+    await vi.waitFor(() => {
+      expect(root.querySelectorAll(".atlas-watchlist__row")).toHaveLength(2);
+    });
+
+    const before = [...root.querySelectorAll<HTMLButtonElement>(".atlas-watchlist__row")];
+    const watchlist = window.atlasWatchlist as unknown as {
+      updateList: (id: string, symbols: string[]) => Promise<void>;
+      getList: ReturnType<typeof vi.fn>;
+    };
+    await watchlist.updateList("a", ["a", "B"]);
+    await vi.waitFor(() => {
+      expect(watchlist.getList).toHaveBeenCalledWith("a");
+    });
+    await tick();
+
+    const after = [...root.querySelectorAll<HTMLButtonElement>(".atlas-watchlist__row")];
+    expect(after[0]).toBe(before[0]);
+    expect(after[1]).toBe(before[1]);
+    expect(after[0]?.dataset.symbol).toBe("A");
+    expect(after[1]?.dataset.symbol).toBe("B");
   });
 
   it("switches the rendered list through the header menu", async () => {
@@ -438,6 +508,48 @@ describe("Watchlist page", () => {
     await tick();
 
     expect(rows[1]?.classList.contains("is-selected")).toBe(true);
+  });
+
+  it("ignores stale chart symbol echoes while a switch is pending", async () => {
+    const root = await render({ aSymbols: ["A", "B"] });
+    await vi.waitFor(() => {
+      expect(root.querySelectorAll(".atlas-watchlist__row")).toHaveLength(2);
+    });
+
+    const chart = currentChart;
+    if (!chart) throw new Error("Chart mock missing");
+
+    chart.setActiveSymbol("A");
+    chart.emitSymbolChanged();
+    await tick();
+
+    let finishSwitch!: () => void;
+    chart.setSymbol.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          finishSwitch = resolve;
+        }),
+    );
+
+    const rows = [...root.querySelectorAll<HTMLButtonElement>(".atlas-watchlist__row")];
+    rows[1]?.click();
+    await tick();
+    expect(rows[1]?.classList.contains("is-selected")).toBe(true);
+
+    // The chart can emit the old symbol while the new switch is still loading.
+    chart.setActiveSymbol("A");
+    chart.emitSymbolChanged();
+    await tick();
+    expect(rows[1]?.classList.contains("is-selected")).toBe(true);
+    expect(rows[0]?.classList.contains("is-selected")).toBe(false);
+
+    chart.setActiveSymbol("B");
+    chart.emitSymbolChanged();
+    await tick();
+    expect(rows[1]?.classList.contains("is-selected")).toBe(true);
+
+    finishSwitch();
+    await tick();
   });
 
   it("lets each row resolve its own symbol", async () => {
@@ -1101,6 +1213,54 @@ describe("Watchlist page", () => {
       (window.atlasWatchlist as unknown as { removeSymbolFromList: ReturnType<typeof vi.fn> })
         .removeSymbolFromList,
     ).toHaveBeenCalledWith("a", "A");
+  });
+
+  it("deletes the selected row with Delete when the chart holds focus", async () => {
+    const root = await render({ aSymbols: ["A", "B"] });
+    await vi.waitFor(() => {
+      expect(root.querySelectorAll(".atlas-watchlist__row")).toHaveLength(2);
+    });
+
+    const rows = [...root.querySelectorAll<HTMLButtonElement>(".atlas-watchlist__row")];
+    rows[1]?.click();
+    await vi.waitFor(() => {
+      expect(rows[1]?.classList.contains("is-selected")).toBe(true);
+    });
+
+    // The chart moves focus to its canvas after a symbol switch, so Delete
+    // reaches the page body rather than the row button.
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true }));
+
+    await vi.waitFor(() => {
+      expect(root.querySelectorAll(".atlas-watchlist__row")).toHaveLength(1);
+    });
+    expect(
+      (window.atlasWatchlist as unknown as { removeSymbolFromList: ReturnType<typeof vi.fn> })
+        .removeSymbolFromList,
+    ).toHaveBeenCalledWith("a", "B");
+  });
+
+  it("deletes the selected row with Backspace when the chart holds focus", async () => {
+    const root = await render({ aSymbols: ["A", "B"] });
+    await vi.waitFor(() => {
+      expect(root.querySelectorAll(".atlas-watchlist__row")).toHaveLength(2);
+    });
+
+    const rows = [...root.querySelectorAll<HTMLButtonElement>(".atlas-watchlist__row")];
+    rows[1]?.click();
+    await vi.waitFor(() => {
+      expect(rows[1]?.classList.contains("is-selected")).toBe(true);
+    });
+
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true }));
+
+    await vi.waitFor(() => {
+      expect(root.querySelectorAll(".atlas-watchlist__row")).toHaveLength(1);
+    });
+    expect(
+      (window.atlasWatchlist as unknown as { removeSymbolFromList: ReturnType<typeof vi.fn> })
+        .removeSymbolFromList,
+    ).toHaveBeenCalledWith("a", "B");
   });
 
   it("deletes a symbol from the context menu", async () => {

@@ -1,6 +1,6 @@
 import { mount, tick, unmount } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { WatchList } from "@atlas/core/lib/watchlist/watchlist";
+import type { ColorName, WatchList } from "@atlas/core/lib/watchlist/watchlist";
 import SymbolColorRibbon from "./SymbolColorRibbon.svelte";
 
 type Component = ReturnType<typeof mount>;
@@ -36,11 +36,14 @@ function createApi(color: string | null = null, lastColor: string | null = "Red"
   return api;
 }
 
-function render(api: ReturnType<typeof createApi>): HTMLButtonElement {
+function render(api: ReturnType<typeof createApi>, color?: ColorName | null): HTMLButtonElement {
   window.atlasWatchlist = api as unknown as WatchList;
   target = document.createElement("div");
   document.body.append(target);
-  component = mount(SymbolColorRibbon, { target, props: { symbol: "NSE:TCS" } });
+  component = mount(SymbolColorRibbon, {
+    target,
+    props: { symbol: "NSE:TCS", ...(color === undefined ? {} : { color }) },
+  });
 
   return target.querySelector<HTMLButtonElement>(".atlas-symbol-color-ribbon__button")!;
 }
@@ -97,6 +100,17 @@ describe("SymbolColorRibbon", () => {
       expect(target?.querySelectorAll(".atlas-symbol-color-ribbon__choice")).toHaveLength(7);
     });
     expect(target?.querySelector(".atlas-symbol-color-ribbon__header")).toBeNull();
+  });
+
+  it("uses a managed color without subscribing to host list events", async () => {
+    const api = createApi("Red");
+    const button = render(api, "Green");
+
+    await vi.waitFor(() => {
+      expect(button.title).toBe("Remove Green color");
+    });
+    expect(api.getSymbolColor).not.toHaveBeenCalled();
+    expect(api.onListChanged).not.toHaveBeenCalled();
   });
 
   it("removes a color when clicking a colored ribbon", async () => {

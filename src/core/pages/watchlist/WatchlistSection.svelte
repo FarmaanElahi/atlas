@@ -10,7 +10,7 @@
   let { sectionKey, title, collapsed, onToggle, onDelete }: Props = $props();
 
   function onKeydown(event: KeyboardEvent): void {
-    if (event.key !== "Delete") return;
+    if (event.key !== "Delete" && event.key !== "Backspace") return;
     event.preventDefault();
     event.stopPropagation();
     onDelete(sectionKey);

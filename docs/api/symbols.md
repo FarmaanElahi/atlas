@@ -1,10 +1,12 @@
 # Symbols API
 
-Status: **internal v1 (PR1), search added in PR4**
+Status: **internal v1; search added later**
 
-Code: `src/core/lib/symbols/symbols.ts`, `types/chart.d.ts`.
+Code: `src/core/lib/symbols/symbols.ts`,
+`src/core/lib/symbols/symbol-cache.ts`, `types/chart.d.ts`.
 
 Related: [Watchlist API](watchlist.md), [Platform Symbols API](platform-symbols.md),
+[Watchlist state](../architecture/watchlist-state.md),
 [Atlas architecture](../architecture.md).
 
 ## Purpose
@@ -47,11 +49,31 @@ chart widget is ready.
 The original object is passed through unchanged; `name`, `ticker`, `description`,
 and `logo_urls` keep their standard meanings.
 
+## Shared SymbolCache
+
+Code: `src/core/lib/symbols/symbol-cache.ts`.
+
+```ts
+get(symbol: string): SymbolInfo | null;
+resolve(symbol: string): Promise<SymbolInfo | null>;
+```
+
+- The cache key trims surrounding whitespace and lowercases the symbol. Host
+  events that change only display casing therefore keep the same resolved info.
+- Concurrent `resolve` calls for one symbol share one host request.
+- Successful resolutions and failures are both cached. A failure resolves to
+  `null` and is not retried on every row remount.
+- `get` returns the cached result synchronously, so rows can paint resolved names
+  and logos on their first render.
+- A page-level batch resolves every non-section symbol before the initial row
+  render. Failed symbols still render with the raw host ID; no row is removed.
+
 ## Failure behavior
 
-A symbol-level failure rejects. The Watchlist catches the rejection and renders
-the raw host symbol as plain text, with no logo and no quote. It does not drop
-the row or show an error state.
+A symbol-level failure rejects at the `SymbolsApi` boundary. The shared cache
+converts that rejection into a cached `null` outcome. The watchlist keeps the row
+and renders the raw host symbol with no logo and no quote. It does not drop the
+row, retry in a loop, or show a page-level error.
 
 ## Search
 
@@ -66,16 +88,20 @@ debounces autocomplete input.
 
 ## Caching
 
-The host datafeed owns resolution caching and batching. The Symbols API keeps
-no second cache and does not deduplicate keys; it is a thin per-symbol proxy.
-Re-resolving a symbol asks the host again.
+`SymbolsApi` itself is a thin per-symbol proxy and keeps no second cache. It asks
+the host datafeed for each call; the host may cache internally.
+
+`SymbolCache` is the rendering-layer cache above it. It deduplicates in-flight
+requests, normalizes case, caches both success and failure, and persists across
+row remounts and list switches. Callers should use `SymbolCache.get` for render
+data and `SymbolCache.resolve` only when a lookup is needed.
 
 The host contract requires `resolveSymbol` to call one of its callbacks. If a host
 never calls back, the resolve remains pending; there is no timer fallback.
 
-## Non-goals for PR1
+## Non-goals
 
-- Quote data (PR2).
+- Quote data; use the Quotes API and shared QuoteStore.
 - A second symbol master or logo service; the host datafeed is the source.
 - Platform-level symbol translation; that is the separate
   [Platform Symbols API](platform-symbols.md).

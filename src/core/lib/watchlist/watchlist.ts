@@ -330,7 +330,7 @@ export class WatchList {
     if (!host) throw new Error("Host watchlist is unavailable.");
 
     const symbols = host.getList(listId) ?? [];
-    if (symbols.includes(symbol)) return false;
+    if (symbols.some((item) => sameSymbol(item, symbol))) return false;
 
     host.updateList(listId, [...symbols, symbol]);
     return true;
@@ -347,7 +347,7 @@ export class WatchList {
     if (!target) return false;
 
     const symbols = host.getList(listId) ?? [];
-    if (symbols.includes(symbol)) return false;
+    if (symbols.some((item) => sameSymbol(item, symbol))) return false;
 
     const color = colorForTitle(target.title);
     if (color) {
@@ -367,11 +367,12 @@ export class WatchList {
     if (!host) throw new Error("Host watchlist is unavailable.");
 
     const symbols = host.getList(listId) ?? [];
-    if (!symbols.includes(symbol)) return false;
+    const match = symbols.find((item) => sameSymbol(item, symbol));
+    if (!match) return false;
 
     host.updateList(
       listId,
-      symbols.filter((item) => item !== symbol),
+      symbols.filter((item) => item !== match),
     );
     return true;
   }
@@ -382,11 +383,12 @@ export class WatchList {
     if (!host) throw new Error("Host watchlist is unavailable.");
 
     const symbols = host.getList(listId) ?? [];
-    if (!symbols.includes(symbol)) return false;
+    const match = symbols.find((item) => sameSymbol(item, symbol));
+    if (!match) return false;
 
     host.updateList(
       listId,
-      symbols.filter((item) => item !== symbol),
+      symbols.filter((item) => item !== match),
     );
     return true;
   }
@@ -567,6 +569,10 @@ function normalizeSettings(value: StoredWatchlistSettings | null | undefined): W
       ...(stored.columnWidths ?? {}),
     },
   };
+}
+
+function sameSymbol(a: string, b: string): boolean {
+  return a.trim().toLowerCase() === b.trim().toLowerCase();
 }
 
 function summaryForHost(id: string, entry: HostWatchlistEntry): ListSummary {

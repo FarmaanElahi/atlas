@@ -373,6 +373,13 @@ describe("Watchlist", () => {
     await expect(watchlist.removeSymbolFromList("missing", "NSE:TCS")).resolves.toBe(false);
   });
 
+  it("matches host symbol casing when removing a symbol", async () => {
+    const { watchlist, lists } = createWatchlist();
+
+    await expect(watchlist.removeSymbolFromList("red", " nse:tcs ")).resolves.toBe(true);
+    expect(lists.red?.symbols).toEqual([]);
+  });
+
   it("rejects symbol add and remove when the active list is a combo", async () => {
     const combo = { id: "c1", title: "Combo", memberListIds: ["default"] };
     const { watchlist } = createWatchlist(comboStorage(combo));

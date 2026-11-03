@@ -103,6 +103,8 @@ access and `findWidgetBar()` connect the two.
   [docs/api/widget-bar.md](api/widget-bar.md)
 - Watchlist contract and host-list behavior:
   [docs/api/watchlist.md](api/watchlist.md)
+- Watchlist ownership, caches, and subscription lifecycle:
+  [docs/architecture/watchlist-state.md](architecture/watchlist-state.md)
 - Symbols contract and host symbol resolution:
   [docs/api/symbols.md](api/symbols.md)
 - Platform symbol translation:

@@ -37,6 +37,7 @@ describe("WatchlistTable", () => {
       error: "",
       rows,
       activeSymbol: null,
+      colors: new Map(),
       columns: { last: true, change: true, changePercent: true, turnover: true },
       columnWidths: {
         symbol: 95,
@@ -89,13 +90,17 @@ describe("WatchlistTable", () => {
     expect(root.querySelectorAll(".atlas-watchlist__section")).toHaveLength(2);
   });
 
-  it("deletes a focused row with Delete or the row trash action", () => {
+  it("deletes a focused row with Delete, Backspace, or the row trash action", () => {
     const onDeleteSymbol = vi.fn();
     const root = render(props({ onDeleteSymbol }));
 
     const row = root.querySelector<HTMLButtonElement>(".atlas-watchlist__row");
     row?.focus();
     row?.dispatchEvent(new KeyboardEvent("keydown", { key: "Delete", bubbles: true }));
+    expect(onDeleteSymbol).toHaveBeenCalledWith("A");
+
+    onDeleteSymbol.mockClear();
+    row?.dispatchEvent(new KeyboardEvent("keydown", { key: "Backspace", bubbles: true }));
     expect(onDeleteSymbol).toHaveBeenCalledWith("A");
 
     root.querySelector<HTMLButtonElement>(".atlas-watchlist__row-delete")?.click();
