@@ -512,7 +512,8 @@ describe("Watchlist", () => {
       expect(events.listChanged.entries.size).toBe(1);
     });
     events.listChanged.fire("red");
-    expect(ids).toEqual(["red"]);
+    (events.listChanged.fire as unknown as (id: number) => void)(123);
+    expect(ids).toEqual(["red", "123"]);
 
     stop();
     expect(events.listChanged.entries.size).toBe(0);

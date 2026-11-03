@@ -510,6 +510,26 @@
     };
   }
 
+  function refreshActiveSymbols(): void {
+    const watchlist = api();
+    const id = activeId;
+    if (!watchlist || !id) return;
+
+    void watchlist
+      .getList(id)
+      .then((next) => {
+        if (id !== activeId || next === null) return;
+
+        symbols = next;
+        // A combo is a live union of its member lists, so only host lists keep
+        // a mutable symbols snapshot in the list map.
+        if (lists[id]?.kind === "host") syncActiveListSymbols();
+      })
+      .catch((error) => {
+        console.warn("[atlas:watchlist] Could not refresh the active list", error);
+      });
+  }
+
   function addSymbolToPage(symbol: string): void {
     if (!symbols.includes(symbol)) symbols = [...symbols, symbol];
     syncActiveListSymbols();
@@ -805,18 +825,16 @@
 
     const watchlist = api();
     const listCleanup = watchlist?.onListChanged((id) => {
-      if (id !== activeId) return;
+      const currentId = activeId;
+      if (!currentId) return;
 
-      void watchlist
-        .getList(id)
-        .then((next) => {
-          if (id !== activeId || !next) return;
-          symbols = next;
-          syncActiveListSymbols();
-        })
-        .catch((error) => {
-          console.warn("[atlas:watchlist] Could not refresh changed list", error);
-        });
+      const current = lists[currentId];
+      const isActiveHostList = id === currentId;
+      const isActiveComboMember =
+        current?.kind === "combo" && (current.memberListIds ?? []).includes(id);
+      if (!isActiveHostList && !isActiveComboMember) return;
+
+      refreshActiveSymbols();
     });
     const favoritesCleanup = watchlist?.onFavoritesChanged((ids) => {
       favorites = ids;

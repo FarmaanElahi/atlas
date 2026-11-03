@@ -41,7 +41,13 @@ function createApi(aSymbols = ["###Section", "A"], initialFavorites: string[] = 
     setActiveList: vi.fn(async (id: string) => {
       active = id;
     }),
-    getList: vi.fn(async (id: string) => snapshots[id] ?? null),
+    getList: vi.fn(async (id: string) => {
+      const list = lists[id];
+      if (list?.kind === "combo") {
+        return (list.memberListIds ?? []).flatMap((memberId) => snapshots[memberId] ?? []);
+      }
+      return snapshots[id] ?? null;
+    }),
     updateList: vi.fn(async (id: string, symbols: string[]) => {
       snapshots[id] = [...symbols];
       for (const listener of listChangedListeners) listener(id);
@@ -50,6 +56,7 @@ function createApi(aSymbols = ["###Section", "A"], initialFavorites: string[] = 
       const symbols = snapshots[id] ?? [];
       if (!symbols.includes(symbol)) return false;
       snapshots[id] = symbols.filter((item) => item !== symbol);
+      for (const listener of listChangedListeners) listener(id);
       return true;
     }),
     createList: vi.fn(async (title: string) => {
@@ -619,6 +626,56 @@ describe("Watchlist page", () => {
     expect(
       root.querySelector<HTMLButtonElement>('[aria-label="Combos are read-only"]')?.disabled,
     ).toBe(true);
+  });
+
+  it("updates the active combo when a member list changes", async () => {
+    const root = await render();
+    await vi.waitFor(() => {
+      expect(root.querySelector(".atlas-watchlist__switcher-title")?.textContent).toBe("A");
+    });
+
+    const items = await openOverflow(root);
+    items[1]?.click();
+    await vi.waitFor(() => {
+      expect(root.querySelector('dialog[aria-label="Add combo list"]')).not.toBeNull();
+    });
+
+    const dialog = root.querySelector<HTMLDialogElement>('dialog[aria-label="Add combo list"]');
+    const input = dialog?.querySelector<HTMLInputElement>("input");
+    if (!input) throw new Error("Combo name input missing");
+    input.value = "My combo";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    for (const check of dialog?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]') ??
+      []) {
+      check.click();
+    }
+    await tick();
+    dialog?.querySelector("form")?.dispatchEvent(new SubmitEvent("submit", { bubbles: true }));
+
+    await vi.waitFor(() => {
+      expect(root.querySelector(".atlas-watchlist__switcher-title")?.textContent).toBe("My combo");
+    });
+
+    const rendered = () =>
+      [...root.querySelectorAll<HTMLElement>(".atlas-watchlist__row")].map(
+        (row) => row.dataset.symbol,
+      );
+    expect(rendered()).toEqual(["A", "B"]);
+
+    const watchlist = window.atlasWatchlist as unknown as {
+      updateList: (id: string, symbols: string[]) => Promise<void>;
+      removeSymbolFromList: (id: string, symbol: string) => Promise<boolean>;
+    };
+
+    await watchlist.updateList("a", ["###Section", "A", "C"]);
+    await vi.waitFor(() => {
+      expect(rendered()).toEqual(["A", "C", "B"]);
+    });
+
+    await watchlist.removeSymbolFromList("b", "B");
+    await vi.waitFor(() => {
+      expect(rendered()).toEqual(["A", "C"]);
+    });
   });
 
   it("renames the active host list", async () => {

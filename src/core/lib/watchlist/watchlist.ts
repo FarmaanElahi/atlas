@@ -128,7 +128,8 @@ export class WatchList {
     }
 
     const host = await this.hostWatchlist;
-    return host?.getActiveListId() ?? null;
+    const active = host?.getActiveListId();
+    return active === undefined || active === null ? null : String(active);
   }
 
   async getList(id: string): Promise<string[] | null> {
@@ -447,7 +448,11 @@ export class WatchList {
   }
 
   onListChanged(listener: (id: string) => void): () => void {
-    return this.hostEvent((host) => host.onListChanged(), listener);
+    // The host can pass numeric list ids even though the API surface is string.
+    return this.hostEvent(
+      (host) => host.onListChanged(),
+      (id) => listener(String(id)),
+    );
   }
 
   onActiveListChanged(listener: () => void): () => void {
@@ -455,15 +460,24 @@ export class WatchList {
   }
 
   onListAdded(listener: (id: string, symbols: string[]) => void): () => void {
-    return this.hostEvent((host) => host.onListAdded(), listener);
+    return this.hostEvent(
+      (host) => host.onListAdded(),
+      (id, symbols) => listener(String(id), symbols),
+    );
   }
 
   onListRemoved(listener: (id: string) => void): () => void {
-    return this.hostEvent((host) => host.onListRemoved(), listener);
+    return this.hostEvent(
+      (host) => host.onListRemoved(),
+      (id) => listener(String(id)),
+    );
   }
 
   onListRenamed(listener: (id: string, oldTitle: string, newTitle: string) => void): () => void {
-    return this.hostEvent((host) => host.onListRenamed(), listener);
+    return this.hostEvent(
+      (host) => host.onListRenamed(),
+      (id, oldTitle, newTitle) => listener(String(id), oldTitle, newTitle),
+    );
   }
 
   private hostEvent<TArgs extends unknown[]>(
