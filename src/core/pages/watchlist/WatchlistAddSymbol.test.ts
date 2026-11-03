@@ -40,13 +40,13 @@ describe("WatchlistAddSymbol", () => {
       exchange: "NSE",
     };
     const search = vi.fn(async () => [result]);
-    const addSymbol = vi.fn(async () => true);
+    const addSymbolToList = vi.fn(async () => true);
     const onAdded = vi.fn();
     const onClose = vi.fn();
 
     window.atlasSymbols = { search } as unknown as SymbolsApi;
     window.atlasWatchlist = {
-      addSymbol,
+      addSymbolToList,
       getSymbolColor: vi.fn(async () => null),
       onListChanged: vi.fn(() => () => {}),
       onListAdded: vi.fn(() => () => {}),
@@ -59,6 +59,7 @@ describe("WatchlistAddSymbol", () => {
     component = mount(WatchlistAddSymbol, {
       target,
       props: {
+        listId: "a",
         existingSymbols: [],
         onAdded,
         onRemoved: vi.fn(),
@@ -81,7 +82,7 @@ describe("WatchlistAddSymbol", () => {
     target.querySelector<HTMLButtonElement>(".atlas-watchlist__result-add")?.click();
 
     await vi.waitFor(() => {
-      expect(addSymbol).toHaveBeenCalledWith("NSEE2885:RELIANCE INDUSTRIES");
+      expect(addSymbolToList).toHaveBeenCalledWith("a", "NSEE2885:RELIANCE INDUSTRIES");
       expect(onAdded).toHaveBeenCalledWith("NSEE2885:RELIANCE INDUSTRIES");
       expect(onClose).not.toHaveBeenCalled();
       expect(target?.querySelector(".atlas-watchlist__result-focus")).not.toBeNull();
@@ -104,15 +105,15 @@ describe("WatchlistAddSymbol", () => {
       exchange: "NSE",
     };
     const search = vi.fn(async () => [reliance, tcs]);
-    const addSymbol = vi.fn(async () => true);
-    const removeSymbol = vi.fn(async () => true);
+    const addSymbolToList = vi.fn(async () => true);
+    const removeSymbolFromList = vi.fn(async () => true);
     const onAdded = vi.fn();
     const onRemoved = vi.fn();
 
     window.atlasSymbols = { search } as unknown as SymbolsApi;
     window.atlasWatchlist = {
-      addSymbol,
-      removeSymbol,
+      addSymbolToList,
+      removeSymbolFromList,
       getSymbolColor: vi.fn(async () => null),
       onListChanged: vi.fn(() => () => {}),
       onListAdded: vi.fn(() => () => {}),
@@ -125,6 +126,7 @@ describe("WatchlistAddSymbol", () => {
     component = mount(WatchlistAddSymbol, {
       target,
       props: {
+        listId: "a",
         existingSymbols: [],
         onAdded,
         onRemoved,
@@ -158,13 +160,13 @@ describe("WatchlistAddSymbol", () => {
 
     input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     await vi.waitFor(() => {
-      expect(addSymbol).toHaveBeenCalledWith("NSEE2885:RELIANCE INDUSTRIES");
+      expect(addSymbolToList).toHaveBeenCalledWith("a", "NSEE2885:RELIANCE INDUSTRIES");
       expect(onAdded).toHaveBeenCalledWith("NSEE2885:RELIANCE INDUSTRIES");
     });
 
     input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     await vi.waitFor(() => {
-      expect(removeSymbol).toHaveBeenCalledWith("NSEE2885:RELIANCE INDUSTRIES");
+      expect(removeSymbolFromList).toHaveBeenCalledWith("a", "NSEE2885:RELIANCE INDUSTRIES");
       expect(onRemoved).toHaveBeenCalledWith("NSEE2885:RELIANCE INDUSTRIES");
     });
     expect(search).toHaveBeenCalledTimes(1);
@@ -179,12 +181,12 @@ describe("WatchlistAddSymbol", () => {
       exchange: "NSE",
     };
     const search = vi.fn(async () => [result]);
-    const addSymbol = vi.fn(async () => false);
+    const addSymbolToList = vi.fn(async () => false);
     const onFocus = vi.fn(async () => {});
 
     window.atlasSymbols = { search } as unknown as SymbolsApi;
     window.atlasWatchlist = {
-      addSymbol,
+      addSymbolToList,
       getSymbolColor: vi.fn(async () => null),
       onListChanged: vi.fn(() => () => {}),
       onListAdded: vi.fn(() => () => {}),
@@ -197,6 +199,7 @@ describe("WatchlistAddSymbol", () => {
     component = mount(WatchlistAddSymbol, {
       target,
       props: {
+        listId: "a",
         existingSymbols: ["NSEE2885:RELIANCE INDUSTRIES"],
         onAdded: vi.fn(),
         onRemoved: vi.fn(),
@@ -218,7 +221,7 @@ describe("WatchlistAddSymbol", () => {
 
     await vi.waitFor(() => {
       expect(onFocus).toHaveBeenCalledWith("NSEE2885:RELIANCE INDUSTRIES");
-      expect(addSymbol).not.toHaveBeenCalled();
+      expect(addSymbolToList).not.toHaveBeenCalled();
     });
   });
 
@@ -230,12 +233,12 @@ describe("WatchlistAddSymbol", () => {
       ticker: "NSEE2885:RELIANCE INDUSTRIES",
       exchange: "NSE",
     };
-    const removeSymbol = vi.fn(async () => true);
+    const removeSymbolFromList = vi.fn(async () => true);
     const onRemoved = vi.fn();
 
     window.atlasSymbols = { search: vi.fn(async () => [result]) } as unknown as SymbolsApi;
     window.atlasWatchlist = {
-      removeSymbol,
+      removeSymbolFromList,
       getSymbolColor: vi.fn(async () => null),
       onListChanged: vi.fn(() => () => {}),
       onListAdded: vi.fn(() => () => {}),
@@ -248,6 +251,7 @@ describe("WatchlistAddSymbol", () => {
     component = mount(WatchlistAddSymbol, {
       target,
       props: {
+        listId: "a",
         existingSymbols: ["NSEE2885:RELIANCE INDUSTRIES"],
         onAdded: vi.fn(),
         onRemoved,
@@ -269,7 +273,7 @@ describe("WatchlistAddSymbol", () => {
     target.querySelector<HTMLButtonElement>(".atlas-watchlist__result-delete")?.click();
 
     await vi.waitFor(() => {
-      expect(removeSymbol).toHaveBeenCalledWith("NSEE2885:RELIANCE INDUSTRIES");
+      expect(removeSymbolFromList).toHaveBeenCalledWith("a", "NSEE2885:RELIANCE INDUSTRIES");
       expect(onRemoved).toHaveBeenCalledWith("NSEE2885:RELIANCE INDUSTRIES");
     });
   });

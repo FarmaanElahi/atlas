@@ -82,6 +82,9 @@ describe("SymbolColorRibbon", () => {
     );
     expect(target?.querySelectorAll(".atlas-symbol-color-ribbon__choice")).toHaveLength(7);
     expect(target?.querySelector(".atlas-symbol-color-ribbon__palette")).not.toBeNull();
+    expect(target?.querySelector(".atlas-symbol-color-ribbon")?.classList.contains("is-open")).toBe(
+      true,
+    );
   });
 
   it("shows only the color row from an uncolored left click", async () => {

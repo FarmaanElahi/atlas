@@ -658,22 +658,22 @@
 
   async function deleteSymbol(symbol: string): Promise<void> {
     const watchlist = api();
-    if (!watchlist) return;
+    const listId = activeId;
+    if (!watchlist || !listId) return;
+    if (lists[listId]?.kind === "combo") return;
 
     try {
-      const removed = await watchlist.removeSymbol(symbol);
+      const removed = await watchlist.removeSymbolFromList(listId, symbol);
       if (removed) {
         removeSymbolFromPage(symbol);
         return;
       }
 
       // The host may already have dropped the symbol while the page still shows
-      // a stale row. Re-read the active list so the delete is not a silent no-op.
-      if (activeId) {
-        console.warn("[atlas:watchlist] Host did not remove symbol; reconciling list", symbol);
-        symbols = (await watchlist.getList(activeId)) ?? [];
-        syncActiveListSymbols();
-      }
+      // a stale row. Re-read the displayed list so the delete is not a silent no-op.
+      console.warn("[atlas:watchlist] Host did not remove symbol; reconciling list", symbol);
+      symbols = (await watchlist.getList(listId)) ?? [];
+      syncActiveListSymbols();
     } catch (error) {
       console.warn("[atlas:watchlist] Could not delete symbol", error);
     }
@@ -687,8 +687,8 @@
     if (!listId) throw new Error("No active watchlist.");
 
     if (!symbols.includes(symbol)) {
-      await watchlist.addSymbol(symbol);
-      addSymbolToPage(symbol);
+      const added = await watchlist.addSymbolToList(listId, symbol);
+      if (added) addSymbolToPage(symbol);
     }
 
     addOpen = false;
@@ -934,6 +934,7 @@
 
   {#if addOpen}
     <WatchlistAddSymbol
+      listId={activeId}
       existingSymbols={symbols}
       onAdded={addSymbolToPage}
       onRemoved={removeSymbolFromPage}

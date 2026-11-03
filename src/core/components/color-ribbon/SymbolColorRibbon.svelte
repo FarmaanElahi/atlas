@@ -152,7 +152,7 @@
   }
 </script>
 
-<div class="atlas-symbol-color-ribbon" class:is-empty={!color}>
+<div class="atlas-symbol-color-ribbon" class:is-empty={!color} class:is-open={paletteOpen}>
   <button
     class="atlas-symbol-color-ribbon__button"
     type="button"

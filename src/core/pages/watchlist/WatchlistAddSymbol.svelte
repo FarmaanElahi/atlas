@@ -4,6 +4,7 @@
   import type { SearchSymbolResultItem } from "@atlas/types/chart";
 
   interface Props {
+    listId: string | null;
     existingSymbols: string[];
     onAdded: (symbol: string) => void;
     onRemoved: (symbol: string) => void;
@@ -11,7 +12,7 @@
     onClose: () => void;
   }
 
-  let { existingSymbols, onAdded, onRemoved, onFocus, onClose }: Props = $props();
+  let { listId, existingSymbols, onAdded, onRemoved, onFocus, onClose }: Props = $props();
 
   let dialog = $state<HTMLDialogElement>();
   let input = $state<HTMLInputElement>();
@@ -101,7 +102,7 @@
 
   async function add(result: SearchSymbolResultItem): Promise<void> {
     const watchlist = window.atlasWatchlist;
-    if (!watchlist) {
+    if (!watchlist || !listId) {
       error = "Watchlist API is not available.";
       return;
     }
@@ -110,7 +111,7 @@
     adding = symbol;
 
     try {
-      const added = await watchlist.addSymbol(symbol);
+      const added = await watchlist.addSymbolToList(listId, symbol);
       if (!added) {
         error = "That symbol is already in the active list.";
         return;
@@ -182,7 +183,7 @@
 
   async function remove(result: SearchSymbolResultItem): Promise<void> {
     const watchlist = window.atlasWatchlist;
-    if (!watchlist) {
+    if (!watchlist || !listId) {
       error = "Watchlist API is not available.";
       return;
     }
@@ -191,7 +192,7 @@
     removing = symbol;
 
     try {
-      const removed = await watchlist.removeSymbol(symbol);
+      const removed = await watchlist.removeSymbolFromList(listId, symbol);
       if (!removed) {
         error = "That symbol is not in the active list.";
         return;

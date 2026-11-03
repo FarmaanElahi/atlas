@@ -52,6 +52,13 @@ function createApi(aSymbols = ["###Section", "A"], initialFavorites: string[] = 
       snapshots[id] = [...symbols];
       for (const listener of listChangedListeners) listener(id);
     }),
+    addSymbolToList: vi.fn(async (id: string, symbol: string) => {
+      const symbols = snapshots[id] ?? [];
+      if (symbols.includes(symbol)) return false;
+      snapshots[id] = [...symbols, symbol];
+      for (const listener of listChangedListeners) listener(id);
+      return true;
+    }),
     removeSymbolFromList: vi.fn(async (id: string, symbol: string) => {
       const symbols = snapshots[id] ?? [];
       if (!symbols.includes(symbol)) return false;
@@ -985,17 +992,66 @@ describe("Watchlist page", () => {
     });
 
     const watchlist = window.atlasWatchlist as unknown as {
-      removeSymbol: ReturnType<typeof vi.fn>;
+      removeSymbolFromList: ReturnType<typeof vi.fn>;
       getList: ReturnType<typeof vi.fn>;
     };
-    watchlist.removeSymbol.mockResolvedValueOnce(false);
+    watchlist.removeSymbolFromList.mockResolvedValueOnce(false);
     watchlist.getList.mockResolvedValueOnce([]);
+
+    root.querySelector<HTMLButtonElement>(".atlas-watchlist__row-delete")?.click();
+
+    await vi.waitFor(() => {
+      expect(watchlist.removeSymbolFromList).toHaveBeenCalledWith("a", "A");
+      expect(root.querySelectorAll(".atlas-watchlist__row")).toHaveLength(0);
+    });
+  });
+
+  it("deletes a selected row from the displayed list", async () => {
+    const root = await render({ aSymbols: ["A"] });
+    await vi.waitFor(() => {
+      expect(root.querySelectorAll(".atlas-watchlist__row")).toHaveLength(1);
+    });
+
+    root.querySelector<HTMLButtonElement>(".atlas-watchlist__row")?.click();
+    await vi.waitFor(() => {
+      expect(
+        root.querySelector(".atlas-watchlist__row-wrap")?.classList.contains("is-selected"),
+      ).toBe(true);
+    });
 
     root.querySelector<HTMLButtonElement>(".atlas-watchlist__row-delete")?.click();
 
     await vi.waitFor(() => {
       expect(root.querySelectorAll(".atlas-watchlist__row")).toHaveLength(0);
     });
+    expect(
+      (window.atlasWatchlist as unknown as { removeSymbolFromList: ReturnType<typeof vi.fn> })
+        .removeSymbolFromList,
+    ).toHaveBeenCalledWith("a", "A");
+  });
+
+  it("deletes a symbol from the context menu", async () => {
+    const root = await render({ aSymbols: ["A"] });
+    await vi.waitFor(() => {
+      expect(root.querySelectorAll(".atlas-watchlist__row")).toHaveLength(1);
+    });
+
+    root
+      .querySelector<HTMLButtonElement>(".atlas-watchlist__row")
+      ?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: 100, clientY: 100 }));
+    await vi.waitFor(() => {
+      expect(root.querySelector(".atlas-watchlist__context-item.is-danger")).not.toBeNull();
+    });
+
+    root.querySelector<HTMLButtonElement>(".atlas-watchlist__context-item.is-danger")?.click();
+
+    await vi.waitFor(() => {
+      expect(root.querySelectorAll(".atlas-watchlist__row")).toHaveLength(0);
+    });
+    expect(
+      (window.atlasWatchlist as unknown as { removeSymbolFromList: ReturnType<typeof vi.fn> })
+        .removeSymbolFromList,
+    ).toHaveBeenCalledWith("a", "A");
   });
 
   it("subscribes after resolution and unsubscribes when the row unmounts", async () => {
