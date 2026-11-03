@@ -535,7 +535,7 @@
 
 .atlas-watchlist__context {
   position: fixed;
-  z-index: 1001;
+  z-index: 2147483647;
   width: 320px;
   padding: 6px 0;
   border: 1px solid color-mix(in srgb, var(--atlas-fg) 22%, transparent);
@@ -1631,6 +1631,13 @@
   padding: 0;
 }
 
+/* The palette is fixed, but its parent still establishes a stacking context.
+   Lift the open ribbon above the selected-row outline so the palette can paint
+   over it. */
+.atlas-symbol-color-ribbon.is-open {
+  z-index: 2147483646;
+}
+
 .atlas-symbol-color-ribbon__button {
   display: flex;
   align-items: center;
@@ -1670,7 +1677,7 @@
 
 .atlas-symbol-color-ribbon__palette {
   position: fixed;
-  z-index: 1000;
+  z-index: 2147483647;
   width: 262px;
   padding: 8px;
   border: 1px solid var(--atlas-border);
