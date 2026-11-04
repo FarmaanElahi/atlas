@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { WatchList } from "@atlas/core/lib/watchlist/watchlist";
+  import ColorRibbon from "@atlas/core/components/color-ribbon/ColorRibbon.svelte";
 
   interface Props {
     lists: Awaited<ReturnType<WatchList["getAllLists"]>>;
@@ -30,9 +31,13 @@
         aria-label={list.title}
         onclick={() => onSelect(list.id)}
       >
-        <span class="atlas-watchlist__favorite-initial" aria-hidden="true">
-          {initial(list.title)}
-        </span>
+        {#if list.color}
+          <ColorRibbon color={list.color} />
+        {:else}
+          <span class="atlas-watchlist__favorite-initial" aria-hidden="true">
+            {initial(list.title)}
+          </span>
+        {/if}
       </button>
     {/each}
   </div>

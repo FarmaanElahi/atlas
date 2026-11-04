@@ -16,11 +16,11 @@ afterEach(() => {
 });
 
 describe("WatchlistFavorites", () => {
-  it("shows only the first character in a circular chip", () => {
+  it("shows a title initial or color ribbon in a circular chip", () => {
     const onSelect = vi.fn();
     const lists: Record<string, ListSummary> = {
       a: { id: "a", title: "🚀 Launch", kind: "host" },
-      b: { id: "b", title: "red", kind: "host" },
+      b: { id: "b", title: "red", kind: "host", color: "Red" },
     };
 
     target = document.createElement("div");
@@ -33,7 +33,8 @@ describe("WatchlistFavorites", () => {
     const chips = [...target.querySelectorAll<HTMLButtonElement>(".atlas-watchlist__favorite")];
     expect(chips).toHaveLength(2);
     expect(chips[0]?.textContent.trim()).toBe("🚀");
-    expect(chips[1]?.textContent.trim()).toBe("r");
+    expect(chips[1]?.querySelector(".atlas-color-ribbon")).not.toBeNull();
+    expect(chips[1]?.textContent.trim()).toBe("");
     expect(chips[0]?.querySelector(".atlas-watchlist__favorite-title")).toBeNull();
 
     chips[1]?.click();

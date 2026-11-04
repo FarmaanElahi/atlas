@@ -256,11 +256,13 @@ and stored in `chrome.storage.sync`. Missing or deleted lists remain stored unti
 the caller removes them.
 
 The page shows favorites in a horizontal rail below the switcher. Each favorite
-is a 22px round chip containing only the first grapheme of the list title; there
-is no text label. Unselected chips use the normal panel background and text
-colors, with a hover background. The selected chip uses the theme's foreground as
-its background and the theme's background as its content color; it does not use
-an accent border or accent text. Each dropdown row has a star toggle.
+is a 22px round chip with no text label. Normal lists show the first grapheme of
+the title. Colored lists show their color ribbon in the same 12px content area
+instead, so a red or green list cannot be mistaken for a normal list. Unselected
+chips use the normal panel background and text colors, with a hover background.
+The selected chip uses the theme's foreground as its background and the theme's
+background as its content color; it does not use an accent border or accent
+text. Each dropdown row has a star toggle.
 
 ## Header actions
 
