@@ -5,7 +5,7 @@ import svelte from "eslint-plugin-svelte";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["dist/**", "bundle/**", "node_modules/**", ".chrome-profile/**"] },
+  { ignores: ["dist/**", "bundle/**", "node_modules/**", ".chrome-profile/**", ".agents/**"] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   ...svelte.configs["flat/recommended"],

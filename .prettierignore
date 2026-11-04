@@ -2,4 +2,5 @@ node_modules/
 dist/
 bundle/
 .chrome-profile/
+.agents/
 pnpm-lock.yaml
