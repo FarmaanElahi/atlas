@@ -1,5 +1,7 @@
 <script lang="ts">
   import SymbolColorRibbon from "@atlas/core/components/color-ribbon/SymbolColorRibbon.svelte";
+  import HalalStatusDot from "@atlas/core/components/halal/HalalStatusDot.svelte";
+  import type { HalalStockResult } from "@atlas/core/lib/halal/types";
   import { getQuoteStore } from "@atlas/core/lib/quotes/quote-store";
   import { getSymbolCache } from "@atlas/core/lib/symbols/symbol-cache";
   import type { ColorName, WatchlistColumnVisibility } from "@atlas/core/lib/watchlist/watchlist";
@@ -9,6 +11,7 @@
     symbol: string;
     activeSymbol: string | null;
     color: ColorName | null;
+    halalStatus: HalalStockResult | null;
     columns: WatchlistColumnVisibility;
     canDelete: boolean;
     onDelete: (symbol: string) => void;
@@ -21,6 +24,7 @@
     symbol,
     activeSymbol,
     color,
+    halalStatus,
     columns,
     canDelete,
     onDelete,
@@ -177,15 +181,10 @@
         </span>
       {/if}
       <span class="atlas-watchlist__name">{resolved?.name ?? symbol}</span>
+      <HalalStatusDot {halalStatus} />
     </span>
     {#if columns.last}
-      <span
-        class="atlas-watchlist__quote"
-        class:is-positive={tone === "is-positive"}
-        class:is-negative={tone === "is-negative"}
-        data-column="last"
-        data-sort-value={lastValue ?? ""}
-      >
+      <span class="atlas-watchlist__quote" data-column="last" data-sort-value={lastValue ?? ""}>
         {last}
       </span>
     {/if}

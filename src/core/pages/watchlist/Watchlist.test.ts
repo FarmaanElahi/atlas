@@ -1,6 +1,8 @@
 import { mount, tick, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChartWidget, QuoteData, SymbolInfo } from "@atlas/types/chart";
+import type { HalalStockApi } from "@atlas/core/lib/halal/halal";
+import type { HalalStockResult } from "@atlas/core/lib/halal/types";
 import type { QuotesApi } from "@atlas/core/lib/quotes/quotes";
 import type { SymbolsApi } from "@atlas/core/lib/symbols/symbols";
 import type { WatchList } from "@atlas/core/lib/watchlist/watchlist";
@@ -246,6 +248,7 @@ afterEach(() => {
   delete window.atlasWatchlist;
   delete window.atlasSymbols;
   delete window.atlasQuotes;
+  delete window.atlasHalalStocks;
   delete window.__atlas_tv;
 });
 
@@ -278,6 +281,29 @@ describe("Watchlist page", () => {
     ]) {
       expect(api[event]).toHaveBeenCalled();
     }
+  });
+
+  it("loads halal status dots for the visible watchlist rows", async () => {
+    const check = vi.fn(async (symbols: string[]) =>
+      symbols.map((symbol): HalalStockResult => ({
+        symbol,
+        name: null,
+        status: "halal",
+        verified: true,
+        agency: "Zamzam Capital",
+        source: "https://screener.zamzam-capital.com/",
+        reason: null,
+        checkedAt: 0,
+      })),
+    );
+    window.atlasHalalStocks = { check } as unknown as HalalStockApi;
+
+    const root = await render({ aSymbols: ["A", "B"] });
+
+    await vi.waitFor(() => {
+      expect(root.querySelector('.atlas-halal-dot[data-status="halal"]')).not.toBeNull();
+    });
+    expect(check).toHaveBeenCalledWith(["A", "B"]);
   });
 
   it("waits for every symbol resolution before showing the rows", async () => {
@@ -1429,6 +1455,14 @@ describe("Watchlist page", () => {
     expect(row?.textContent).toContain("123.45");
     expect(row?.textContent).toContain("-1.20");
     expect(row?.textContent).toContain("-0.96%");
+
+    const last = row?.querySelector<HTMLElement>('[data-column="last"]');
+    const change = row?.querySelector<HTMLElement>('[data-column="change"]');
+    const changePercent = row?.querySelector<HTMLElement>('[data-column="changePercent"]');
+    expect(last?.classList.contains("is-negative")).toBe(false);
+    expect(last?.classList.contains("is-positive")).toBe(false);
+    expect(change?.classList.contains("is-negative")).toBe(true);
+    expect(changePercent?.classList.contains("is-negative")).toBe(true);
   });
 
   it("computes turnover from HLC3 and volume in crores", async () => {

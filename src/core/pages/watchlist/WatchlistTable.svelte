@@ -1,6 +1,7 @@
 <script lang="ts">
   import ColorRibbon from "@atlas/core/components/color-ribbon/ColorRibbon.svelte";
   import { navigateTableRows } from "@atlas/core/components/table/navigate-rows";
+  import type { HalalStockResult } from "@atlas/core/lib/halal/types";
   import {
     DEFAULT_WATCHLIST_SETTINGS,
     type ColorName,
@@ -23,6 +24,7 @@
     rows: WatchlistRow[];
     activeSymbol: string | null;
     colors: ReadonlyMap<string, ColorName>;
+    halalStatuses: Readonly<Record<string, HalalStockResult>>;
     columns: WatchlistColumnVisibility;
     columnWidths: WatchlistColumnWidths;
     sort: WatchlistSortState | null;
@@ -47,6 +49,7 @@
     rows,
     activeSymbol,
     colors,
+    halalStatuses,
     columns,
     columnWidths,
     sort,
@@ -398,6 +401,7 @@
               symbol={row.symbol}
               {activeSymbol}
               color={colors.get(row.symbol) ?? null}
+              halalStatus={halalStatuses[row.symbol] ?? null}
               {columns}
               canDelete={canDeleteSymbols}
               onDelete={onDeleteSymbol}

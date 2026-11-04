@@ -8,6 +8,8 @@
     ShortcutBindings,
     ShortcutGroup,
   } from "@atlas/core/lib/chartink/types";
+  import { normalizeHalalSymbol } from "@atlas/core/lib/halal/parser";
+  import type { HalalStockResult } from "@atlas/core/lib/halal/types";
   import type { ListSummary } from "@atlas/core/lib/watchlist/watchlist";
   import type { PlatformSymbol } from "@atlas/core/lib/earnings/types";
   import WatchlistConfirm from "../watchlist/WatchlistConfirm.svelte";
@@ -60,6 +62,42 @@
     viewState.columns.filter((column) => !hiddenColumns.has(column.key)),
   );
   let rows = $derived(sortScanRows(viewState.rows, sort));
+  let halalStatuses = $state<Record<string, HalalStockResult>>({});
+  let halalSymbolsKey = $derived.by(() => {
+    const unique: Record<string, true> = {};
+    for (const row of rows) {
+      const symbol = normalizeHalalSymbol(row.tradingSymbol);
+      if (symbol) unique[symbol] = true;
+    }
+    return Object.keys(unique).sort().join("\0");
+  });
+  $effect(() => {
+    const key = halalSymbolsKey;
+    const api = window.atlasHalalStocks;
+    if (!api) {
+      halalStatuses = {};
+      return;
+    }
+    if (!key) {
+      halalStatuses = {};
+      return;
+    }
+
+    let active = true;
+    void api
+      .check(key.split("\0"))
+      .then((results) => {
+        if (!active) return;
+        halalStatuses = Object.fromEntries(results.map((result) => [result.symbol, result]));
+      })
+      .catch((error: unknown) => {
+        if (active) console.warn("[atlas:halal] screener status lookup failed", error);
+      });
+
+    return () => {
+      active = false;
+    };
+  });
   let errorWithRows = $derived(!!viewState.error && viewState.rows.length > 0);
 
   $effect(() => {
@@ -434,6 +472,7 @@
     columns={visibleColumns}
     {rows}
     {sort}
+    {halalStatuses}
     selected={activePlatform}
     hasActiveScan={!!activeScan}
     columnWidths={activeScan?.columnWidths ?? {}}

@@ -11,6 +11,8 @@
     EarningsState,
     PlatformSymbol,
   } from "@atlas/core/lib/earnings/types";
+  import { normalizeHalalSymbol } from "@atlas/core/lib/halal/parser";
+  import type { HalalStockResult } from "@atlas/core/lib/halal/types";
   import EarningsHeader from "./EarningsHeader.svelte";
   import EarningsTable from "./EarningsTable.svelte";
   import type { EarningsSectionView, EarningsViewStatus } from "./types";
@@ -47,6 +49,43 @@
         event.tradingSymbol.toLowerCase().includes(needle) ||
         event.company.toLowerCase().includes(needle),
     );
+  });
+
+  let halalStatuses = $state<Record<string, HalalStockResult>>({});
+  let halalSymbolsKey = $derived.by(() => {
+    const unique: Record<string, true> = {};
+    for (const event of viewState.events) {
+      const symbol = normalizeHalalSymbol(event.tradingSymbol);
+      if (symbol) unique[symbol] = true;
+    }
+    return Object.keys(unique).sort().join("\0");
+  });
+  $effect(() => {
+    const key = halalSymbolsKey;
+    const api = window.atlasHalalStocks;
+    if (!api) {
+      halalStatuses = {};
+      return;
+    }
+    if (!key) {
+      halalStatuses = {};
+      return;
+    }
+
+    let active = true;
+    void api
+      .check(key.split("\0"))
+      .then((results) => {
+        if (!active) return;
+        halalStatuses = Object.fromEntries(results.map((result) => [result.symbol, result]));
+      })
+      .catch((error: unknown) => {
+        if (active) console.warn("[atlas:halal] earnings status lookup failed", error);
+      });
+
+    return () => {
+      active = false;
+    };
   });
 
   let sections = $derived.by((): EarningsSectionView[] => {
@@ -334,6 +373,7 @@
     {query}
     {sections}
     {selected}
+    {halalStatuses}
     onToggleSection={toggleSection}
     onSelectEvent={(event) => void selectEvent(event)}
     onRetry={() => void refresh()}

@@ -1,17 +1,20 @@
 <script lang="ts">
+  import HalalStatusDot from "@atlas/core/components/halal/HalalStatusDot.svelte";
   import SymbolColorRibbon from "@atlas/core/components/color-ribbon/SymbolColorRibbon.svelte";
   import type { ScanColumn, ScanRow } from "@atlas/core/lib/chartink/types";
+  import type { HalalStockResult } from "@atlas/core/lib/halal/types";
   import type { ResolvedPlatformSymbol } from "@atlas/core/lib/earnings/types";
 
   interface Props {
     row: ScanRow;
     columns: ScanColumn[];
     selected: boolean;
+    halalStatus: HalalStockResult | null;
     onSelect: (row: ScanRow) => void;
     onNavigate: (event: KeyboardEvent) => void;
   }
 
-  let { row, columns, selected, onSelect, onNavigate }: Props = $props();
+  let { row, columns, selected, halalStatus, onSelect, onNavigate }: Props = $props();
 
   let node = $state<HTMLButtonElement>();
   let resolved = $state<ResolvedPlatformSymbol | null>(null);
@@ -132,6 +135,7 @@
       <span class="atlas-chartink__monogram" aria-hidden="true">{initial}</span>
     {/if}
     <span class="atlas-watchlist__name atlas-chartink__ticker">{row.tradingSymbol}</span>
+    <HalalStatusDot {halalStatus} />
   </span>
 
   {#each columns as column (column.key)}

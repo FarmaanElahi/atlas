@@ -1,18 +1,21 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import HalalStatusDot from "@atlas/core/components/halal/HalalStatusDot.svelte";
   import { formatIstTime } from "@atlas/core/lib/earnings/calendar";
   import type { EarningsEvent, ResolvedPlatformSymbol } from "@atlas/core/lib/earnings/types";
+  import type { HalalStockResult } from "@atlas/core/lib/halal/types";
   import type { QuoteData } from "@atlas/types/chart";
   import { earningsEventKey } from "./types";
 
   interface Props {
     event: EarningsEvent;
     selected: boolean;
+    halalStatus: HalalStockResult | null;
     onSelect: (event: EarningsEvent) => void;
     onNavigate: (event: KeyboardEvent) => void;
   }
 
-  let { event, selected, onSelect, onNavigate }: Props = $props();
+  let { event, selected, halalStatus, onSelect, onNavigate }: Props = $props();
 
   let rowElement: HTMLDivElement;
   let visible = $state(false);
@@ -154,6 +157,7 @@
         </span>
       {/if}
       <span class="atlas-watchlist__name atlas-earnings__ticker">{event.tradingSymbol}</span>
+      <HalalStatusDot {halalStatus} />
     </span>
 
     <span

@@ -11,7 +11,10 @@
     type WatchlistSettings,
   } from "@atlas/core/lib/watchlist/watchlist";
   import { SubscriptionBag } from "@atlas/core/lib/watchlist/subscriptions";
+  import { normalizeHalalSymbol } from "@atlas/core/lib/halal/parser";
+  import type { HalalStockResult } from "@atlas/core/lib/halal/types";
   import { getSymbolCache } from "@atlas/core/lib/symbols/symbol-cache";
+  import type { SymbolInfo } from "@atlas/types/chart";
   import WatchlistAddSection from "./WatchlistAddSection.svelte";
   import WatchlistAddSymbol from "./WatchlistAddSymbol.svelte";
   import WatchlistContextMenu from "./WatchlistContextMenu.svelte";
@@ -68,7 +71,70 @@
   let chartCleanup: (() => void) | null = null;
   let settingsWrite: Promise<void> = Promise.resolve();
 
+  let halalStatuses = $state<Record<string, HalalStockResult>>({});
+
+  function resolvedHalalSymbol(info: SymbolInfo | null, fallback: string): string | null {
+    const exchange = typeof info?.exchange === "string" ? info.exchange.trim().toUpperCase() : "";
+    if (exchange && exchange !== "NSE") return null;
+
+    const candidate = info && typeof info.sym === "string" ? info.sym : (info?.name ?? fallback);
+    return normalizeHalalSymbol(candidate) ?? normalizeHalalSymbol(fallback);
+  }
+
+  function halalSymbolFor(symbol: string): string | null {
+    return resolvedHalalSymbol(getSymbolCache()?.get(symbol) ?? null, symbol);
+  }
+
   let rows = $derived(buildRows(symbols, collapsedFor(activeId)));
+  let halalSymbolsKey = $derived.by(() => {
+    const unique: Record<string, true> = {};
+    for (const row of rows) {
+      if (row.kind !== "symbol" || row.hidden) continue;
+      const symbol = halalSymbolFor(row.symbol);
+      if (symbol) unique[symbol] = true;
+    }
+    return Object.keys(unique).sort().join("\0");
+  });
+  $effect(() => {
+    const key = halalSymbolsKey;
+    const api = window.atlasHalalStocks;
+    if (!api) {
+      halalStatuses = {};
+      return;
+    }
+    if (!key) {
+      halalStatuses = {};
+      return;
+    }
+
+    const aliases: Record<string, string> = {};
+    for (const row of rows) {
+      if (row.kind !== "symbol" || row.hidden) continue;
+      const symbol = halalSymbolFor(row.symbol);
+      if (symbol) aliases[row.symbol] = symbol;
+    }
+
+    let active = true;
+    void api
+      .check(key.split("\0"))
+      .then((results) => {
+        if (!active) return;
+        const bySymbol = new Map(results.map((result) => [result.symbol, result]));
+        const next: Record<string, HalalStockResult> = {};
+        for (const [raw, lookup] of Object.entries(aliases)) {
+          const result = bySymbol.get(lookup);
+          if (result) next[raw] = result;
+        }
+        halalStatuses = next;
+      })
+      .catch((error: unknown) => {
+        if (active) console.warn("[atlas:halal] watchlist status lookup failed", error);
+      });
+
+    return () => {
+      active = false;
+    };
+  });
   let symbolColors = $derived.by(() => {
     const colors = new SvelteMap<string, ColorName>();
     for (const list of Object.values(lists)) {
@@ -1243,6 +1309,7 @@
       {rows}
       {activeSymbol}
       colors={symbolColors}
+      {halalStatuses}
       columns={settings.columns}
       columnWidths={settings.columnWidths}
       {canDeleteSymbols}

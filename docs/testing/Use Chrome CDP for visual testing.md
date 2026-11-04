@@ -25,24 +25,19 @@ profile. It is hidden, local, and ignored by git.
 Use **Chrome for Testing**, not regular Google Chrome. Regular Chrome 156
 ignores `--load-extension`, so the extension never loads.
 
+Do not use `--no-sandbox`. Do not launch the broker page in headless mode. Use a
+headed window so the user can complete the broker login manually.
+
 ```bash
 # Chrome for Testing installed by Playwright on this machine.
 CHROME="$HOME/Library/Caches/ms-playwright/chromium-1248/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing"
 PROFILE="$PWD/.chrome-profile"
 EXTENSION="$PWD/dist"
 
-# Headed (visible browser)
+# Headed (visible browser) — use this for visual testing and login.
 "$CHROME" \
-  --remote-debugging-port=9222 \
-  --user-data-dir="$PROFILE" \
-  --disable-extensions-except="$EXTENSION" \
-  --load-extension="$EXTENSION" \
-  --no-first-run \
-  --no-default-browser-check
-
-# Headless
-"$CHROME" \
-  --headless=new \
+  --use-mock-keychain \
+  --password-store=basic \
   --remote-debugging-port=9222 \
   --user-data-dir="$PROFILE" \
   --disable-extensions-except="$EXTENSION" \
@@ -50,9 +45,6 @@ EXTENSION="$PWD/dist"
   --no-first-run \
   --no-default-browser-check
 ```
-
-Use headed mode for normal visual checks. Headless mode is useful for automated
-screenshots and CI; extension support depends on the Chrome version.
 
 Notes:
 
@@ -64,9 +56,21 @@ Notes:
 - Keep this Chrome window open while testing.
 - The profile stores the broker login. Do not commit it or delete it without
   asking.
+- Use a **Chrome for Testing profile**, not a profile created by regular Chrome.
+  Mixing profiles can make macOS prompt for the “Chromium Safe Storage” keychain
+  password while Chrome for Testing tries to decrypt the copied cookies. If that
+  happens, close Chrome and use a fresh `.chrome-profile` (or another dedicated
+  CFT profile), then log in again.
+- `--use-mock-keychain --password-store=basic` keeps a disposable test profile
+  from prompting for the macOS login keychain. They are for testing only; do not
+  use them for regular browsing. Never ask for or handle the user's keychain
+  password.
 - The user must log in to the broker manually. Never automate credentials, OTPs,
   or trading actions. If the page is logged out, stop and ask the user to log in
   in the CDP Chrome window.
+- Never add `--no-sandbox` to these commands.
+- Headless mode is not used for broker testing. It cannot present the login
+  screen and can have different extension behavior.
 
 Confirm that CDP is reachable:
 
@@ -160,8 +164,10 @@ does not break the rest of the chart.
 
 ## Checklist
 
+- [ ] Chrome for Testing launched in headed mode, without `--no-sandbox`.
 - [ ] Extension loaded from the latest `dist/` (or `bundle/` for production).
 - [ ] Broker page reloaded after the extension reload.
+- [ ] User completed the broker login manually.
 - [ ] Feature action performed manually through the UI.
 - [ ] Screenshot captured and visually inspected.
 - [ ] Console checked for errors.

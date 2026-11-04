@@ -162,6 +162,9 @@ than the v1 earnings CSS.
   monogram and the trading symbol; the company name and filing note are in the
   row tooltip. Announced rows show a check mark and the filing time in IST;
   pending rows show `Scheduled`.
+- A small dot appears after the trading symbol. It is subtle green for halal,
+  subtle red for non-halal, and gray for unverified or missing results, but only
+  while the row is hovered or selected.
 - Quotes and host-symbol resolution start only for rows near the viewport. This
   keeps a 1,000-row calendar from issuing one host search per row at once.
   Collapsed sections and filtered-out rows hold no subscriptions.

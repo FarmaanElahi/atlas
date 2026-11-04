@@ -1,5 +1,6 @@
 import type { ChartInkApi } from "@atlas/core/lib/chartink/chartink";
 import type { EarningsApi } from "@atlas/core/lib/earnings/earnings";
+import type { HalalStockApi } from "@atlas/core/lib/halal/halal";
 import type { PlatformSymbolsApi } from "@atlas/core/lib/platform-symbols/platform-symbols";
 import type { QuotesApi } from "@atlas/core/lib/quotes/quotes";
 import type { StorageApi } from "@atlas/core/lib/storage/storage";
@@ -16,6 +17,7 @@ declare global {
     atlasWatchlist?: WatchList;
     atlasChartInk?: ChartInkApi;
     atlasEarnings?: EarningsApi;
+    atlasHalalStocks?: HalalStockApi;
     atlasSymbols?: SymbolsApi;
     atlasPlatformSymbols?: PlatformSymbolsApi;
     atlasQuotes?: QuotesApi;

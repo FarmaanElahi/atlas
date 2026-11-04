@@ -50,6 +50,7 @@ Reload the extension from `chrome://extensions` after a build.
 - Run `pnpm check` (typecheck + lint + format check) and `pnpm test`. The Husky pre-commit hook runs both.
 - Use `pnpm format` to fix formatting.
 - Every feature must be visually checked in Chrome using Chrome CDP. Do not rely on typecheck or build alone. See [Use Chrome CDP for visual testing](docs/testing/Use%20Chrome%20CDP%20for%20visual%20testing.md).
+- Launch Chrome for Testing in headed mode, without `--no-sandbox`, so the user can complete broker login manually. Do not use headless mode for broker testing.
 
 Do not claim a feature works unless it was actually checked in a loaded
 extension.
