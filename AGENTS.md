@@ -51,6 +51,7 @@ Reload the extension from `chrome://extensions` after a build.
 - Use `pnpm format` to fix formatting.
 - Every feature must be visually checked in Chrome using Chrome CDP. Do not rely on typecheck or build alone. See [Use Chrome CDP for visual testing](docs/testing/Use%20Chrome%20CDP%20for%20visual%20testing.md).
 - Launch Chrome for Testing in headed mode, without `--no-sandbox`, so the user can complete broker login manually. Do not use headless mode for broker testing.
+- When testing is complete, or the related PR/change is merged, close the CDP Chrome instance and delete the disposable `.chrome-profile-cft` test profile. Do not leave Chrome or a test profile behind. Keep it open only for an immediate follow-up, then clean up.
 
 Do not claim a feature works unless it was actually checked in a loaded
 extension.

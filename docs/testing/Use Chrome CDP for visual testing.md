@@ -31,7 +31,7 @@ headed window so the user can complete the broker login manually.
 ```bash
 # Chrome for Testing installed by Playwright on this machine.
 CHROME="$HOME/Library/Caches/ms-playwright/chromium-1248/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing"
-PROFILE="$PWD/.chrome-profile"
+PROFILE="$PWD/.chrome-profile-cft"
 EXTENSION="$PWD/dist"
 
 # Headed (visible browser) — use this for visual testing and login.
@@ -53,14 +53,15 @@ Notes:
   extension is never loaded by the command above.
 - If the Playwright cache path differs, locate it with
   `find "$HOME/Library/Caches/ms-playwright" -name "Google Chrome for Testing" -print`.
-- Keep this Chrome window open while testing.
-- The profile stores the broker login. Do not commit it or delete it without
-  asking.
+- Keep this Chrome window open only while actively testing.
 - Use a **Chrome for Testing profile**, not a profile created by regular Chrome.
   Mixing profiles can make macOS prompt for the “Chromium Safe Storage” keychain
   password while Chrome for Testing tries to decrypt the copied cookies. If that
-  happens, close Chrome and use a fresh `.chrome-profile` (or another dedicated
-  CFT profile), then log in again.
+  happens, close Chrome and use a fresh `.chrome-profile-cft` profile, then log
+  in again.
+- `.chrome-profile-cft` is disposable. It is not committed and must be deleted
+  when the testing session ends. Never point the CDP browser at the user's
+  normal Chrome profile.
 - `--use-mock-keychain --password-store=basic` keeps a disposable test profile
   from prompting for the macOS login keychain. They are for testing only; do not
   use them for regular browsing. Never ask for or handle the user's keychain
@@ -162,6 +163,37 @@ content script appear in the page console and are easy to miss. Check for:
 A feature is not verified just because it appears in a screenshot. Check that it
 does not break the rest of the chart.
 
+## 6. Stop Chrome and delete the test profile
+
+When testing is complete — and always once the related pull request or change is
+merged — close the CDP Chrome instance and delete the disposable profile. Do not
+leave a Chrome window or a test profile behind.
+
+1. Close the browser gracefully through CDP (`Browser.close`) or quit the
+   application normally.
+2. Confirm CDP is gone:
+
+   ```bash
+   curl --max-time 1 http://127.0.0.1:9222/json/version
+   ```
+
+   This should fail. Also confirm no Chrome for Testing process is still running
+   with the test `--user-data-dir`.
+
+3. Delete the disposable profile:
+
+   ```bash
+   rm -rf "$PWD/.chrome-profile-cft"
+   ```
+
+4. Delete temporary screenshots, logs, extension copies, and test data created
+   for the run. Never delete the user's normal Chrome profile or unrelated
+   browser data.
+
+If more testing is required immediately, keep the browser open only until that
+specific follow-up is finished, then repeat the cleanup. If testing is needed
+later, launch a fresh profile instead of reusing an abandoned one.
+
 ## Checklist
 
 - [ ] Chrome for Testing launched in headed mode, without `--no-sandbox`.
@@ -173,3 +205,4 @@ does not break the rest of the chart.
 - [ ] Console checked for errors.
 - [ ] Broker chart and existing indicators still work.
 - [ ] Result reported with the screenshot path and any limitations.
+- [ ] CDP Chrome closed and disposable test profile deleted after testing/merge.
