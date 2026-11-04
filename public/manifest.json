@@ -5,7 +5,13 @@
   "description": "Chart-side toolkit for broker TradingView charts.",
   "minimum_chrome_version": "119",
   "permissions": ["storage", "alarms"],
-  "host_permissions": ["*://www.nseindia.com/*", "*://nseindia.com/*", "https://chartink.com/*"],
+  "host_permissions": [
+    "*://www.nseindia.com/*",
+    "*://nseindia.com/*",
+    "https://chartink.com/*",
+    "https://zamzam-capital.com/*",
+    "https://excell-final-worker.saif-ace.workers.dev/*"
+  ],
   "background": {
     "service_worker": "background.js"
   },

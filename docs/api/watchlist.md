@@ -471,6 +471,21 @@ Settings are Atlas-owned, host-scoped, and stored in `chrome.storage.sync`.
 The header overflow menu has a `Show columns` section with a tick for every
 visible column; these settings apply to every watchlist for the host, not to an
 individual list. Logos are always shown.
+Last always uses the normal foreground color. Only Change and Change % use the
+positive/negative market colors.
+
+### Halal status dot
+
+Each row shows a small dot after the company name:
+
+- subtle green for halal
+- subtle red for non-halal
+- gray for unverified, including symbols with no result
+
+The dot is hidden until the row is hovered or selected. It is intentionally
+not a persistent column. The Watchlist page requests statuses in bulk for the
+visible rows through the Halal Stock API; statuses are not written into the
+watchlist itself.
 
 `columnWidths` stores the five data-column weight values. The table grid uses
 those values as `fr` tracks, so a resize adjusts the boundary between two

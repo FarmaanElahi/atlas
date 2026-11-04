@@ -2,6 +2,7 @@ import { installFindWidgetBarDiscovery } from "@atlas/core/components/widget-bar
 import { WidgetBar } from "@atlas/core/components/widget-bar/widgetbar";
 import { ChartInkApi } from "@atlas/core/lib/chartink/chartink";
 import { EarningsApi } from "@atlas/core/lib/earnings/earnings";
+import { HalalStockApi } from "@atlas/core/lib/halal/halal";
 import { installIndicatorInjection } from "@atlas/core/lib/indicator/inject";
 import { installIndicatorLabels } from "@atlas/core/lib/indicator/label-source";
 import { PlatformSymbolsApi } from "@atlas/core/lib/platform-symbols/platform-symbols";
@@ -19,6 +20,7 @@ const storageApi = new StorageApi();
 window.atlasStorage = storageApi;
 window.atlasChartInk = new ChartInkApi(storageApi);
 window.atlasEarnings = new EarningsApi();
+window.atlasHalalStocks = new HalalStockApi();
 
 onChartWidget((widget) => {
   window.atlasWatchlist = new WatchList(widget, storageApi);

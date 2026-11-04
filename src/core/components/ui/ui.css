@@ -1831,10 +1831,41 @@
 }
 
 .atlas-watchlist__name {
+  min-width: 0;
   overflow: hidden;
   font-weight: 400;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.atlas-halal-dot {
+  width: 5px;
+  height: 5px;
+  flex: 0 0 5px;
+  margin-left: -4px;
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+.atlas-watchlist__row-wrap:hover .atlas-halal-dot,
+.atlas-watchlist__row-wrap.is-selected .atlas-halal-dot,
+.atlas-chartink__row-wrap:hover .atlas-halal-dot,
+.atlas-chartink__row-wrap.is-selected .atlas-halal-dot {
+  opacity: 1;
+}
+
+.atlas-halal-dot[data-status="halal"] {
+  background: color-mix(in srgb, var(--atlas-up) 58%, transparent);
+}
+
+.atlas-halal-dot[data-status="non-halal"] {
+  background: color-mix(in srgb, var(--atlas-down) 58%, transparent);
+}
+
+.atlas-halal-dot[data-status="unverified"] {
+  background: color-mix(in srgb, var(--atlas-muted) 62%, transparent);
 }
 
 .atlas-watchlist__section-wrap {

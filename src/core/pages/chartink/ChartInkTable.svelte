@@ -1,6 +1,8 @@
 <script lang="ts">
   import { navigateTableRows } from "@atlas/core/components/table/navigate-rows";
   import type { ScanColumn, ScanRow } from "@atlas/core/lib/chartink/types";
+  import { normalizeHalalSymbol } from "@atlas/core/lib/halal/parser";
+  import type { HalalStockResult } from "@atlas/core/lib/halal/types";
   import type { PlatformSymbol } from "@atlas/core/lib/earnings/types";
   import ChartInkRow from "./ChartInkRow.svelte";
   import type { ChartInkSortState } from "./sort";
@@ -11,6 +13,7 @@
     columns: ScanColumn[];
     rows: ScanRow[];
     sort: ChartInkSortState | null;
+    halalStatuses: Readonly<Record<string, HalalStockResult>>;
     selected: PlatformSymbol | null;
     hasActiveScan: boolean;
     columnWidths: Record<string, number>;
@@ -26,6 +29,7 @@
     columns,
     rows,
     sort,
+    halalStatuses,
     selected,
     hasActiveScan,
     columnWidths,
@@ -288,6 +292,7 @@
                   {row}
                   {columns}
                   selected={isSelected(row)}
+                  halalStatus={halalStatuses[normalizeHalalSymbol(row.tradingSymbol) ?? ""] ?? null}
                   {onSelect}
                   onNavigate={navigate}
                 />

@@ -158,6 +158,9 @@ watchlists and other page types are out of scope for v1.
   Rows do not expand. Clicking a row resolves the NSE symbol through Platform
   Symbols and sets the chart symbol. Arrow keys, Home, and End move row focus
   and switch the chart symbol, matching the Watchlist and Earnings tables.
+- A small dot appears after the ticker. It is subtle green for halal, subtle
+  red for non-halal, and gray for unverified or missing results, but only while
+  the row is hovered or selected.
 - The result table scrolls without visible scrollbars. A pinned footer at the
   bottom of the page shows the current result count and a live “Refresh in Ns”
   countdown; it does not scroll with the rows.

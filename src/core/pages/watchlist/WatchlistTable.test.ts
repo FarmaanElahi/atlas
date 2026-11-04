@@ -38,6 +38,7 @@ describe("WatchlistTable", () => {
       rows,
       activeSymbol: null,
       colors: new Map(),
+      halalStatuses: {},
       columns: { last: true, change: true, changePercent: true, turnover: true },
       columnWidths: {
         symbol: 95,
@@ -63,6 +64,29 @@ describe("WatchlistTable", () => {
       ...overrides,
     };
   }
+
+  it("renders the halal status dot for a row", () => {
+    const root = render(
+      props({
+        halalStatuses: {
+          A: {
+            symbol: "A",
+            name: "A Ltd",
+            status: "halal",
+            verified: true,
+            agency: "Zamzam Capital",
+            source: "https://screener.zamzam-capital.com/",
+            reason: null,
+            checkedAt: 0,
+          },
+        },
+      }),
+    );
+
+    const dot = root.querySelector<HTMLElement>(".atlas-halal-dot");
+    expect(dot?.dataset.status).toBe("halal");
+    expect(dot?.title).toBe("Halal · Zamzam Capital");
+  });
 
   it("moves to the next row and selects it on ArrowDown", () => {
     const onSelectSymbol = vi.fn();

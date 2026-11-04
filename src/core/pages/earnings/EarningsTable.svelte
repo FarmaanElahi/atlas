@@ -2,6 +2,8 @@
   import { SvelteMap } from "svelte/reactivity";
   import { navigateTableRows } from "@atlas/core/components/table/navigate-rows";
   import type { EarningsEvent, PlatformSymbol } from "@atlas/core/lib/earnings/types";
+  import { normalizeHalalSymbol } from "@atlas/core/lib/halal/parser";
+  import type { HalalStockResult } from "@atlas/core/lib/halal/types";
   import EarningsRow from "./EarningsRow.svelte";
   import EarningsSection from "./EarningsSection.svelte";
   import type { EarningsSectionView, EarningsViewStatus } from "./types";
@@ -13,6 +15,7 @@
     query: string;
     sections: EarningsSectionView[];
     selected: PlatformSymbol | null;
+    halalStatuses: Readonly<Record<string, HalalStockResult>>;
     onToggleSection: (dateKey: string) => void;
     onSelectEvent: (event: EarningsEvent) => void;
     onRetry: () => void;
@@ -25,6 +28,7 @@
     query,
     sections,
     selected,
+    halalStatuses,
     onToggleSection,
     onSelectEvent,
     onRetry,
@@ -106,6 +110,7 @@
                 exchange: event.exchange,
                 tradingSymbol: event.tradingSymbol,
               })}
+              halalStatus={halalStatuses[normalizeHalalSymbol(event.tradingSymbol) ?? ""] ?? null}
               onSelect={onSelectEvent}
               onNavigate={navigate}
             />
