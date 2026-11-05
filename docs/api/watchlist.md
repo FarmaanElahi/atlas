@@ -487,6 +487,9 @@ not a persistent column. The Watchlist page requests statuses in bulk for the
 visible rows through the Halal Stock API; statuses are not written into the
 watchlist itself.
 
+The bottom footer shows the active list's symbol count. Section markers are not
+counted; hidden sections and combo members are included in the count.
+
 `columnWidths` stores the five data-column weight values. The table grid uses
 those values as `fr` tracks, so a resize adjusts the boundary between two
 adjacent columns and the result scales with the panel. Dragging a column
