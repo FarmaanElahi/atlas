@@ -25,6 +25,7 @@
     activeSymbol: string | null;
     colors: ReadonlyMap<string, ColorName>;
     halalStatuses: Readonly<Record<string, HalalStockResult>>;
+    earningsSoon: Readonly<Record<string, boolean>>;
     columns: WatchlistColumnVisibility;
     columnWidths: WatchlistColumnWidths;
     sort: WatchlistSortState | null;
@@ -50,6 +51,7 @@
     activeSymbol,
     colors,
     halalStatuses,
+    earningsSoon,
     columns,
     columnWidths,
     sort,
@@ -402,6 +404,7 @@
               {activeSymbol}
               color={colors.get(row.symbol) ?? null}
               halalStatus={halalStatuses[row.symbol] ?? null}
+              earningsSoon={earningsSoon[row.symbol] ?? false}
               {columns}
               canDelete={canDeleteSymbols}
               onDelete={onDeleteSymbol}

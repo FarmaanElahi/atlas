@@ -8,10 +8,11 @@
     ShortcutBindings,
     ShortcutGroup,
   } from "@atlas/core/lib/chartink/types";
+  import { isEarningsWithinTradingSessions } from "@atlas/core/lib/earnings/flag";
   import { normalizeHalalSymbol } from "@atlas/core/lib/halal/parser";
   import type { HalalStockResult } from "@atlas/core/lib/halal/types";
   import type { ListSummary } from "@atlas/core/lib/watchlist/watchlist";
-  import type { PlatformSymbol } from "@atlas/core/lib/earnings/types";
+  import type { EarningsEvent, PlatformSymbol } from "@atlas/core/lib/earnings/types";
   import WatchlistConfirm from "../watchlist/WatchlistConfirm.svelte";
   import WatchlistCreateList from "../watchlist/WatchlistCreateList.svelte";
   import ChartInkAddScan from "./ChartInkAddScan.svelte";
@@ -63,6 +64,7 @@
   );
   let rows = $derived(sortScanRows(viewState.rows, sort));
   let halalStatuses = $state<Record<string, HalalStockResult>>({});
+  let earningsEvents = $state<EarningsEvent[]>([]);
   let halalSymbolsKey = $derived.by(() => {
     const unique: Record<string, true> = {};
     for (const row of rows) {
@@ -98,6 +100,22 @@
       active = false;
     };
   });
+  let earningsSoon = $derived.by(() => {
+    const tickers: Record<string, true> = {};
+    for (const event of earningsEvents) {
+      if (event.exchange !== "NSE") continue;
+      if (!isEarningsWithinTradingSessions(event.dateKey)) continue;
+      tickers[event.tradingSymbol] = true;
+    }
+
+    const flags: Record<string, boolean> = {};
+    for (const row of rows) {
+      const ticker = normalizeHalalSymbol(row.tradingSymbol);
+      if (ticker && tickers[ticker]) flags[row.tradingSymbol] = true;
+    }
+    return flags;
+  });
+
   let errorWithRows = $derived(!!viewState.error && viewState.rows.length > 0);
 
   $effect(() => {
@@ -149,6 +167,9 @@
 
     const unsubscribe = api.subscribe((next) => {
       viewState = next;
+    });
+    const unsubscribeEarnings = window.atlasEarnings?.subscribe((next) => {
+      earningsEvents = next.events;
     });
 
     void api.ready.then(() => {
@@ -211,6 +232,7 @@
 
     return () => {
       unsubscribe();
+      unsubscribeEarnings?.();
       chartCleanup?.();
       intersection?.disconnect();
       resize?.disconnect();
@@ -473,6 +495,7 @@
     {rows}
     {sort}
     {halalStatuses}
+    {earningsSoon}
     selected={activePlatform}
     hasActiveScan={!!activeScan}
     columnWidths={activeScan?.columnWidths ?? {}}

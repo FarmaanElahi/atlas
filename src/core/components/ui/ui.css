@@ -1868,6 +1868,36 @@
   background: color-mix(in srgb, var(--atlas-muted) 62%, transparent);
 }
 
+.atlas-earnings-flag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 10px;
+  height: 10px;
+  flex: 0 0 10px;
+  margin-left: -4px;
+  color: color-mix(in srgb, var(--atlas-down) 64%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+.atlas-earnings-flag:not(.is-active) {
+  visibility: hidden;
+}
+
+.atlas-watchlist__row-wrap:hover .atlas-earnings-flag.is-active,
+.atlas-watchlist__row-wrap.is-selected .atlas-earnings-flag.is-active,
+.atlas-chartink__row-wrap:hover .atlas-earnings-flag.is-active,
+.atlas-chartink__row-wrap.is-selected .atlas-earnings-flag.is-active {
+  opacity: 1;
+}
+
+.atlas-earnings-flag svg {
+  width: 10px;
+  height: 10px;
+}
+
 .atlas-watchlist__section-wrap {
   position: relative;
 }

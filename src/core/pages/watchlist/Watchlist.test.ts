@@ -1,6 +1,9 @@
 import { mount, tick, unmount } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChartWidget, QuoteData, SymbolInfo } from "@atlas/types/chart";
+import { addDateKeyDays, istTodayKey } from "@atlas/core/lib/earnings/calendar";
+import type { EarningsApi } from "@atlas/core/lib/earnings/earnings";
+import type { EarningsEvent, EarningsState } from "@atlas/core/lib/earnings/types";
 import type { HalalStockApi } from "@atlas/core/lib/halal/halal";
 import type { HalalStockResult } from "@atlas/core/lib/halal/types";
 import type { QuotesApi } from "@atlas/core/lib/quotes/quotes";
@@ -249,6 +252,7 @@ afterEach(() => {
   delete window.atlasSymbols;
   delete window.atlasQuotes;
   delete window.atlasHalalStocks;
+  delete window.atlasEarnings;
   delete window.__atlas_tv;
 });
 
@@ -311,6 +315,40 @@ describe("Watchlist page", () => {
 
     await vi.waitFor(() => {
       expect(root.querySelector(".atlas-watchlist__footer")?.textContent).toContain("2 symbols");
+    });
+  });
+
+  it("shows an earnings flag for an upcoming event", async () => {
+    const event: EarningsEvent = {
+      exchange: "NSE",
+      tradingSymbol: "A",
+      company: "A Ltd",
+      dateKey: addDateKeyDays(istTodayKey(), 1),
+      status: "scheduled",
+      announcedAt: null,
+      note: "",
+    };
+    window.atlasEarnings = {
+      subscribe: (listener: (state: EarningsState) => void) => {
+        queueMicrotask(() =>
+          listener({
+            status: "ready",
+            market: "NSE",
+            events: [event],
+            fetchedAt: 0,
+            stale: false,
+            loading: false,
+            error: null,
+          }),
+        );
+        return () => {};
+      },
+    } as unknown as EarningsApi;
+
+    const root = await render({ aSymbols: ["A"] });
+
+    await vi.waitFor(() => {
+      expect(root.querySelector(".atlas-earnings-flag.is-active")).not.toBeNull();
     });
   });
 

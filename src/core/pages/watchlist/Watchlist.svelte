@@ -10,6 +10,8 @@
     type WatchlistColumnWidths,
     type WatchlistSettings,
   } from "@atlas/core/lib/watchlist/watchlist";
+  import type { EarningsEvent } from "@atlas/core/lib/earnings/types";
+  import { isEarningsWithinTradingSessions } from "@atlas/core/lib/earnings/flag";
   import { SubscriptionBag } from "@atlas/core/lib/watchlist/subscriptions";
   import { normalizeHalalSymbol } from "@atlas/core/lib/halal/parser";
   import type { HalalStockResult } from "@atlas/core/lib/halal/types";
@@ -72,6 +74,7 @@
   let settingsWrite: Promise<void> = Promise.resolve();
 
   let halalStatuses = $state<Record<string, HalalStockResult>>({});
+  let earningsEvents = $state<EarningsEvent[]>([]);
 
   function resolvedHalalSymbol(info: SymbolInfo | null, fallback: string): string | null {
     const exchange = typeof info?.exchange === "string" ? info.exchange.trim().toUpperCase() : "";
@@ -136,6 +139,23 @@
       active = false;
     };
   });
+  let earningsSoon = $derived.by(() => {
+    const tickers: Record<string, true> = {};
+    for (const event of earningsEvents) {
+      if (event.exchange !== "NSE") continue;
+      if (!isEarningsWithinTradingSessions(event.dateKey)) continue;
+      tickers[event.tradingSymbol] = true;
+    }
+
+    const flags: Record<string, boolean> = {};
+    for (const row of rows) {
+      if (row.kind !== "symbol") continue;
+      const ticker = halalSymbolFor(row.symbol);
+      if (ticker && tickers[ticker]) flags[row.symbol] = true;
+    }
+    return flags;
+  });
+
   let symbolColors = $derived.by(() => {
     const colors = new SvelteMap<string, ColorName>();
     for (const list of Object.values(lists)) {
@@ -1113,6 +1133,11 @@
     const watchlist = api();
     const subscriptions = new SubscriptionBag();
     subscriptions.add(
+      window.atlasEarnings?.subscribe((next) => {
+        earningsEvents = next.events;
+      }),
+    );
+    subscriptions.add(
       watchlist?.onListChanged((id) => {
         const currentId = activeId;
         const current = currentId ? lists[currentId] : undefined;
@@ -1311,6 +1336,7 @@
       {activeSymbol}
       colors={symbolColors}
       {halalStatuses}
+      {earningsSoon}
       columns={settings.columns}
       columnWidths={settings.columnWidths}
       {canDeleteSymbols}

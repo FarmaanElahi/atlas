@@ -39,6 +39,7 @@ describe("WatchlistTable", () => {
       activeSymbol: null,
       colors: new Map(),
       halalStatuses: {},
+      earningsSoon: {},
       columns: { last: true, change: true, changePercent: true, turnover: true },
       columnWidths: {
         symbol: 95,

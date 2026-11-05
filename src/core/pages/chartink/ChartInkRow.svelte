@@ -1,4 +1,5 @@
 <script lang="ts">
+  import EarningsFlag from "@atlas/core/components/earnings/EarningsFlag.svelte";
   import HalalStatusDot from "@atlas/core/components/halal/HalalStatusDot.svelte";
   import SymbolColorRibbon from "@atlas/core/components/color-ribbon/SymbolColorRibbon.svelte";
   import type { ScanColumn, ScanRow } from "@atlas/core/lib/chartink/types";
@@ -10,11 +11,12 @@
     columns: ScanColumn[];
     selected: boolean;
     halalStatus: HalalStockResult | null;
+    earningsSoon: boolean;
     onSelect: (row: ScanRow) => void;
     onNavigate: (event: KeyboardEvent) => void;
   }
 
-  let { row, columns, selected, halalStatus, onSelect, onNavigate }: Props = $props();
+  let { row, columns, selected, halalStatus, earningsSoon, onSelect, onNavigate }: Props = $props();
 
   let node = $state<HTMLButtonElement>();
   let resolved = $state<ResolvedPlatformSymbol | null>(null);
@@ -136,6 +138,7 @@
     {/if}
     <span class="atlas-watchlist__name atlas-chartink__ticker">{row.tradingSymbol}</span>
     <HalalStatusDot {halalStatus} />
+    <EarningsFlag active={earningsSoon} />
   </span>
 
   {#each columns as column (column.key)}
