@@ -306,6 +306,14 @@ describe("Watchlist page", () => {
     expect(check).toHaveBeenCalledWith(["A", "B"]);
   });
 
+  it("shows the active watchlist symbol count at the bottom", async () => {
+    const root = await render({ aSymbols: ["###Section", "A", "B"] });
+
+    await vi.waitFor(() => {
+      expect(root.querySelector(".atlas-watchlist__footer")?.textContent).toContain("2 symbols");
+    });
+  });
+
   it("waits for every symbol resolution before showing the rows", async () => {
     const pending = new Map<string, (info: SymbolInfo | null) => void>();
     const resolve = vi.fn(

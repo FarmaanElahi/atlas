@@ -86,6 +86,7 @@
   }
 
   let rows = $derived(buildRows(symbols, collapsedFor(activeId)));
+  let symbolCount = $derived(symbols.filter((item) => !item.startsWith("###")).length);
   let halalSymbolsKey = $derived.by(() => {
     const unique: Record<string, true> = {};
     for (const row of rows) {
@@ -1328,4 +1329,14 @@
       onToggleSection={toggleSection}
     />
   </div>
+
+  {#if activeId}
+    <footer class="atlas-watchlist__footer">
+      <span>
+        {loading
+          ? "Loading…"
+          : `${symbolCount.toLocaleString("en-IN")} ${symbolCount === 1 ? "symbol" : "symbols"}`}
+      </span>
+    </footer>
+  {/if}
 </div>

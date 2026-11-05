@@ -2564,6 +2564,18 @@
   font-variant-numeric: tabular-nums;
 }
 
+.atlas-watchlist__footer {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  height: 26px;
+  padding: 0 10px 0 20px;
+  border-top: 1px solid var(--atlas-border);
+  color: var(--atlas-muted);
+  font: 400 11px/1 var(--atlas-font);
+  font-variant-numeric: tabular-nums;
+}
+
 .atlas-chartink__refresh-count {
   min-width: 0;
   overflow: hidden;
