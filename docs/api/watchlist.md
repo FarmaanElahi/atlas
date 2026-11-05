@@ -490,6 +490,14 @@ watchlist itself.
 The bottom footer shows the active list's symbol count. Section markers are not
 counted; hidden sections and combo members are included in the count.
 
+### Earnings flag
+
+A small red flag appears beside the halal status dot when the symbol has an
+earnings event today or within the next seven trading sessions. Trading sessions
+are counted Monday through Friday; the flag does not use a market-holiday
+calendar. Like the halal dot, it is visible only while the row is hovered or
+selected.
+
 `columnWidths` stores the five data-column weight values. The table grid uses
 those values as `fr` tracks, so a resize adjusts the boundary between two
 adjacent columns and the result scales with the panel. Dragging a column

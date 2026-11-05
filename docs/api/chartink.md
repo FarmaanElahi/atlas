@@ -161,6 +161,10 @@ watchlists and other page types are out of scope for v1.
 - A small dot appears after the ticker. It is subtle green for halal, subtle
   red for non-halal, and gray for unverified or missing results, but only while
   the row is hovered or selected.
+- A small red earnings flag appears beside that dot when the symbol has an
+  event today or within the next seven trading sessions. Sessions are counted
+  Monday through Friday without a market-holiday calendar. The flag is also
+  hover/selection-only.
 - The result table scrolls without visible scrollbars. A pinned footer at the
   bottom of the page shows the current result count and a live “Refresh in Ns”
   countdown; it does not scroll with the rows.

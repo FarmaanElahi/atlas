@@ -14,6 +14,7 @@
     rows: ScanRow[];
     sort: ChartInkSortState | null;
     halalStatuses: Readonly<Record<string, HalalStockResult>>;
+    earningsSoon: Readonly<Record<string, boolean>>;
     selected: PlatformSymbol | null;
     hasActiveScan: boolean;
     columnWidths: Record<string, number>;
@@ -30,6 +31,7 @@
     rows,
     sort,
     halalStatuses,
+    earningsSoon,
     selected,
     hasActiveScan,
     columnWidths,
@@ -293,6 +295,7 @@
                   {columns}
                   selected={isSelected(row)}
                   halalStatus={halalStatuses[normalizeHalalSymbol(row.tradingSymbol) ?? ""] ?? null}
+                  earningsSoon={earningsSoon[row.tradingSymbol] ?? false}
                   {onSelect}
                   onNavigate={navigate}
                 />
