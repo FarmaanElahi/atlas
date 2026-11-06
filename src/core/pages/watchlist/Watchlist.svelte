@@ -139,19 +139,21 @@
       active = false;
     };
   });
-  let earningsSoon = $derived.by(() => {
-    const tickers: Record<string, true> = {};
+  let earningsDates = $derived.by(() => {
+    const dates: Record<string, string> = {};
     for (const event of earningsEvents) {
       if (event.exchange !== "NSE") continue;
       if (!isEarningsWithinTradingSessions(event.dateKey)) continue;
-      tickers[event.tradingSymbol] = true;
+      const current = dates[event.tradingSymbol];
+      if (!current || event.dateKey < current) dates[event.tradingSymbol] = event.dateKey;
     }
 
-    const flags: Record<string, boolean> = {};
+    const flags: Record<string, string> = {};
     for (const row of rows) {
       if (row.kind !== "symbol") continue;
       const ticker = halalSymbolFor(row.symbol);
-      if (ticker && tickers[ticker]) flags[row.symbol] = true;
+      const dateKey = ticker ? dates[ticker] : undefined;
+      if (dateKey) flags[row.symbol] = dateKey;
     }
     return flags;
   });
@@ -1336,7 +1338,7 @@
       {activeSymbol}
       colors={symbolColors}
       {halalStatuses}
-      {earningsSoon}
+      {earningsDates}
       columns={settings.columns}
       columnWidths={settings.columnWidths}
       {canDeleteSymbols}

@@ -13,7 +13,7 @@
     activeSymbol: string | null;
     color: ColorName | null;
     halalStatus: HalalStockResult | null;
-    earningsSoon: boolean;
+    earningsDate: string | null;
     columns: WatchlistColumnVisibility;
     canDelete: boolean;
     onDelete: (symbol: string) => void;
@@ -27,7 +27,7 @@
     activeSymbol,
     color,
     halalStatus,
-    earningsSoon,
+    earningsDate,
     columns,
     canDelete,
     onDelete,
@@ -184,8 +184,8 @@
         </span>
       {/if}
       <span class="atlas-watchlist__name">{resolved?.name ?? symbol}</span>
-      <HalalStatusDot {halalStatus} />
-      <EarningsFlag active={earningsSoon} />
+      <HalalStatusDot {halalStatus} {earningsDate} />
+      <EarningsFlag {earningsDate} />
     </span>
     {#if columns.last}
       <span class="atlas-watchlist__quote" data-column="last" data-sort-value={lastValue ?? ""}>

@@ -1,15 +1,14 @@
 <script lang="ts">
-  import { EARNINGS_FLAG_TRADING_SESSIONS } from "@atlas/core/lib/earnings/flag";
+  import { formatEarningsDate } from "@atlas/core/lib/earnings/calendar";
 
   interface Props {
-    active: boolean;
-    label?: string;
+    earningsDate: string | null;
   }
 
-  let {
-    active,
-    label = `Earnings within ${EARNINGS_FLAG_TRADING_SESSIONS} trading sessions`,
-  }: Props = $props();
+  let { earningsDate }: Props = $props();
+
+  let active = $derived(!!earningsDate);
+  let label = $derived(earningsDate ? `Earnings: ${formatEarningsDate(earningsDate)}` : "");
 </script>
 
 <span
