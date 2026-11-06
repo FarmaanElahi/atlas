@@ -350,6 +350,8 @@ describe("Watchlist page", () => {
     await vi.waitFor(() => {
       expect(root.querySelector(".atlas-earnings-flag.is-active")).not.toBeNull();
     });
+    expect(root.querySelector<HTMLElement>(".atlas-earnings-flag")?.title).toContain("Earnings:");
+    expect(root.querySelector<HTMLElement>(".atlas-halal-dot")?.title).toContain("Earnings:");
   });
 
   it("waits for every symbol resolution before showing the rows", async () => {

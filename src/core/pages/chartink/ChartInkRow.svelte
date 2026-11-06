@@ -11,12 +11,12 @@
     columns: ScanColumn[];
     selected: boolean;
     halalStatus: HalalStockResult | null;
-    earningsSoon: boolean;
+    earningsDate: string | null;
     onSelect: (row: ScanRow) => void;
     onNavigate: (event: KeyboardEvent) => void;
   }
 
-  let { row, columns, selected, halalStatus, earningsSoon, onSelect, onNavigate }: Props = $props();
+  let { row, columns, selected, halalStatus, earningsDate, onSelect, onNavigate }: Props = $props();
 
   let node = $state<HTMLButtonElement>();
   let resolved = $state<ResolvedPlatformSymbol | null>(null);
@@ -137,8 +137,8 @@
       <span class="atlas-chartink__monogram" aria-hidden="true">{initial}</span>
     {/if}
     <span class="atlas-watchlist__name atlas-chartink__ticker">{row.tradingSymbol}</span>
-    <HalalStatusDot {halalStatus} />
-    <EarningsFlag active={earningsSoon} />
+    <HalalStatusDot {halalStatus} {earningsDate} />
+    <EarningsFlag {earningsDate} />
   </span>
 
   {#each columns as column (column.key)}

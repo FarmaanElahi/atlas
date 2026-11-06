@@ -164,7 +164,8 @@ watchlists and other page types are out of scope for v1.
 - A small red earnings flag appears beside that dot when the symbol has an
   event today or within the next seven trading sessions. Sessions are counted
   Monday through Friday without a market-holiday calendar. The flag is also
-  hover/selection-only.
+  hover/selection-only; its tooltip and the status-dot tooltip show the
+  earnings date.
 - The result table scrolls without visible scrollbars. A pinned footer at the
   bottom of the page shows the current result count and a live “Refresh in Ns”
   countdown; it does not scroll with the rows.

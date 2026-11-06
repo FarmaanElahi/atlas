@@ -100,18 +100,20 @@
       active = false;
     };
   });
-  let earningsSoon = $derived.by(() => {
-    const tickers: Record<string, true> = {};
+  let earningsDates = $derived.by(() => {
+    const dates: Record<string, string> = {};
     for (const event of earningsEvents) {
       if (event.exchange !== "NSE") continue;
       if (!isEarningsWithinTradingSessions(event.dateKey)) continue;
-      tickers[event.tradingSymbol] = true;
+      const current = dates[event.tradingSymbol];
+      if (!current || event.dateKey < current) dates[event.tradingSymbol] = event.dateKey;
     }
 
-    const flags: Record<string, boolean> = {};
+    const flags: Record<string, string> = {};
     for (const row of rows) {
       const ticker = normalizeHalalSymbol(row.tradingSymbol);
-      if (ticker && tickers[ticker]) flags[row.tradingSymbol] = true;
+      const dateKey = ticker ? dates[ticker] : undefined;
+      if (dateKey) flags[row.tradingSymbol] = dateKey;
     }
     return flags;
   });
@@ -495,7 +497,7 @@
     {rows}
     {sort}
     {halalStatuses}
-    {earningsSoon}
+    {earningsDates}
     selected={activePlatform}
     hasActiveScan={!!activeScan}
     columnWidths={activeScan?.columnWidths ?? {}}

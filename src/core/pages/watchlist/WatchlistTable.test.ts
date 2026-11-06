@@ -39,7 +39,7 @@ describe("WatchlistTable", () => {
       activeSymbol: null,
       colors: new Map(),
       halalStatuses: {},
-      earningsSoon: {},
+      earningsDates: {},
       columns: { last: true, change: true, changePercent: true, turnover: true },
       columnWidths: {
         symbol: 95,
@@ -86,7 +86,7 @@ describe("WatchlistTable", () => {
 
     const dot = root.querySelector<HTMLElement>(".atlas-halal-dot");
     expect(dot?.dataset.status).toBe("halal");
-    expect(dot?.title).toBe("Halal · Zamzam Capital");
+    expect(dot?.title).toBe("");
   });
 
   it("moves to the next row and selects it on ArrowDown", () => {

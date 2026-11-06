@@ -1868,6 +1868,15 @@
   background: color-mix(in srgb, var(--atlas-muted) 62%, transparent);
 }
 
+/* Let the status tooltip receive hover; the row remains the click target. */
+.atlas-watchlist__row .atlas-halal-dot,
+.atlas-watchlist__row .atlas-earnings-flag,
+.atlas-chartink__row .atlas-halal-dot,
+.atlas-chartink__row .atlas-earnings-flag {
+  pointer-events: auto;
+  cursor: help;
+}
+
 .atlas-earnings-flag {
   display: inline-flex;
   align-items: center;
