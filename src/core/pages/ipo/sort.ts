@@ -18,6 +18,8 @@ function valueOf(row: IpoRow, key: IpoSortKey): string | number | null {
       return row.last;
     case "change":
       return row.change;
+    case "sinceListing":
+      return row.listingPerformance;
     case "sinceIpo":
       return row.offerPerformance;
     case "issue":
