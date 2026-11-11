@@ -12,6 +12,8 @@ export interface IpoRow {
   last: number | null;
   change: number | null;
   valueTraded: number | null;
+  listingPerformance: number | null;
+  listingPrice: number | null;
   offerPrice: number | null;
   priceRange: string | null;
   offerPerformance: number | null;

@@ -21,6 +21,8 @@ const row: IpoRow = {
   last: 100,
   change: 1.25,
   valueTraded: 100000,
+  listingPerformance: 5.5,
+  listingPrice: 116.85,
   offerPrice: 66,
   priceRange: "63 - 67",
   offerPerformance: 12.5,

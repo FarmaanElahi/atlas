@@ -62,10 +62,18 @@
   let age = $derived(row.ageDays === 0 ? "Today" : `${row.ageDays}d`);
   let last = $derived(formatPrice(row.last));
   let change = $derived(formatPercent(row.change));
+  let sinceListing = $derived(formatPercent(row.listingPerformance));
   let sinceIpo = $derived(formatPercent(row.offerPerformance));
   let issue = $derived(formatIssue(row.issueAmount));
   let tone = $derived(
     row.change === null || row.change === 0 ? null : row.change > 0 ? "is-positive" : "is-negative",
+  );
+  let sinceListingTone = $derived(
+    row.listingPerformance === null || row.listingPerformance === 0
+      ? null
+      : row.listingPerformance > 0
+        ? "is-positive"
+        : "is-negative",
   );
   let sinceIpoTone = $derived(
     row.offerPerformance === null || row.offerPerformance === 0
@@ -136,6 +144,18 @@
         title="Change today"
       >
         {change}
+      </span>
+    {/if}
+    {#if columns.includes("sinceListing")}
+      <span
+        class="atlas-watchlist__quote"
+        class:is-positive={sinceListingTone === "is-positive"}
+        class:is-negative={sinceListingTone === "is-negative"}
+        title={row.listingPrice === null
+          ? "Change since first bar"
+          : `Change since first bar · Listed at ₹${row.listingPrice.toFixed(2)}`}
+      >
+        {sinceListing}
       </span>
     {/if}
     {#if columns.includes("sinceIpo")}

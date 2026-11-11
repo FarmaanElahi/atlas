@@ -37,6 +37,8 @@ function row(
       802344576,
       3482000,
       true,
+      5.5,
+      6.6,
     ],
   };
 }
@@ -80,6 +82,8 @@ describe("IPO scanner parser", () => {
         last: 123.45,
         change: 1.25,
         valueTraded: 1234500,
+        listingPerformance: 5.5,
+        listingPrice: 116.85,
         offerPrice: 66,
         priceRange: "63.00 - 67.00",
         offerPerformance: 12.5,
@@ -114,6 +118,8 @@ describe("IPO scanner parser", () => {
             null,
             null,
             false,
+            null,
+            null,
           ],
         },
       ]),

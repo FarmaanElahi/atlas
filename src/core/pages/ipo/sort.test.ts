@@ -15,6 +15,8 @@ function row(ticker: string, last: number | null, age: number): IpoRow {
     last,
     change: null,
     valueTraded: null,
+    listingPerformance: null,
+    listingPrice: null,
     offerPrice: null,
     priceRange: null,
     offerPerformance: null,

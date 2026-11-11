@@ -20,6 +20,8 @@ const SCANNER_COLUMNS = [
   "ipo_market_cap",
   "ipo_offered_shares",
   "has_ipo_data",
+  "Perf.All",
+  "Perf.All_abs",
 ] as const;
 
 const DAY_MS = 86_400_000;
@@ -134,6 +136,9 @@ export function parseIpoScanResponse(
     if (rows.has(key)) continue;
 
     const last = finiteNumber(values[2]);
+    const listingAbs = finiteNumber(values[19]);
+    const listingPrice =
+      last !== null && listingAbs !== null ? Math.round((last - listingAbs) * 100) / 100 : null;
     const offerPrice = finiteNumber(values[11]);
     const offerPerformance =
       finiteNumber(values[13]) ??
@@ -153,6 +158,8 @@ export function parseIpoScanResponse(
       last,
       change: finiteNumber(values[3]),
       valueTraded: finiteNumber(values[5]),
+      listingPerformance: finiteNumber(values[18]),
+      listingPrice,
       offerPrice,
       priceRange: textValue(values[12]),
       offerPerformance,

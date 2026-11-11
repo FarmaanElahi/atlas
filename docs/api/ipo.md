@@ -102,6 +102,8 @@ these relevant IPO columns:
 - `ipo_market_cap`
 - `ipo_offered_shares`
 - `has_ipo_data`
+- `Perf.All` — performance since the symbol's first bar, used as since-listing performance for a newly listed stock
+- `Perf.All_abs` — absolute change used to show the first-bar listing price
 
 The scanner is asked for up to 2,000 rows so the one-year window is not
 artificially truncated. Normalization then applies the selected
@@ -120,8 +122,9 @@ listing-age window, not a trading-session window.
 - Column dividers can be dragged to resize adjacent columns; widths are saved
   with the other UI preferences.
 - Rows show symbol, listing age, last price, today's change percent, change
-  since the IPO offer price, and issue size in ₹ crore. The row tooltip includes
-  company, exchange, and offer price.
+  since listing (first TradingView bar), change since the IPO offer price, and
+  issue size in ₹ crore. The listing-price and offer-price tooltips explain the
+  difference. The row tooltip includes company, exchange, and offer price.
 - Each row has the same Watchlist color ribbon on the left.
 - Right-clicking a row opens the shared Watchlist context menu with color,
   add-to/remove-from-list, focus, create-list, add-symbol, section, and delete
