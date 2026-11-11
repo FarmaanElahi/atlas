@@ -9,3 +9,6 @@ export const SCANNER_ICON =
 
 export const PINE_JS_ICON =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44"><path d="M17 13l-8 9 8 9M27 13l8 9-8 9" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path><path d="M25 11l-6 22" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"></path></svg>';
+
+export const IPO_ICON =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44"><path d="M15 29V17h12v12H15Zm2-2h8V19h-8v8Z" fill="currentColor"></path><path d="M11 33V13h22v20H11Zm2-2h18V15H13v16Z" fill="currentColor"></path><path d="M17 21h8v2h-8z" fill="currentColor"></path></svg>';

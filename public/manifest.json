@@ -10,7 +10,8 @@
     "*://nseindia.com/*",
     "https://chartink.com/*",
     "https://zamzam-capital.com/*",
-    "https://excell-final-worker.saif-ace.workers.dev/*"
+    "https://excell-final-worker.saif-ace.workers.dev/*",
+    "https://scanner.tradingview.com/*"
   ],
   "background": {
     "service_worker": "background.js"
