@@ -58,4 +58,15 @@ describe("IpoApi", () => {
     expect(store.set).toHaveBeenCalledWith("atlas.ipo.v1.range", 30);
     api.dispose();
   });
+
+  it("persists column visibility", async () => {
+    const store = storage();
+    const api = new IpoApi(store as never);
+    await api.ready;
+    await api.setColumnVisible("issue", false);
+
+    expect(api.getState().hiddenColumns).toEqual(["issue"]);
+    expect(store.set).toHaveBeenCalledWith("atlas.ipo.v1.hiddenColumns", ["issue"]);
+    api.dispose();
+  });
 });

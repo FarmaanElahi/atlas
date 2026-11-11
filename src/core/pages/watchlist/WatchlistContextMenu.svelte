@@ -21,6 +21,7 @@
     onAddSection: () => void;
     onDelete: () => void;
     onClose: () => void;
+    showManagementActions?: boolean;
   }
 
   let {
@@ -37,6 +38,7 @@
     onAddSection,
     onDelete,
     onClose,
+    showManagementActions = true,
   }: Props = $props();
 
   let menu = $state<HTMLDivElement>();
@@ -319,69 +321,71 @@
     {/if}
   </div>
 
-  <div class="atlas-watchlist__context-divider"></div>
+  {#if showManagementActions}
+    <div class="atlas-watchlist__context-divider"></div>
 
-  <button
-    class="atlas-watchlist__context-item"
-    type="button"
-    role="menuitem"
-    disabled={busy}
-    onclick={addSection}
-  >
-    <svg class="atlas-watchlist__context-icon" viewBox="0 0 18 18" aria-hidden="true">
-      <path
-        d="M3 4h9M3 8h9M3 12h5"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.2"
-        stroke-linecap="round"
-      ></path>
-      <path
-        d="M12.5 10v6M9.5 13h6"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.2"
-        stroke-linecap="round"
-      ></path>
-    </svg>
-    <span class="atlas-watchlist__context-label">Add a section</span>
-  </button>
+    <button
+      class="atlas-watchlist__context-item"
+      type="button"
+      role="menuitem"
+      disabled={busy}
+      onclick={addSection}
+    >
+      <svg class="atlas-watchlist__context-icon" viewBox="0 0 18 18" aria-hidden="true">
+        <path
+          d="M3 4h9M3 8h9M3 12h5"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.2"
+          stroke-linecap="round"
+        ></path>
+        <path
+          d="M12.5 10v6M9.5 13h6"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.2"
+          stroke-linecap="round"
+        ></path>
+      </svg>
+      <span class="atlas-watchlist__context-label">Add a section</span>
+    </button>
 
-  <button class="atlas-watchlist__context-item" type="button" role="menuitem" onclick={addSymbol}>
-    <svg class="atlas-watchlist__context-icon" viewBox="0 0 18 18" aria-hidden="true">
-      <path
-        d="M9 3v12M3 9h12"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.2"
-        stroke-linecap="round"
-      ></path>
-    </svg>
-    <span class="atlas-watchlist__context-label">Add symbol</span>
-  </button>
+    <button class="atlas-watchlist__context-item" type="button" role="menuitem" onclick={addSymbol}>
+      <svg class="atlas-watchlist__context-icon" viewBox="0 0 18 18" aria-hidden="true">
+        <path
+          d="M9 3v12M3 9h12"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.2"
+          stroke-linecap="round"
+        ></path>
+      </svg>
+      <span class="atlas-watchlist__context-label">Add symbol</span>
+    </button>
 
-  <div class="atlas-watchlist__context-divider"></div>
+    <div class="atlas-watchlist__context-divider"></div>
 
-  <button
-    class="atlas-watchlist__context-item is-danger"
-    type="button"
-    role="menuitem"
-    disabled={busy}
-    onclick={() => {
-      onDelete();
-      onClose();
-    }}
-  >
-    <svg class="atlas-watchlist__context-icon" viewBox="0 0 18 18" aria-hidden="true">
-      <path
-        d="M4 5.2h10M6.7 5.2V3.8h4.6v1.4M5.7 5.2l.6 9h5.4l.6-9M7.8 8v3.8M10.2 8v3.8"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-      ></path>
-    </svg>
-    <span class="atlas-watchlist__context-label">Delete {shortName}</span>
-  </button>
+    <button
+      class="atlas-watchlist__context-item is-danger"
+      type="button"
+      role="menuitem"
+      disabled={busy}
+      onclick={() => {
+        onDelete();
+        onClose();
+      }}
+    >
+      <svg class="atlas-watchlist__context-icon" viewBox="0 0 18 18" aria-hidden="true">
+        <path
+          d="M4 5.2h10M6.7 5.2V3.8h4.6v1.4M5.7 5.2l.6 9h5.4l.6-9M7.8 8v3.8M10.2 8v3.8"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        ></path>
+      </svg>
+      <span class="atlas-watchlist__context-label">Delete {shortName}</span>
+    </button>
+  {/if}
 </div>

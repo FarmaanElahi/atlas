@@ -1,12 +1,63 @@
 <script lang="ts">
+  import SymbolColorRibbon from "@atlas/core/components/color-ribbon/SymbolColorRibbon.svelte";
+  import type { IpoColumnKey } from "@atlas/core/lib/ipo/columns";
   import type { IpoRow as IpoRowData } from "@atlas/core/lib/ipo/types";
 
   interface Props {
     row: IpoRowData;
+    columns: readonly IpoColumnKey[];
+    selected: boolean;
     onSelect: (row: IpoRowData) => void;
+    onNavigate: (event: KeyboardEvent) => void;
+    onContextMenu: (event: MouseEvent, symbol: string) => void;
   }
 
-  let { row, onSelect }: Props = $props();
+  let { row, columns, selected, onSelect, onNavigate, onContextMenu }: Props = $props();
+
+  let node = $state<HTMLButtonElement>();
+  let hostSymbol = $state<string | null>(null);
+  let fallbackSymbol = $derived(`${row.exchange}:${row.tradingSymbol}`);
+
+  $effect(() => {
+    const platform = { exchange: row.exchange, tradingSymbol: row.tradingSymbol };
+    const current = node;
+    const platformSymbols = window.atlasPlatformSymbols;
+    hostSymbol = null;
+    if (!current || !platformSymbols) return;
+
+    let active = true;
+    const resolve = () => {
+      void platformSymbols
+        .resolve(platform)
+        .then((resolved) => {
+          if (active) hostSymbol = resolved?.hostSymbol ?? null;
+        })
+        .catch(() => {
+          if (active) hostSymbol = null;
+        });
+    };
+
+    const Observer = current.ownerDocument.defaultView?.IntersectionObserver;
+    if (!Observer) {
+      resolve();
+      return;
+    }
+
+    const observer = new Observer(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        observer.disconnect();
+        resolve();
+      },
+      { rootMargin: "80px" },
+    );
+    observer.observe(current);
+
+    return () => {
+      active = false;
+      observer.disconnect();
+    };
+  });
 
   let age = $derived(row.ageDays === 0 ? "Today" : `${row.ageDays}d`);
   let last = $derived(formatPrice(row.last));
@@ -49,36 +100,58 @@
   }
 </script>
 
-<div class="atlas-watchlist__row-wrap atlas-ipo__row-wrap">
+<div class="atlas-watchlist__row-wrap atlas-ipo__row-wrap" class:is-selected={selected}>
+  {#if hostSymbol}
+    <SymbolColorRibbon symbol={hostSymbol} />
+  {:else}
+    <span class="atlas-ipo__ribbon-placeholder" aria-hidden="true"></span>
+  {/if}
   <button
     class="atlas-watchlist__row atlas-ipo__row"
+    class:is-selected={selected}
     type="button"
+    data-row-key={row.key}
+    aria-current={selected ? "true" : undefined}
+    bind:this={node}
     title={`${row.company} · ${row.exchange} · Offer ${row.offerPrice === null ? "—" : `₹${row.offerPrice.toFixed(2)}`}`}
     onclick={() => onSelect(row)}
+    onkeydown={onNavigate}
+    oncontextmenu={(event) => onContextMenu(event, hostSymbol ?? fallbackSymbol)}
   >
     <span class="atlas-watchlist__symbol-cell">
       <span class="atlas-watchlist__monogram" aria-hidden="true">{initial(row.tradingSymbol)}</span>
       <span class="atlas-watchlist__name">{row.tradingSymbol}</span>
     </span>
-    <span class="atlas-ipo__listed" title={`Listed ${row.listedAt}`}>{age}</span>
-    <span class="atlas-watchlist__quote">{last}</span>
-    <span
-      class="atlas-watchlist__quote"
-      class:is-positive={tone === "is-positive"}
-      class:is-negative={tone === "is-negative"}
-      title="Change today"
-    >
-      {change}
-    </span>
-    <span
-      class="atlas-watchlist__quote"
-      class:is-positive={sinceIpoTone === "is-positive"}
-      class:is-negative={sinceIpoTone === "is-negative"}
-      title="Change since IPO offer price"
-    >
-      {sinceIpo}
-    </span>
-    <span class="atlas-watchlist__quote atlas-ipo__issue" title="Issue size (₹ crore)">{issue}</span
-    >
+    {#if columns.includes("listed")}
+      <span class="atlas-ipo__listed" title={`Listed ${row.listedAt}`}>{age}</span>
+    {/if}
+    {#if columns.includes("last")}
+      <span class="atlas-watchlist__quote">{last}</span>
+    {/if}
+    {#if columns.includes("change")}
+      <span
+        class="atlas-watchlist__quote"
+        class:is-positive={tone === "is-positive"}
+        class:is-negative={tone === "is-negative"}
+        title="Change today"
+      >
+        {change}
+      </span>
+    {/if}
+    {#if columns.includes("sinceIpo")}
+      <span
+        class="atlas-watchlist__quote"
+        class:is-positive={sinceIpoTone === "is-positive"}
+        class:is-negative={sinceIpoTone === "is-negative"}
+        title="Change since IPO offer price"
+      >
+        {sinceIpo}
+      </span>
+    {/if}
+    {#if columns.includes("issue")}
+      <span class="atlas-watchlist__quote atlas-ipo__issue" title="Issue size (₹ crore)"
+        >{issue}</span
+      >
+    {/if}
   </button>
 </div>
