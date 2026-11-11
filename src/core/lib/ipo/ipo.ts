@@ -1,20 +1,25 @@
 import { PageBridgeClient } from "../bridge/page-bridge";
 import type { StorageApi } from "../storage/storage";
 import {
+  IPO_COLUMNS_KEY,
   IPO_DEFAULT_RANGE,
   IPO_RANGE_KEY,
   IPO_REQUEST,
   IPO_RESPONSE,
   IPO_RPC_TIMEOUT_MS,
+  IPO_WIDTHS_KEY,
   isIpoRange,
   type IpoRange,
 } from "./protocol";
+import { isIpoColumnKey, type IpoColumnKey } from "./columns";
 import type { IpoSnapshot, IpoState } from "./types";
 
 function emptyState(range: IpoRange = IPO_DEFAULT_RANGE): IpoState {
   return {
     status: "idle",
     range,
+    hiddenColumns: [],
+    columnWidths: {},
     rows: [],
     fetchedAt: null,
     error: null,
@@ -24,6 +29,8 @@ function emptyState(range: IpoRange = IPO_DEFAULT_RANGE): IpoState {
 function cloneState(state: IpoState): IpoState {
   return {
     ...state,
+    hiddenColumns: [...state.hiddenColumns],
+    columnWidths: { ...state.columnWidths },
     rows: state.rows.map((row) => ({ ...row })),
   };
 }
@@ -43,7 +50,7 @@ export class IpoApi {
   private refreshPromise: Promise<IpoState> | null = null;
 
   constructor(private readonly storage: StorageApi) {
-    this.ready = this.loadRange();
+    this.ready = this.loadSettings();
   }
 
   getState(): IpoState {
@@ -75,6 +82,30 @@ export class IpoApi {
     await this.ready;
     this.state = { ...this.state, range };
     await this.storage.set(IPO_RANGE_KEY, range);
+    this.emit();
+  }
+
+  async setColumnVisible(key: IpoColumnKey, visible: boolean): Promise<void> {
+    if (!isIpoColumnKey(key)) return;
+    await this.ready;
+    const hidden = new Set(this.state.hiddenColumns);
+    if (visible) hidden.delete(key);
+    else hidden.add(key);
+    if (hidden.size === this.state.hiddenColumns.length) return;
+    this.state = { ...this.state, hiddenColumns: [...hidden] };
+    await this.storage.set(IPO_COLUMNS_KEY, this.state.hiddenColumns);
+    this.emit();
+  }
+
+  async setColumnWidths(widths: Record<string, number>): Promise<void> {
+    await this.ready;
+    const next: Record<string, number> = {};
+    for (const [key, width] of Object.entries(widths)) {
+      if (key !== "symbol" && !isIpoColumnKey(key)) continue;
+      if (typeof width === "number" && Number.isFinite(width) && width > 0) next[key] = width;
+    }
+    this.state = { ...this.state, columnWidths: next };
+    await this.storage.set(IPO_WIDTHS_KEY, next);
     this.emit();
   }
 
@@ -121,12 +152,30 @@ export class IpoApi {
     this.listeners.clear();
   }
 
-  private async loadRange(): Promise<void> {
+  private async loadSettings(): Promise<void> {
     try {
-      const saved = await this.storage.get<unknown>(IPO_RANGE_KEY);
-      if (isIpoRange(saved)) this.state = { ...this.state, range: saved };
+      const [savedRange, savedColumns, savedWidths] = await Promise.all([
+        this.storage.get<unknown>(IPO_RANGE_KEY),
+        this.storage.get<unknown>(IPO_COLUMNS_KEY),
+        this.storage.get<unknown>(IPO_WIDTHS_KEY),
+      ]);
+      if (isIpoRange(savedRange)) this.state = { ...this.state, range: savedRange };
+      if (Array.isArray(savedColumns)) {
+        this.state = {
+          ...this.state,
+          hiddenColumns: savedColumns.filter((key): key is IpoColumnKey => isIpoColumnKey(key)),
+        };
+      }
+      if (savedWidths && typeof savedWidths === "object") {
+        const widths: Record<string, number> = {};
+        for (const [key, width] of Object.entries(savedWidths)) {
+          if (key !== "symbol" && !isIpoColumnKey(key)) continue;
+          if (typeof width === "number" && Number.isFinite(width) && width > 0) widths[key] = width;
+        }
+        this.state = { ...this.state, columnWidths: widths };
+      }
     } catch (error) {
-      console.warn("[atlas:ipo] could not load range", error);
+      console.warn("[atlas:ipo] could not load settings", error);
     }
   }
 

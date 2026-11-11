@@ -50,6 +50,8 @@ interface IpoRow {
 interface IpoState {
   status: "idle" | "loading" | "ready" | "error";
   range: IpoRange;
+  hiddenColumns: string[];
+  columnWidths: Record<string, number>;
   rows: IpoRow[];
   fetchedAt: number | null;
   error: string | null;
@@ -63,6 +65,8 @@ class IpoApi {
   getRange(): IpoRange;
   subscribe(listener: (state: IpoState) => void): () => void;
   setRange(range: IpoRange): Promise<void>;
+  setColumnVisible(key: IpoColumnKey, visible: boolean): Promise<void>;
+  setColumnWidths(widths: Record<string, number>): Promise<void>;
   refresh(): Promise<IpoState>;
   dispose(): void;
 }
@@ -72,6 +76,10 @@ The range defaults to 7 days and is stored in
 `chrome.storage.sync` under `atlas.ipo.v1.range`. The page fetches immediately
 after the saved range loads. Changing the range persists it and refreshes the
 table.
+
+Hidden columns and column widths are also UI preferences, stored under
+`atlas.ipo.v1.hiddenColumns` and `atlas.ipo.v1.columnWidths`. IPO rows and
+scanner responses are never stored.
 
 ## Source
 
@@ -106,11 +114,22 @@ listing-age window, not a trading-session window.
 ## Page behavior
 
 - A segmented range control switches between 3D, 7D, 15D, 1M, 3M, 6M, and 1Y.
+- The header overflow menu controls which data columns are visible.
+- Clicking a column header sorts by that column; clicking it again reverses the
+  direction. Null values sort after real values.
+- Column dividers can be dragged to resize adjacent columns; widths are saved
+  with the other UI preferences.
 - Rows show symbol, listing age, last price, today's change percent, change
   since the IPO offer price, and issue size in ₹ crore. The row tooltip includes
   company, exchange, and offer price.
+- Each row has the same Watchlist color ribbon on the left.
+- Right-clicking a row opens the shared Watchlist context menu with color,
+  add-to/remove-from-list, focus, create-list, add-symbol, section, and delete
+  actions.
 - Clicking a row resolves the exchange/ticker through `atlasPlatformSymbols` and
   switches the linked chart symbol.
+- Arrow keys, Home, and End move through the rendered rows and select the chart
+  symbol, matching the Watchlist and Earnings tables.
 - The footer shows the number of listed IPOs in the current result.
 - The scanner response is volatile and is held in page memory only. No scan
   results are persisted.

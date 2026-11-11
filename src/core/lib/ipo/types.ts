@@ -29,6 +29,8 @@ export interface IpoSnapshot {
 export interface IpoState {
   status: "idle" | "loading" | "ready" | "error";
   range: IpoRange;
+  hiddenColumns: string[];
+  columnWidths: Record<string, number>;
   rows: IpoRow[];
   fetchedAt: number | null;
   error: string | null;

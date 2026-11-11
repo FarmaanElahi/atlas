@@ -2681,10 +2681,26 @@
   padding-right: 6px;
 }
 
+.atlas-ipo__ribbon-placeholder {
+  position: absolute;
+  z-index: 1;
+  top: calc(50% - 7px);
+  left: 2px;
+  width: 13px;
+  height: 14px;
+}
+
 .atlas-ipo__row {
   height: 32px;
   padding-right: 6px;
   padding-left: 20px;
+}
+
+.atlas-ipo__sort-arrow {
+  flex: 0 0 auto;
+  color: var(--atlas-accent);
+  font-size: 10px;
+  line-height: 1;
 }
 
 .atlas-ipo__listed {

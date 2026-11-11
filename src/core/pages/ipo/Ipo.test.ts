@@ -29,10 +29,19 @@ const row: IpoRow = {
   offeredShares: 1000,
 };
 
+const secondRow: IpoRow = {
+  ...row,
+  key: "NSE:SECOND",
+  tradingSymbol: "SECOND",
+  company: "Second Listing Ltd",
+};
+
 function state(rows: IpoRow[]): IpoState {
   return {
     status: "ready",
     range: 7,
+    hiddenColumns: [],
+    columnWidths: {},
     rows,
     fetchedAt: Date.now(),
     error: null,
@@ -70,5 +79,64 @@ describe("IPO page", () => {
     });
     expect(target.textContent).toContain("7D");
     expect(target.textContent).toContain("1 IPO");
+    expect(target.querySelector(".atlas-ipo__columns")?.textContent).toContain("Since IPO");
+    expect(target.querySelector(".atlas-ipo__row")?.textContent).toContain("+12.50%");
+  });
+
+  it("opens the watchlist context menu from a row", async () => {
+    const current = state([row]);
+    window.atlasIpo = {
+      ready: Promise.resolve(),
+      getState: () => current,
+      subscribe: (listener: (next: IpoState) => void) => {
+        queueMicrotask(() => listener(current));
+        return () => {};
+      },
+      refresh: vi.fn(async () => current),
+      setRange: vi.fn(async () => {}),
+    } as unknown as IpoApi;
+
+    target = document.createElement("div");
+    document.body.append(target);
+    component = mount(Ipo, { target });
+
+    await vi.waitFor(() => {
+      expect(target?.querySelector(".atlas-ipo__row")).not.toBeNull();
+    });
+    target
+      .querySelector<HTMLButtonElement>(".atlas-ipo__row")
+      ?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: 100, clientY: 100 }));
+
+    await vi.waitFor(() => {
+      expect(target?.querySelector(".atlas-watchlist__context")).not.toBeNull();
+    });
+  });
+
+  it("moves row focus with keyboard navigation", async () => {
+    const current = state([row, secondRow]);
+    window.atlasIpo = {
+      ready: Promise.resolve(),
+      getState: () => current,
+      subscribe: (listener: (next: IpoState) => void) => {
+        queueMicrotask(() => listener(current));
+        return () => {};
+      },
+      refresh: vi.fn(async () => current),
+      setRange: vi.fn(async () => {}),
+    } as unknown as IpoApi;
+
+    target = document.createElement("div");
+    document.body.append(target);
+    component = mount(Ipo, { target });
+
+    await vi.waitFor(() => {
+      expect(target?.querySelectorAll(".atlas-ipo__row")).toHaveLength(2);
+    });
+
+    const rows = [...target.querySelectorAll<HTMLButtonElement>(".atlas-ipo__row")];
+    rows[0]?.focus();
+    rows[0]?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+
+    expect(target.ownerDocument.activeElement).toBe(rows[1]);
   });
 });
