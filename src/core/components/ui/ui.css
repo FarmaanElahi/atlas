@@ -247,7 +247,8 @@
 /* Watchlist */
 
 .atlas-page.atlas-watchlist,
-.atlas-page.atlas-chartink {
+.atlas-page.atlas-chartink,
+.atlas-page.atlas-ipo {
   --atlas-watchlist-row-hover: color-mix(in srgb, var(--atlas-fg) 8%, var(--atlas-bg));
   display: flex;
   flex-direction: column;
@@ -256,7 +257,8 @@
 }
 
 [data-atlas-theme="dark"] .atlas-page.atlas-watchlist,
-[data-atlas-theme="dark"] .atlas-page.atlas-chartink {
+[data-atlas-theme="dark"] .atlas-page.atlas-chartink,
+[data-atlas-theme="dark"] .atlas-page.atlas-ipo {
   --atlas-fg: #b8b8b8;
   --atlas-muted: #8c8c8c;
   --atlas-ribbon-empty: #464646;
@@ -265,7 +267,8 @@
 }
 
 [data-atlas-theme="light"] .atlas-page.atlas-watchlist,
-[data-atlas-theme="light"] .atlas-page.atlas-chartink {
+[data-atlas-theme="light"] .atlas-page.atlas-chartink,
+[data-atlas-theme="light"] .atlas-page.atlas-ipo {
   --atlas-fg: #000000;
   --atlas-muted: #707070;
   --atlas-ribbon-empty: #dbdbdb;
@@ -2621,6 +2624,99 @@
   text-align: right;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.atlas-ipo__header {
+  gap: 8px;
+}
+
+.atlas-ipo__title {
+  color: var(--atlas-fg);
+  font: 600 14px/1 var(--atlas-font);
+}
+
+.atlas-ipo__ranges {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.atlas-ipo__range {
+  height: 24px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--atlas-muted);
+  font: 500 9px/1 var(--atlas-font);
+  cursor: pointer;
+}
+
+.atlas-ipo__range:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.atlas-ipo__range:hover:not(:disabled),
+.atlas-ipo__range:focus-visible:not(:disabled) {
+  background: var(--atlas-watchlist-row-hover);
+  color: var(--atlas-fg);
+}
+
+.atlas-ipo__range.is-active {
+  background: color-mix(in srgb, var(--atlas-accent) 18%, transparent);
+  color: var(--atlas-fg);
+}
+
+.atlas-ipo__refresh.is-spinning svg {
+  animation: atlas-earnings-spin 700ms linear infinite;
+}
+
+.atlas-ipo__main {
+  --atlas-watchlist-columns: minmax(0, 1fr) 52px 62px 52px 62px 52px;
+}
+
+.atlas-ipo__columns {
+  padding-right: 6px;
+}
+
+.atlas-ipo__row {
+  height: 32px;
+  padding-right: 6px;
+  padding-left: 20px;
+}
+
+.atlas-ipo__listed {
+  overflow: hidden;
+  color: var(--atlas-muted);
+  font: 500 11px/1 var(--atlas-font);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.atlas-ipo__issue {
+  color: var(--atlas-muted);
+}
+
+.atlas-ipo__footer {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  height: 26px;
+  padding: 0 10px 0 20px;
+  border-top: 1px solid var(--atlas-border);
+  color: var(--atlas-muted);
+  font: 400 11px/1 var(--atlas-font);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .atlas-ipo__refresh.is-spinning svg {
+    animation: none;
+  }
 }
 
 .atlas-chartink__table {

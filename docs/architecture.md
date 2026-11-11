@@ -35,6 +35,7 @@ points to them.
 | Background bridge | Internal v1       | [docs/api/background-bridge.md](api/background-bridge.md) |
 | Earnings          | Internal v1       | [docs/api/earnings.md](api/earnings.md)                   |
 | ChartInk          | Internal v1       | [docs/api/chartink.md](api/chartink.md)                   |
+| IPO               | Internal v1       | [docs/api/ipo.md](api/ipo.md)                             |
 | Halal stocks      | Internal v1       | [docs/api/halal-stocks.md](api/halal-stocks.md)           |
 | Indicators        | Internal v1       | [docs/api/indicators.md](api/indicators.md)               |
 
@@ -50,6 +51,7 @@ Broker page
 │  ├─ WidgetBar API (window.atlasWidgetBar)
 │  ├─ Watchlist API (window.atlasWatchlist)
 │  ├─ ChartInk API (window.atlasChartInk)
+│  ├─ IPO API (window.atlasIpo)
 │  ├─ Halal stocks API (window.atlasHalalStocks)
 │  ├─ Earnings API (window.atlasEarnings)
 │  ├─ Symbols API (window.atlasSymbols)
@@ -61,12 +63,14 @@ Broker page
 ├─ content.js — isolated world, document_start
 │  ├─ page bridge for chrome.storage.sync
 │  ├─ ChartInk bridge → background service worker
+│  ├─ IPO bridge → background service worker
 │  ├─ Halal stocks bridge → background service worker
 │  └─ earnings bridge → background service worker
 │
 ├─ background.js — extension service worker
 │  ├─ background action router
 │  ├─ ChartInk page/process fetcher (stateless)
+│  ├─ IPO scanner fetcher (stateless)
 │  ├─ Halal status fetcher (stateless)
 │  └─ NSE fetch, cache, and refresh alarm
 │
@@ -77,6 +81,7 @@ Broker page
          ├─ Watchlist page
          ├─ Earnings page
          ├─ ChartInk page
+         ├─ IPO page
          └─ Indicators editor
 ```
 
@@ -119,6 +124,8 @@ access and `findWidgetBar()` connect the two.
   [docs/api/earnings.md](api/earnings.md)
 - ChartInk scans, groups, and volatile results:
   [docs/api/chartink.md](api/chartink.md)
+- IPO screener and listing-age window:
+  [docs/api/ipo.md](api/ipo.md)
 - Halal stock status API:
   [docs/api/halal-stocks.md](api/halal-stocks.md)
 - Indicator authoring, storage, and injection contract:
