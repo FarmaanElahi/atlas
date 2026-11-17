@@ -7,6 +7,10 @@ interface QuoteSubscription {
   refs: number;
 }
 
+function finite(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
 /**
  * Shared quote cache and reference-counted datafeed subscriptions.
  *
@@ -17,6 +21,7 @@ interface QuoteSubscription {
 export class QuoteStore {
   private readonly quotes = new SvelteMap<string, QuoteData>();
   private readonly subscriptions = new Map<string, QuoteSubscription>();
+  private readonly lastTradeTimes = new Map<string, number>();
 
   constructor(private readonly api: QuotesApi) {}
 
@@ -28,6 +33,13 @@ export class QuoteStore {
     let subscription = this.subscriptions.get(ticker);
     if (!subscription) {
       const stop = this.api.subscribe(ticker, (quote) => {
+        // Dhan can replay an older tick after a reconnect or re-subscribe.
+        // Drop it by Dhan's own last-trade time. Every displayed field is
+        // stored exactly as the host sent it; nothing is recomputed.
+        const time = finite(quote.v?.ltt);
+        const previousTime = this.lastTradeTimes.get(ticker);
+        if (time !== null && previousTime !== undefined && time < previousTime) return;
+        if (time !== null) this.lastTradeTimes.set(ticker, time);
         this.quotes.set(ticker, quote);
       });
       subscription = { stop, refs: 0 };

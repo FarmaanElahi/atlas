@@ -51,6 +51,27 @@ describe("QuotesApi", () => {
     expect(unsubscribeQuotes).toHaveBeenCalledWith(guid);
   });
 
+  it("ignores a late host callback after unsubscribe", () => {
+    let callback: ((quotes: QuoteData[]) => void) | undefined;
+    const quotes = new QuotesApi(
+      widget({
+        subscribeQuotes: vi.fn(
+          (_symbols: string[], _fastSymbols: string[], listener: (quotes: QuoteData[]) => void) => {
+            callback = listener;
+          },
+        ),
+        unsubscribeQuotes: vi.fn(),
+      }),
+    );
+    const listener = vi.fn();
+
+    const unsubscribe = quotes.subscribe("TICKER", listener);
+    unsubscribe();
+    callback?.([quote("TICKER", 2)]);
+
+    expect(listener).not.toHaveBeenCalled();
+  });
+
   it("uses a separate listener GUID for each subscription", () => {
     const subscribeQuotes = vi.fn();
     const quotes = new QuotesApi(widget({ subscribeQuotes, unsubscribeQuotes: vi.fn() }));

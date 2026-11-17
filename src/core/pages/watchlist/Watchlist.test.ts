@@ -1496,7 +1496,11 @@ describe("Watchlist page", () => {
       expect(subscribe).toHaveBeenCalled();
     });
 
-    emit?.({ s: "ok", n: "T:A", v: { lp: 123.45, ch: -1.2, chp: -0.96 } });
+    emit?.({
+      s: "ok",
+      n: "T:A",
+      v: { lp: 123.45, ch: -1.2, chp: -0.96, prev_close_price: 200 },
+    });
     await tick();
 
     const row = root.querySelector(".atlas-watchlist__row");

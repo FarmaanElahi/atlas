@@ -60,6 +60,9 @@ acquire(ticker: string): () => void;
   cells only for `s === "ok"`; the symbol row remains present.
 - `QuoteStore` is created per `window.atlasQuotes` instance, so a new chart API
   does not reuse cached data from a previous API object.
+- Every stored field is Dhan's value: `lp`, `ch`, and `chp` are not recomputed.
+- A quote whose `v.ltt` (last-trade time in milliseconds) is older than the
+  cached quote's `ltt` is a replayed or out-of-order tick and is ignored.
 
 ## Quote data
 
