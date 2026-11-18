@@ -10,6 +10,7 @@ import {
   CHARTINK_RESPONSE,
   CHARTINK_SCANS_KEY,
   CHARTINK_SHORTCUT_GROUPS_KEY,
+  CHARTINK_SHOW_ONLY_HALAL_KEY,
   chartInkBindingsKey,
 } from "./protocol";
 import type { ChartInkSnapshot, ExternalScan } from "./types";
@@ -151,6 +152,32 @@ describe("ChartInkApi", () => {
 
     expect(api.getScans()).toEqual([savedScan()]);
     expect(api.getActiveScan()).toMatchObject({ id: "scan-1" });
+    api.dispose();
+  });
+
+  it("defaults the halal filter to off and persists changes", async () => {
+    const { storage, values } = createStorage();
+    const api = new ChartInkApi(storage, "tv.dhan.co");
+    await api.ready;
+
+    expect(api.getState().showOnlyHalal).toBe(false);
+
+    await api.setShowOnlyHalal(true);
+    expect(api.getState().showOnlyHalal).toBe(true);
+    expect(values.get(CHARTINK_SHOW_ONLY_HALAL_KEY)).toBe(true);
+
+    await api.setShowOnlyHalal(false);
+    expect(api.getState().showOnlyHalal).toBe(false);
+    expect(values.get(CHARTINK_SHOW_ONLY_HALAL_KEY)).toBe(false);
+    api.dispose();
+  });
+
+  it("loads a persisted halal filter", async () => {
+    const { storage } = createStorage({ [CHARTINK_SHOW_ONLY_HALAL_KEY]: true });
+    const api = new ChartInkApi(storage, "tv.dhan.co");
+    await api.ready;
+
+    expect(api.getState().showOnlyHalal).toBe(true);
     api.dispose();
   });
 

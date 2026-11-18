@@ -9,6 +9,8 @@
     updatedAt: number | null;
     columns: ScanColumn[];
     hiddenColumns: string[];
+    showOnlyHalal: boolean;
+    onToggleHalal: (value: boolean) => void;
     onSelectScan: (id: string) => void;
     onAddScan: () => void;
     onRefresh: () => void;
@@ -25,6 +27,8 @@
     updatedAt,
     columns,
     hiddenColumns,
+    showOnlyHalal,
+    onToggleHalal,
     onSelectScan,
     onAddScan,
     onRefresh,
@@ -319,6 +323,29 @@
               Delete scan…
             </button>
           {/if}
+
+          <div class="atlas-watchlist__menu-divider"></div>
+          <button
+            class="atlas-watchlist__menu-item atlas-watchlist__overflow-item"
+            type="button"
+            role="menuitemcheckbox"
+            aria-checked={showOnlyHalal}
+            onclick={() => onToggleHalal(!showOnlyHalal)}
+          >
+            <span>Show only halal</span>
+            {#if showOnlyHalal}
+              <svg class="atlas-watchlist__check" viewBox="0 0 12 12" aria-hidden="true">
+                <path
+                  d="M2.5 6.5 5 9l4.5-6"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                ></path>
+              </svg>
+            {/if}
+          </button>
 
           {#if columns.length}
             <div class="atlas-watchlist__menu-divider"></div>

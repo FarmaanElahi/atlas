@@ -19,6 +19,7 @@
   import ChartInkHeader from "./ChartInkHeader.svelte";
   import ChartInkShortcutGroups from "./ChartInkShortcutGroups.svelte";
   import ChartInkTable from "./ChartInkTable.svelte";
+  import { filterHalalRows } from "./filter";
   import { sortScanRows, type ChartInkSortState } from "./sort";
 
   function emptyState(): ChartInkState {
@@ -30,6 +31,7 @@
       rows: [],
       updatedAt: null,
       error: null,
+      showOnlyHalal: false,
     };
   }
 
@@ -64,6 +66,7 @@
   );
   let rows = $derived(sortScanRows(viewState.rows, sort));
   let halalStatuses = $state<Record<string, HalalStockResult>>({});
+  let halalPending = $state<ReadonlySet<string>>(new Set());
   let earningsEvents = $state<EarningsEvent[]>([]);
   let halalSymbolsKey = $derived.by(() => {
     const unique: Record<string, true> = {};
@@ -78,22 +81,29 @@
     const api = window.atlasHalalStocks;
     if (!api) {
       halalStatuses = {};
+      halalPending = new Set();
       return;
     }
     if (!key) {
       halalStatuses = {};
+      halalPending = new Set();
       return;
     }
 
+    const symbols = key.split("\0");
+    halalPending = new Set(symbols);
     let active = true;
     void api
-      .check(key.split("\0"))
+      .check(symbols)
       .then((results) => {
         if (!active) return;
         halalStatuses = Object.fromEntries(results.map((result) => [result.symbol, result]));
+        halalPending = new Set();
       })
       .catch((error: unknown) => {
-        if (active) console.warn("[atlas:halal] screener status lookup failed", error);
+        if (!active) return;
+        console.warn("[atlas:halal] screener status lookup failed", error);
+        halalPending = new Set();
       });
 
     return () => {
@@ -119,6 +129,19 @@
   });
 
   let errorWithRows = $derived(!!viewState.error && viewState.rows.length > 0);
+  let visibleRows = $derived(
+    filterHalalRows(rows, halalStatuses, halalPending, viewState.showOnlyHalal),
+  );
+  let rowCountLabel = $derived.by(() => {
+    const shown = visibleRows.length;
+    const total = rows.length;
+    if (viewState.showOnlyHalal && shown !== total) {
+      return `${shown.toLocaleString("en-IN")} of ${total.toLocaleString("en-IN")} ${
+        total === 1 ? "stock" : "stocks"
+      }`;
+    }
+    return `${shown.toLocaleString("en-IN")} ${shown === 1 ? "stock" : "stocks"}`;
+  });
 
   $effect(() => {
     const active = !!viewState.activeScanId;
@@ -330,6 +353,16 @@
     await api()?.setColumnVisibility(key, visible);
   }
 
+  async function toggleHalal(value: boolean): Promise<void> {
+    const chartInk = api();
+    if (!chartInk) return;
+    try {
+      await chartInk.setShowOnlyHalal(value);
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Could not save the halal filter.");
+    }
+  }
+
   async function openGroups(): Promise<void> {
     const chartInk = api();
     if (!chartInk) return;
@@ -480,7 +513,9 @@
     onRename={() => (renameOpen = true)}
     onDelete={() => (deleteOpen = true)}
     onToggleColumn={(key, visible) => void toggleColumn(key, visible)}
+    onToggleHalal={(value) => void toggleHalal(value)}
     onOpenGroups={() => void openGroups()}
+    showOnlyHalal={viewState.showOnlyHalal}
   />
 
   {#if errorWithRows}
@@ -494,13 +529,16 @@
     status={viewState.status}
     error={viewState.error}
     columns={visibleColumns}
-    {rows}
+    rows={visibleRows}
     {sort}
     {halalStatuses}
     {earningsDates}
     selected={activePlatform}
     hasActiveScan={!!activeScan}
     columnWidths={activeScan?.columnWidths ?? {}}
+    emptyLabel={viewState.showOnlyHalal && viewState.rows.length > 0
+      ? "No halal stocks in this scan."
+      : "No matches in this scan."}
     {onSort}
     onSelect={(row) => void selectRow(row)}
     onRetry={() => void refresh()}
@@ -510,9 +548,7 @@
   {#if activeScan}
     <footer class="atlas-chartink__footer">
       <span>
-        {viewState.status === "loading" && rows.length === 0
-          ? "Scanning…"
-          : `${rows.length.toLocaleString("en-IN")} ${rows.length === 1 ? "stock" : "stocks"}`}
+        {viewState.status === "loading" && visibleRows.length === 0 ? "Scanning…" : rowCountLabel}
       </span>
       <span class="atlas-chartink__refresh-count">
         {#if viewState.status === "loading"}

@@ -6,6 +6,7 @@ import {
   CHARTINK_RESPONSE,
   CHARTINK_RPC_TIMEOUT_MS,
   CHARTINK_SCANS_KEY,
+  CHARTINK_SHOW_ONLY_HALAL_KEY,
   CHARTINK_SHORTCUT_GROUPS_KEY,
   chartInkBindingsKey,
 } from "./protocol";
@@ -29,6 +30,7 @@ function emptyState(): ChartInkState {
     rows: [],
     updatedAt: null,
     error: null,
+    showOnlyHalal: false,
   };
 }
 
@@ -366,6 +368,15 @@ export class ChartInkApi {
     this.emit();
   }
 
+  async setShowOnlyHalal(value: boolean): Promise<void> {
+    await this.ready;
+    if (this.state.showOnlyHalal === value) return;
+
+    this.state = { ...this.state, showOnlyHalal: value };
+    await this.storage.set(CHARTINK_SHOW_ONLY_HALAL_KEY, value);
+    this.emit();
+  }
+
   async setColumnWidths(widths: Record<string, number>): Promise<void> {
     await this.ready;
     const active = this.getActiveScan();
@@ -502,12 +513,14 @@ export class ChartInkApi {
 
   private async load(): Promise<void> {
     try {
-      const [scansValue, activeValue, groupsValue, bindingsValue] = await Promise.all([
-        this.storage.get<unknown>(CHARTINK_SCANS_KEY),
-        this.storage.get<unknown>(CHARTINK_ACTIVE_SCAN_KEY),
-        this.storage.get<unknown>(CHARTINK_SHORTCUT_GROUPS_KEY),
-        this.storage.get<unknown>(chartInkBindingsKey(this.host)),
-      ]);
+      const [scansValue, activeValue, groupsValue, bindingsValue, showOnlyHalalValue] =
+        await Promise.all([
+          this.storage.get<unknown>(CHARTINK_SCANS_KEY),
+          this.storage.get<unknown>(CHARTINK_ACTIVE_SCAN_KEY),
+          this.storage.get<unknown>(CHARTINK_SHORTCUT_GROUPS_KEY),
+          this.storage.get<unknown>(chartInkBindingsKey(this.host)),
+          this.storage.get<unknown>(CHARTINK_SHOW_ONLY_HALAL_KEY),
+        ]);
 
       const scans = normalizeScans(scansValue);
       this.groups = normalizeGroups(groupsValue);
@@ -516,6 +529,7 @@ export class ChartInkApi {
         ...this.state,
         scans,
         activeScanId: activeIdFrom(activeValue, scans),
+        showOnlyHalal: showOnlyHalalValue === true,
       };
       this.emit();
     } catch (error) {
