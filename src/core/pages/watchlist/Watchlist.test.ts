@@ -1496,7 +1496,7 @@ describe("Watchlist page", () => {
       expect(subscribe).toHaveBeenCalled();
     });
 
-    emit?.({ s: "ok", n: "T:A", v: { lp: 123.45, ch: -1.2, chp: -0.96 } });
+    emit?.({ s: "ok", n: "T:A", v: { lp: 123.45, ch: -1.2, chp: -0.96, ltt: 1_000 } });
     await tick();
 
     const row = root.querySelector(".atlas-watchlist__row");
@@ -1535,7 +1535,7 @@ describe("Watchlist page", () => {
     emit?.({
       s: "ok",
       n: "T:A",
-      v: { lp: 300, high_price: 0, low_price: 0, volume: 10_000_000 },
+      v: { lp: 300, high_price: 0, low_price: 0, volume: 10_000_000, ltt: 1_000 },
     });
     await vi.waitFor(() => {
       expect(root.querySelector(".atlas-watchlist__row")?.textContent).toContain("310.0");

@@ -60,6 +60,10 @@ acquire(ticker: string): () => void;
   cells only for `s === "ok"`; the symbol row remains present.
 - `QuoteStore` is created per `window.atlasQuotes` instance, so a new chart API
   does not reuse cached data from a previous API object.
+- A quote is stored only when its `v.ltt` is greater than the last stored
+  `ltt` for that ticker. Older and equal timestamps are ignored.
+- A quote without `v.ltt` is discarded. The host's `getQuotes` snapshot has no
+  `ltt`, so it never replaces a live quote.
 
 ## Quote data
 
