@@ -18,6 +18,7 @@
     selected: PlatformSymbol | null;
     hasActiveScan: boolean;
     columnWidths: Record<string, number>;
+    emptyLabel: string;
     onSort: (key: string) => void;
     onSelect: (row: ScanRow) => void;
     onRetry: () => void;
@@ -35,6 +36,7 @@
     selected,
     hasActiveScan,
     columnWidths,
+    emptyLabel,
     onSort,
     onSelect,
     onRetry,
@@ -286,7 +288,7 @@
 
         <div class="atlas-chartink__rows" role="rowgroup">
           {#if rows.length === 0}
-            <div class="atlas-chartink__state">No matches in this scan.</div>
+            <div class="atlas-chartink__state">{emptyLabel}</div>
           {:else}
             {#each rows as row (row.key)}
               <div class="atlas-chartink__row-wrap" class:is-selected={isSelected(row)}>

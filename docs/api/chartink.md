@@ -59,6 +59,7 @@ interface ChartInkState {
   rows: ScanRow[];
   updatedAt: number | null;
   error: string | null;
+  showOnlyHalal: boolean;
 }
 
 interface ShortcutGroup {
@@ -87,6 +88,7 @@ class ChartInkApi {
   refresh(): Promise<ChartInkState>;
   setColumnVisibility(key: string, visible: boolean): Promise<void>;
   setColumnWidths(widths: Record<string, number>): Promise<void>;
+  setShowOnlyHalal(value: boolean): Promise<void>;
 
   saveShortcutConfiguration(groups: ShortcutGroup[], bindings: ShortcutBindings): Promise<void>;
   toggleShortcut(key: number, hostSymbol: string): Promise<ShortcutToggleResult>;
@@ -107,6 +109,7 @@ new ChartInk snapshot.
 | `atlas.chartink.v1.activeScan`              | global | Active scan record id                      |
 | `atlas.chartink.v1.shortcutGroups`          | global | Shortcut group ids and their number keys   |
 | `atlas.chartink.v1.shortcutBindings.<host>` | host   | Number key → host watchlist id             |
+| `atlas.chartink.v1.showOnlyHalal`           | global | Halal result filter on/off                 |
 
 Scan definitions and scan results are never stored. `ChartInkState` holds the
 last snapshot in memory only, and a page reload starts with no rows until the
@@ -181,6 +184,20 @@ watchlists and other page types are out of scope for v1.
   after a failure and resumes after a successful manual retry. Auth failures
   surface “Open ChartInk and sign in, then retry.”
 - A request already in flight is not duplicated by the refresh timer.
+
+## Halal filter
+
+“Show only halal” lives in the ChartInk overflow menu. It is off by default,
+stored globally, and applied to the current ChartInk snapshot in the page. The
+ChartInk query itself is unchanged.
+
+- Confirmed non-halal rows are hidden.
+- Halal and unverified rows are shown.
+- Rows without an NSE symbol are shown because they cannot be checked.
+- Rows whose lookup is still running are hidden until the result arrives.
+- If the lookup finishes without a result, the row is shown.
+- While rows are hidden, the footer reads “X of Y stocks”.
+- Turning the filter off restores every row.
 
 ## Shortcut groups
 

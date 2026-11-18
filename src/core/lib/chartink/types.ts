@@ -54,6 +54,8 @@ export interface ChartInkState {
   rows: ScanRow[];
   updatedAt: number | null;
   error: string | null;
+  /** Hide confirmed non-halal rows; persisted as a ChartInk setting. */
+  showOnlyHalal: boolean;
 }
 
 /** A global grouping of number keys. Keys map to watchlists per host. */
