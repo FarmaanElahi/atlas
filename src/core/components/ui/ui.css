@@ -4300,3 +4300,61 @@
 .atlas-journal__symbol-button:hover .atlas-journal__symbol {
   color: var(--atlas-accent);
 }
+
+.atlas-journal__bulk {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--atlas-border);
+  background: var(--atlas-panel);
+}
+
+.atlas-journal__bulk-count {
+  flex: 1 1 auto;
+  color: var(--atlas-muted);
+  font-size: 10.5px;
+}
+
+.atlas-journal__bulk-action {
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--atlas-border);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--atlas-fg);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.atlas-journal__bulk-action:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.atlas-journal__select {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--atlas-muted);
+  font-size: 10.5px;
+  cursor: pointer;
+}
+
+.atlas-journal__split-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.atlas-journal__split-row {
+  display: grid;
+  grid-template-columns: 16px 34px 1fr;
+  gap: 6px;
+  align-items: center;
+  font-size: 11px;
+  color: var(--atlas-fg);
+  cursor: pointer;
+}

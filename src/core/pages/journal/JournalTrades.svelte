@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { SvelteMap } from "svelte/reactivity";
+  import { SvelteMap, SvelteSet } from "svelte/reactivity";
   import type { Trade, TradePage, TradeSummary } from "@atlas/core/lib/journal/trade";
   import { entryFills, exitFills } from "@atlas/core/lib/journal/trade";
   import { columnsFor, sideLabel, type JournalColumnId, type JournalLayout } from "./columns";
@@ -21,9 +21,55 @@
     onSort: (column: JournalColumnId) => void;
     onNew: () => void;
     onEdit: (trade: Trade) => void;
+    onReload: () => Promise<void>;
   }
 
-  let { page, layout, busy, sortColumn, sortDescending, onSort, onNew, onEdit }: Props = $props();
+  let { page, layout, busy, sortColumn, sortDescending, onSort, onNew, onEdit, onReload }: Props =
+    $props();
+
+  const selected = new SvelteSet<string>();
+  let splitOpen = $state(false);
+  const splitFills = new SvelteSet<string>();
+  let working = $state(false);
+
+  const selectedTrades = $derived(page.trades.filter((summary) => selected.has(summary.trade.id)));
+
+  async function merge(): Promise<void> {
+    const api = window.atlasJournal;
+    if (!api || selected.size < 2) return;
+
+    working = true;
+    try {
+      await api.mergeTrades([...selected]);
+      selected.clear();
+      await onReload();
+    } finally {
+      working = false;
+    }
+  }
+
+  function openSplit(): void {
+    const [only] = selectedTrades;
+    if (!only) return;
+    splitFills.clear();
+    splitOpen = true;
+  }
+
+  async function confirmSplit(): Promise<void> {
+    const api = window.atlasJournal;
+    const [only] = selectedTrades;
+    if (!api || !only || splitFills.size === 0) return;
+
+    working = true;
+    try {
+      await api.splitTrade(only.trade.id, [...splitFills]);
+      selected.clear();
+      splitOpen = false;
+      await onReload();
+    } finally {
+      working = false;
+    }
+  }
 
   const columns = $derived(columnsFor(layout));
   let expandedKey = $state<string | null>(null);
@@ -70,6 +116,31 @@
     expandedKey = expandedKey === summary.trade.id ? null : summary.trade.id;
   }
 </script>
+
+{#if selected.size > 0}
+  <div class="atlas-journal__bulk">
+    <span class="atlas-journal__bulk-count">{selected.size} selected</span>
+    <button
+      class="atlas-journal__bulk-action"
+      type="button"
+      disabled={working || selected.size < 2}
+      onclick={() => void merge()}
+    >
+      Merge
+    </button>
+    <button
+      class="atlas-journal__bulk-action"
+      type="button"
+      disabled={working || selected.size !== 1}
+      onclick={openSplit}
+    >
+      Split
+    </button>
+    <button class="atlas-journal__link" type="button" onclick={() => selected.clear()}>
+      Clear
+    </button>
+  </div>
+{/if}
 
 <div
   class="atlas-journal__table"
@@ -257,6 +328,20 @@
               </span>
             {/if}
 
+            {#if summary.trade.source === "imported"}
+              <label class="atlas-journal__select">
+                <input
+                  type="checkbox"
+                  checked={selected.has(summary.trade.id)}
+                  onchange={(event) => {
+                    if (event.currentTarget.checked) selected.add(summary.trade.id);
+                    else selected.delete(summary.trade.id);
+                  }}
+                />
+                <span>Select for merge or split</span>
+              </label>
+            {/if}
+
             <div class="atlas-journal__details-actions">
               {#if summary.rMultiple !== null}
                 <span class="atlas-journal__details-muted">{summary.rMultiple}R</span>
@@ -274,4 +359,52 @@
       {/each}
     {/if}
   </div>
+
+  {#if splitOpen}
+    <div class="atlas-journal__overlay" role="presentation">
+      <div class="atlas-journal__dialog" role="dialog" aria-modal="true">
+        <header class="atlas-journal__dialog-head">
+          <h2 class="atlas-journal__dialog-title">Split trade</h2>
+          <button
+            class="atlas-journal__dialog-close"
+            type="button"
+            aria-label="Close"
+            onclick={() => (splitOpen = false)}>×</button
+          >
+        </header>
+        <div class="atlas-journal__dialog-body">
+          <p class="atlas-journal__dialog-note">Choose the fills that move into a new trade.</p>
+          <div class="atlas-journal__split-list">
+            {#each selectedTrades[0]?.trade.fills ?? [] as fill (fill.id)}
+              <label class="atlas-journal__split-row">
+                <input
+                  type="checkbox"
+                  checked={splitFills.has(fill.id)}
+                  onchange={(event) => {
+                    if (event.currentTarget.checked) splitFills.add(fill.id);
+                    else splitFills.delete(fill.id);
+                  }}
+                />
+                <span>{fill.side === "buy" ? "Buy" : "Sell"}</span>
+                <span>{fill.quantity} × {fill.price}</span>
+              </label>
+            {/each}
+          </div>
+          <div class="atlas-journal__dialog-actions">
+            <button class="atlas-journal__link" type="button" onclick={() => (splitOpen = false)}>
+              Cancel
+            </button>
+            <button
+              class="atlas-journal__primary"
+              type="button"
+              disabled={working || splitFills.size === 0}
+              onclick={() => void confirmSplit()}
+            >
+              Split
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  {/if}
 </div>

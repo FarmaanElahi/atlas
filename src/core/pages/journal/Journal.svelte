@@ -461,6 +461,7 @@
       onSort={sortBy}
       onNew={openNew}
       onEdit={openEdit}
+      onReload={refresh}
     />
   {:else}
     <JournalExecutions onChanged={() => void refresh()} onImport={() => (importOpen = true)} />
