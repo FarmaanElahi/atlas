@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { SvelteMap } from "svelte/reactivity";
   import type { Trade, TradePage, TradeSummary } from "@atlas/core/lib/journal/trade";
   import { entryFills, exitFills } from "@atlas/core/lib/journal/trade";
   import { columnsFor, sideLabel, type JournalColumnId, type JournalLayout } from "./columns";
@@ -26,6 +27,44 @@
 
   const columns = $derived(columnsFor(layout));
   let expandedKey = $state<string | null>(null);
+
+  const logos = new SvelteMap<string, string | null>();
+  const pending: Record<string, true> = {};
+  let failedLogos = $state<string[]>([]);
+
+  function symbolKey(trade: Trade): string {
+    return `${trade.symbol.exchange}:${trade.symbol.tradingSymbol}`;
+  }
+
+  // Resolve each visible symbol once; failures are cached as null so a row
+  // does not retry on every render.
+  $effect(() => {
+    const symbols = window.atlasSymbols;
+    if (!symbols) return;
+
+    for (const summary of page.trades) {
+      const key = symbolKey(summary.trade);
+      if (logos.has(key) || pending[key]) continue;
+
+      pending[key] = true;
+      void symbols
+        .resolve(key)
+        .then((info) => logos.set(key, info?.logo_urls?.[0] ?? null))
+        .catch(() => logos.set(key, null))
+        .finally(() => delete pending[key]);
+    }
+  });
+
+  function logoFor(trade: Trade): string | null {
+    const key = symbolKey(trade);
+    const logo = logos.get(key) ?? null;
+    return failedLogos.includes(key) ? null : logo;
+  }
+
+  function markLogoFailed(trade: Trade): void {
+    const key = symbolKey(trade);
+    if (!failedLogos.includes(key)) failedLogos = [...failedLogos, key];
+  }
 
   function toggle(summary: TradeSummary): void {
     expandedKey = expandedKey === summary.trade.id ? null : summary.trade.id;
@@ -69,25 +108,33 @@
       </div>
     {:else}
       {#each page.trades as summary (summary.trade.id)}
-        <div class="atlas-journal__row" role="row">
+        <div
+          class="atlas-journal__row is-clickable"
+          role="row"
+          tabindex="0"
+          onclick={() => toggle(summary)}
+          onkeydown={(event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              toggle(summary);
+            }
+          }}
+        >
           <span class="atlas-journal__cell atlas-journal__cell--symbol">
-            <button
-              class="atlas-journal__symbol-toggle"
-              type="button"
-              aria-expanded={expandedKey === summary.trade.id}
-              title="Show entries and exits"
-              onclick={() => toggle(summary)}
-            >
-              <span
-                class="atlas-journal__chevron"
-                data-open={expandedKey === summary.trade.id}
-                aria-hidden="true">›</span
-              >
-              <span class="atlas-journal__symbol">{summary.trade.symbol.tradingSymbol}</span>
-            </button>
-            {#if layout === "full"}
-              <span class="atlas-journal__symbol-exchange">{summary.trade.symbol.exchange}</span>
+            {#if logoFor(summary.trade)}
+              <img
+                class="atlas-watchlist__logo"
+                src={logoFor(summary.trade)}
+                alt=""
+                loading="lazy"
+                onerror={() => markLogoFailed(summary.trade)}
+              />
+            {:else}
+              <span class="atlas-watchlist__monogram" aria-hidden="true">
+                {summary.trade.symbol.tradingSymbol.charAt(0).toUpperCase()}
+              </span>
             {/if}
+            <span class="atlas-journal__symbol">{summary.trade.symbol.tradingSymbol}</span>
           </span>
 
           {#if layout !== "tiny"}

@@ -4108,3 +4108,11 @@
   color: var(--atlas-fg);
   transform: rotate(90deg);
 }
+.atlas-journal__row.is-clickable {
+  cursor: pointer;
+}
+
+.atlas-journal__row.is-clickable:focus-visible {
+  outline: 1px solid var(--atlas-accent);
+  outline-offset: -1px;
+}
