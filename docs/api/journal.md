@@ -277,6 +277,12 @@ tab, and are deliberately **unlinked** from trades.
 Keeping the two apart is the point: the journal primitive must be usable, and
 correct, with no broker data at all.
 
+### Derived, never stored
+
+Imported trades are a projection over executions. `listTrades` runs it on every
+call, at the journal's policy, and appends manual trades. Only journals, manual
+trades, and grouping overrides are persisted.
+
 ### Grouping fills into trades
 
 An import can be turned into trades in one step. Fills are **aggregated by order

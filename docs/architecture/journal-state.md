@@ -1,6 +1,6 @@
 # Journal architecture
 
-Status: **proposed** — supersedes the previous version of this document.
+Status: **canonical** — implemented in `feat/journal-ledger`.
 
 This document states what the journal is, what is stored, what is derived, and
 how the parts fit. Code follows this document; where they disagree, the document
@@ -196,8 +196,10 @@ One widget-bar page, **Journal**.
 
 - Header: journal switcher, policy selector, add-trade icon, overflow (new journal,
   import tradebook).
-- **Trades** — totals, table, row expansion into entry/exit fills. A manual trade
-  opens in the editor; an imported trade is read-only apart from merge and split.
+- **Trades** — period strip (1W, 1M, 3M, 6M, 1Y, YTD, All), realised and
+  unrealised totals, table, row expansion into entry/exit fills. A manual trade
+  opens in the editor; an imported trade is read-only apart from merge and split,
+  which live behind an overflow toggle so row checkboxes stay hidden by default.
 - **Executions** — the separate import path: fills by account, import history,
   clear account.
 - Empty states invite the action they need: add a trade, or import a tradebook.
@@ -236,21 +238,31 @@ Today the ledger stores imported trades. They are deleted on first run of the ne
 version: imported trades are derived from executions, and the fills are still in
 the execution ledger. Manual trades and overrides are kept.
 
+## Implemented
+
+- Journals with a policy; policy selector in the header, re-derived on read.
+- Derived trades from executions via order aggregation and matched lots.
+- Manual trades stored and editable, never merged or split.
+- Overrides for merge and split, persisted and keyed by execution ids.
+- Realised and unrealised totals, with live marks from the host quote feed.
+- Period filtering over openedAt, persisted with the page settings.
+- Selection mode in the overflow, off by default.
+
 ## Out of scope
 
 Chart markers, linking a manual trade to fills, playbook and attachments,
 multi-journal UI beyond the switcher, broker logins, non-CSV adapters, unrealised
 P&L, instrument metadata.
 
-## Open decision
+## Decided
 
 **What is one trade when exits are partial?**
 
-- **Flat-to-flat** (current): a trade runs until entries equal exits. Policy then
-  affects only open trades. A closed trade's total is policy-independent.
-- **One trade per exit**: each exit closes the lots it consumed as its own trade.
-  Policy affects every trade, and a scale-out becomes several trades that merge
-  can recombine.
+- **Flat-to-flat** (chosen): a trade runs until entries equal exits. The policy
+  affects the open portion, not the closed total. A closed trade's realised P&L is
+  policy-independent, which is arithmetic, not a limitation.
+- **One trade per exit** was rejected: it fragments a scale-out and makes merge
+  mandatory rather than corrective.
 
 The second is the only shape where choosing FIFO or LIFO visibly changes a closed
 trade's P&L, which is what most journals show. It also makes merge the normal way
