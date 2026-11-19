@@ -4250,3 +4250,53 @@
   right: 0;
   left: auto;
 }
+
+.atlas-journal__symbol-pick {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid var(--atlas-border);
+  border-radius: 3px;
+  background: var(--atlas-panel);
+  color: var(--atlas-fg);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.atlas-journal__symbol-pick-value {
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.atlas-journal__symbol-pick-exchange {
+  flex: 0 0 auto;
+  color: var(--atlas-muted);
+  font-size: 10px;
+}
+
+.atlas-journal__symbol-button {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.atlas-journal__symbol-button:hover .atlas-journal__symbol {
+  color: var(--atlas-accent);
+}

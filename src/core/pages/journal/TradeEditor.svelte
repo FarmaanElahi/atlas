@@ -11,6 +11,7 @@
     type TradeFill,
     type TradeInput,
   } from "@atlas/core/lib/journal/trade";
+  import SymbolSearchDialog from "@atlas/core/components/symbol-search/SymbolSearchDialog.svelte";
   import { fromIstInputValue, toIstInputValue } from "./format";
 
   interface Props {
@@ -27,36 +28,10 @@
   let error = $state<string | null>(null);
   let confirmDelete = $state(false);
 
-  let symbolQuery = $state(untrack(() => (trade ? trade.symbol.tradingSymbol : "")));
-  let results = $state<SearchSymbolResultItem[]>([]);
-  let searchTimer: ReturnType<typeof setTimeout> | undefined;
-  let searchSequence = 0;
+  let picking = $state(false);
 
   const api = () => window.atlasJournal;
   const warning = $derived(stopSideWarning(draft));
-
-  let failedLogos = $state<string[]>([]);
-
-  function resultName(item: SearchSymbolResultItem): string {
-    return item.name ?? item.full_name ?? item.symbol;
-  }
-
-  function resultTicker(item: SearchSymbolResultItem): string {
-    return (item.symbol ?? "").replace(/[-.](EQ|BE|SM|ST|BZ)$/i, "");
-  }
-
-  function resultLogo(item: SearchSymbolResultItem): string | null {
-    return item.logo_urls?.[0] ?? null;
-  }
-
-  function resultKey(item: SearchSymbolResultItem): string {
-    return `${item.exchange ?? ""}:${item.symbol ?? ""}`;
-  }
-
-  function markLogoFailed(item: SearchSymbolResultItem): void {
-    const key = resultKey(item);
-    if (!failedLogos.includes(key)) failedLogos = [...failedLogos, key];
-  }
   const editing = $derived(trade !== null);
 
   function toDraft(source: Trade | null): TradeInput {
@@ -85,46 +60,21 @@
 
   onMount(() => {
     const onKeydown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      // The picker handles its own Escape.
+      if (event.key === "Escape" && !picking) onClose();
     };
     window.addEventListener("keydown", onKeydown);
-    return () => {
-      window.removeEventListener("keydown", onKeydown);
-      if (searchTimer) clearTimeout(searchTimer);
-    };
+
+    if (!trade) picking = true;
+
+    return () => window.removeEventListener("keydown", onKeydown);
   });
-
-  function onSymbolInput(value: string): void {
-    symbolQuery = value;
-    draft = { ...draft, symbol: { ...draft.symbol, tradingSymbol: value.toUpperCase() } };
-
-    if (searchTimer) clearTimeout(searchTimer);
-    const query = value.trim();
-    if (query.length < 2) {
-      results = [];
-      return;
-    }
-
-    // Short debounce so typing does not issue one host search per keystroke.
-    searchTimer = setTimeout(() => {
-      const sequence = ++searchSequence;
-      void window.atlasSymbols
-        ?.search(query)
-        .then((items) => {
-          if (sequence === searchSequence) results = items.slice(0, 6);
-        })
-        .catch(() => {
-          if (sequence === searchSequence) results = [];
-        });
-    }, 220);
-  }
 
   function pickSymbol(item: SearchSymbolResultItem): void {
     const exchange = item.exchange || draft.symbol.exchange;
     const tradingSymbol = (item.symbol || "").replace(/[-.](EQ|BE|SM|ST|BZ)$/i, "");
     draft = { ...draft, symbol: { exchange: exchange.toUpperCase(), tradingSymbol } };
-    symbolQuery = tradingSymbol;
-    results = [];
+    picking = false;
   }
 
   function setDirection(direction: Direction): void {
@@ -227,46 +177,14 @@
     </header>
 
     <div class="atlas-journal__dialog-body">
-      <div class="atlas-journal__field atlas-journal__field--symbol">
+      <div class="atlas-journal__field">
         <span class="atlas-journal__field-label">Symbol</span>
-        <div class="atlas-journal__symbol-field">
-          <input
-            class="atlas-journal__input"
-            type="text"
-            placeholder="Search symbol"
-            spellcheck="false"
-            autocomplete="off"
-            value={symbolQuery}
-            oninput={(event) => onSymbolInput(event.currentTarget.value)}
-          />
-          <span class="atlas-journal__exchange">{draft.symbol.exchange}</span>
-        </div>
-        {#if results.length > 0}
-          <div class="atlas-journal__results">
-            {#each results as item (item.symbol + item.exchange)}
-              <button class="atlas-journal__result" type="button" onclick={() => pickSymbol(item)}>
-                <span class="atlas-journal__result-avatar">
-                  {#if resultLogo(item) && !failedLogos.includes(resultKey(item))}
-                    <img
-                      src={resultLogo(item)}
-                      alt=""
-                      loading="lazy"
-                      onerror={() => markLogoFailed(item)}
-                    />
-                  {:else}
-                    <span aria-hidden="true">{resultName(item).charAt(0).toUpperCase()}</span>
-                  {/if}
-                </span>
-                <span class="atlas-journal__result-text">
-                  <span class="atlas-journal__result-name">{resultName(item)}</span>
-                  <span class="atlas-journal__result-meta">
-                    {resultTicker(item)}{item.exchange ? ` · ${item.exchange}` : ""}
-                  </span>
-                </span>
-              </button>
-            {/each}
-          </div>
-        {/if}
+        <button class="atlas-journal__symbol-pick" type="button" onclick={() => (picking = true)}>
+          <span class="atlas-journal__symbol-pick-value">
+            {draft.symbol.tradingSymbol || "Search symbol"}
+          </span>
+          <span class="atlas-journal__symbol-pick-exchange">{draft.symbol.exchange}</span>
+        </button>
       </div>
 
       <div class="atlas-journal__field">
@@ -451,4 +369,12 @@
       </div>
     </div>
   </div>
+
+  {#if picking}
+    <SymbolSearchDialog
+      title="Search symbol"
+      onPick={pickSymbol}
+      onClose={() => (picking = false)}
+    />
+  {/if}
 </div>

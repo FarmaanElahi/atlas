@@ -134,7 +134,17 @@
                 {summary.trade.symbol.tradingSymbol.charAt(0).toUpperCase()}
               </span>
             {/if}
-            <span class="atlas-journal__symbol">{summary.trade.symbol.tradingSymbol}</span>
+            <button
+              class="atlas-journal__symbol-button"
+              type="button"
+              title="Open trade"
+              onclick={(event) => {
+                event.stopPropagation();
+                onEdit(summary.trade);
+              }}
+            >
+              <span class="atlas-journal__symbol">{summary.trade.symbol.tradingSymbol}</span>
+            </button>
           </span>
 
           {#if layout !== "tiny"}
