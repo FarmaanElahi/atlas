@@ -418,6 +418,18 @@
             >
               Import tradebook
             </button>
+            <button
+              class="atlas-watchlist__menu-item atlas-watchlist__overflow-item"
+              type="button"
+              role="menuitemcheckbox"
+              aria-checked={settings.selectMode}
+              onclick={() => {
+                settings = { ...settings, selectMode: !settings.selectMode };
+                void persist();
+              }}
+            >
+              {settings.selectMode ? "✓ " : ""}Select trades
+            </button>
           </div>
         {/if}
       </div>
@@ -515,6 +527,7 @@
       {busy}
       sortColumn={settings.sortColumn}
       sortDescending={settings.sortDescending}
+      selectable={settings.selectMode}
       onSort={sortBy}
       onNew={openNew}
       onEdit={openEdit}

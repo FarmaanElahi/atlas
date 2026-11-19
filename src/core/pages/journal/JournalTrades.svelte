@@ -22,12 +22,27 @@
     onNew: () => void;
     onEdit: (trade: Trade) => void;
     onReload: () => Promise<void>;
+    selectable: boolean;
   }
 
-  let { page, layout, busy, sortColumn, sortDescending, onSort, onNew, onEdit, onReload }: Props =
-    $props();
+  let {
+    page,
+    layout,
+    busy,
+    sortColumn,
+    sortDescending,
+    onSort,
+    onNew,
+    onEdit,
+    onReload,
+    selectable,
+  }: Props = $props();
 
   const selected = new SvelteSet<string>();
+
+  $effect(() => {
+    if (!selectable) selected.clear();
+  });
   let splitOpen = $state(false);
   const splitFills = new SvelteSet<string>();
   let working = $state(false);
@@ -209,7 +224,7 @@
           }}
         >
           <span class="atlas-journal__cell atlas-journal__cell--symbol">
-            {#if summary.trade.source === "imported"}
+            {#if selectable && summary.trade.source === "imported"}
               <input
                 class="atlas-journal__row-check"
                 type="checkbox"

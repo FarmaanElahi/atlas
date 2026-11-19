@@ -15,6 +15,8 @@ export interface JournalSettings {
   symbolFilter: string;
   tab: JournalTab;
   period: JournalPeriod;
+  /** Row checkboxes for merge and split. Off by default. */
+  selectMode: boolean;
 }
 
 export const DEFAULT_SETTINGS: JournalSettings = {
@@ -24,6 +26,7 @@ export const DEFAULT_SETTINGS: JournalSettings = {
   symbolFilter: "",
   tab: "trades",
   period: "all",
+  selectMode: false,
 };
 
 const PERIODS: readonly JournalPeriod[] = ["1w", "1m", "3m", "6m", "1y", "ytd", "all"];
@@ -58,6 +61,7 @@ export function parseSettings(raw: unknown): JournalSettings {
     symbolFilter: typeof raw.symbolFilter === "string" ? raw.symbolFilter : "",
     tab: raw.tab === "executions" ? "executions" : "trades",
     period: isPeriod(raw.period) ? raw.period : "all",
+    selectMode: raw.selectMode === true,
   };
 }
 
