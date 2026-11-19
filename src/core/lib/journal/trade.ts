@@ -30,6 +30,11 @@ export interface Trade {
   source: TradeSource;
   /** The account its fills came from. Null for hand-written trades. */
   accountId: string | null;
+  /**
+   * Entry cost the exits consumed, when the matcher computed it. Absent on
+   * manual trades, which derive their cost from the fills.
+   */
+  realizedCost?: number;
   fills: TradeFill[];
   notes: string;
   tags: string[];
@@ -158,7 +163,7 @@ export function summarizeTrade(trade: Trade): TradeSummary {
   const avgExitPrice = exitQuantity > 0 ? exitValue / exitQuantity : null;
 
   const sign = trade.direction === "long" ? 1 : -1;
-  const closedEntryValue = avgEntryPrice * closedQuantity;
+  const closedEntryValue = trade.realizedCost ?? avgEntryPrice * closedQuantity;
   const grossPnl = (exitValue - closedEntryValue) * sign;
   const fees = trade.fills.reduce((total, fill) => total + fill.fee, 0);
   const netPnl = grossPnl - fees;
