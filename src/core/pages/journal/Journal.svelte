@@ -209,68 +209,73 @@
     </div>
 
     <div class="atlas-watchlist__header-actions">
-      {#if settings.tab === "executions"}
-        <button class="atlas-journal__import" type="button" onclick={() => (importOpen = true)}>
-          Import
-        </button>
-      {:else}
+      <button
+        class="atlas-watchlist__header-action"
+        type="button"
+        title="New trade"
+        aria-label="New trade"
+        onclick={openNew}
+      >
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path
+            d="M8 3v10M3 8h10"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+          ></path>
+        </svg>
+      </button>
+
+      <div class="atlas-watchlist__overflow">
         <button
-          class="atlas-watchlist__header-action"
+          class="atlas-watchlist__header-action atlas-watchlist__overflow-button"
           type="button"
-          title="New trade"
-          aria-label="New trade"
-          onclick={openNew}
+          title="More journal actions"
+          aria-label="More journal actions"
+          aria-haspopup="menu"
+          aria-expanded={overflowOpen}
+          onclick={() => (overflowOpen = !overflowOpen)}
         >
           <svg viewBox="0 0 16 16" aria-hidden="true">
-            <path
-              d="M8 3v10M3 8h10"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.5"
-              stroke-linecap="round"
-            ></path>
+            <circle cx="3.2" cy="8" r="1.25" fill="currentColor"></circle>
+            <circle cx="8" cy="8" r="1.25" fill="currentColor"></circle>
+            <circle cx="12.8" cy="8" r="1.25" fill="currentColor"></circle>
           </svg>
         </button>
 
-        <div class="atlas-watchlist__overflow">
-          <button
-            class="atlas-watchlist__header-action atlas-watchlist__overflow-button"
-            type="button"
-            title="More journal actions"
-            aria-label="More journal actions"
-            aria-haspopup="menu"
-            aria-expanded={overflowOpen}
-            onclick={() => (overflowOpen = !overflowOpen)}
+        {#if overflowOpen}
+          <div
+            class="atlas-watchlist__menu atlas-watchlist__overflow-menu"
+            role="menu"
+            aria-label="Journal actions"
+            bind:this={overflowMenu}
           >
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <circle cx="3.2" cy="8" r="1.25" fill="currentColor"></circle>
-              <circle cx="8" cy="8" r="1.25" fill="currentColor"></circle>
-              <circle cx="12.8" cy="8" r="1.25" fill="currentColor"></circle>
-            </svg>
-          </button>
-
-          {#if overflowOpen}
-            <div
-              class="atlas-watchlist__menu atlas-watchlist__overflow-menu"
-              role="menu"
-              aria-label="Journal actions"
-              bind:this={overflowMenu}
+            <button
+              class="atlas-watchlist__menu-item atlas-watchlist__overflow-item"
+              type="button"
+              role="menuitem"
+              onclick={() => {
+                overflowOpen = false;
+                createOpen = true;
+              }}
             >
-              <button
-                class="atlas-watchlist__menu-item atlas-watchlist__overflow-item"
-                type="button"
-                role="menuitem"
-                onclick={() => {
-                  overflowOpen = false;
-                  createOpen = true;
-                }}
-              >
-                New journal
-              </button>
-            </div>
-          {/if}
-        </div>
-      {/if}
+              New journal
+            </button>
+            <button
+              class="atlas-watchlist__menu-item atlas-watchlist__overflow-item"
+              type="button"
+              role="menuitem"
+              onclick={() => {
+                overflowOpen = false;
+                importOpen = true;
+              }}
+            >
+              Import tradebook
+            </button>
+          </div>
+        {/if}
+      </div>
     </div>
   </header>
 
@@ -340,7 +345,7 @@
       onEdit={openEdit}
     />
   {:else}
-    <JournalExecutions onChanged={() => void refresh()} />
+    <JournalExecutions onChanged={() => void refresh()} onImport={() => (importOpen = true)} />
   {/if}
 
   {#if createOpen}

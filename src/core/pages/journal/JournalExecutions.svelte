@@ -7,9 +7,10 @@
 
   interface Props {
     onChanged: () => void;
+    onImport: () => void;
   }
 
-  let { onChanged }: Props = $props();
+  let { onChanged, onImport }: Props = $props();
 
   let executions = $state<Execution[]>([]);
   let imports = $state<ImportRecord[]>([]);
@@ -89,6 +90,9 @@
   {:else if executions.length === 0}
     <div class="atlas-watchlist__state is-empty">
       <span>No imported executions.</span>
+      <button class="atlas-watchlist__empty-action" type="button" onclick={onImport}>
+        Import a tradebook
+      </button>
     </div>
   {:else}
     {#each grouped as [accountId, rows] (accountId)}
