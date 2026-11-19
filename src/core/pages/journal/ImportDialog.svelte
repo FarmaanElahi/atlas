@@ -75,6 +75,11 @@
     const api = journalApi();
     if (!api || !parsed) return;
 
+    if (accountId.trim() === "") {
+      error = "Enter an account id before importing.";
+      return;
+    }
+
     busy = true;
     error = null;
     try {
@@ -147,7 +152,11 @@
             {/each}
           </datalist>
           <span class="atlas-journal__field-hint">
-            {knownAccount ? "Existing account." : "A new account will be created."}
+            {accountId.trim() === ""
+              ? "Required. Use your broker client id."
+              : knownAccount
+                ? "Existing account."
+                : "A new account will be created."}
           </span>
         </label>
 
@@ -195,7 +204,7 @@
           <button
             class="atlas-journal__primary"
             type="button"
-            disabled={busy || !parsed || parsed.executions.length === 0 || accountId.trim() === ""}
+            disabled={busy || !parsed || parsed.executions.length === 0}
             onclick={() => void commit()}
           >
             {busy ? "Working…" : `Import ${parsed ? parsed.executions.length : 0} fills`}
