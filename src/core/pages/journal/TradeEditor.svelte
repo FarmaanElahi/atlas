@@ -371,10 +371,30 @@
   </div>
 
   {#if picking}
-    <SymbolSearchDialog
-      title="Search symbol"
-      onPick={pickSymbol}
-      onClose={() => (picking = false)}
-    />
+    <SymbolSearchDialog title="Search symbol" onPick={pickSymbol} onClose={() => (picking = false)}>
+      {#snippet actions(item)}
+        <button
+          class="atlas-watchlist__result-add"
+          type="button"
+          title="Use this symbol"
+          aria-label="Use this symbol"
+          onclick={(event) => {
+            event.stopPropagation();
+            pickSymbol(item);
+          }}
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path
+              d="M3.5 8.5l3 3 6-6"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            ></path>
+          </svg>
+        </button>
+      {/snippet}
+    </SymbolSearchDialog>
   {/if}
 </div>
