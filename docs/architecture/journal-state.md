@@ -1,173 +1,229 @@
-# Journal state and derivation
+# Journal architecture
 
-This document defines where journal state lives, which parts are stored, and
-which parts are computed. It is the ownership model behind
-`docs/api/journal.md`.
+Status: **proposed** — supersedes the previous version of this document.
 
-The short version: **a trade is stored exactly as the trader wrote it, and every
-number on screen is derived from those fills.**
+This document states what the journal is, what is stored, what is derived, and
+how the parts fit. Code follows this document; where they disagree, the document
+is wrong and must be changed in the same commit.
 
-## Why this shape
+## What this is
 
-A trading journal is a record of decisions, not a copy of the broker. The
-trader's vocabulary is entry, exit, long, short, risk — not order id, exchange
-segment, or fill sequence.
+A trading journal inside the Atlas chart widget.
 
-So the stored unit is the trade:
+The trader writes trades by hand, and can import broker fills. Both end up in one
+list. The list is a **projection**: broker fills are grouped into trades on every
+read, never stored as trades. Only two things are authored and kept: manual
+trades, and corrections to how fills group.
 
-1. **The journal works with no broker.** A trade needs a symbol, a direction, and
-   at least one fill. No login, no account, no import.
-2. **Corrections cost nothing.** Average price, P&L, return, R, and status are
-   recomputed on every read, so fixing a definition is a code change, not a data
-   migration.
-3. **Broker data stays evidence.** Executions live in their own store, reached by
-   their own screen. They do not create trades and nothing joins them yet.
+The journal is broker-agnostic. Nothing here requires a broker login, an
+instrument master, or a network call.
 
-## Ownership model
+## Vocabulary
 
-```text
-Journal                       (stored: name)
-  │
-  ├── Trade[]                 (stored: symbol, direction, fills, notes,
-  │     │                      tags, stop, target)
-  │     │
-  │     └── TradeFill[]       (stored inside the trade; side is a role)
-  │
-  ├── BrokerAccount[]         (stored: { broker, accountId })
-  │     │
-  │     └── Execution[]       (stored: the CSV ledger, unlinked to trades)
-  │
-  └── ImportRecord[]          (stored: audit + retained raw CSV)
-```
+| Term         | Meaning                                                                      |
+| ------------ | ---------------------------------------------------------------------------- |
+| Journal      | The book. Owns its trades' grouping and its matching policy.                 |
+| Account      | A broker book inside the journal. Owns executions. Never owns trades.        |
+| Execution    | One immutable broker fill. The only trade-shaped fact imported from outside. |
+| Order        | Executions sharing an order id. The unit that plays entry or exit.           |
+| Trade        | A round-trip projection, derived from orders. Not stored.                    |
+| Manual trade | A trade the trader wrote. Stored, because nothing else could reproduce it.   |
+| Override     | A stored correction that claims executions and regroups them.                |
+| Policy       | `fifo`, `lifo`, or `wavg`. Journal-level, applied on every read.             |
 
-A journal may hold several broker accounts. An account owns executions; a trade
-belongs to the journal. That is why `Trade` has no `accountId`.
-
-## Entry and exit are roles, not records
-
-A fill stores `side: "buy" | "sell"`. The trade stores `direction:
-"long" | "short"`. The role follows:
-
-| Direction | Entry fills | Exit fills |
-| --------- | ----------- | ---------- |
-| `long`    | buys        | sells      |
-| `short`   | sells       | buys       |
-
-Nothing stores "this fill is an entry". Flipping the direction flips every role,
-which is why the record cannot hold a contradiction such as two entries on a
-short with no exits.
-
-## Derived values
-
-For the closed quantity only, so a half-closed trade does not report against
-capital it never committed:
+## Ownership
 
 ```text
-closedQuantity = min(total entries, total exits)
-openQuantity   = total entries − total exits        (floored at 0)
-avgEntryPrice  = Σ(entry qty × price) / entry qty
-avgExitPrice   = Σ(exit qty × price) / exit qty
-grossPnl       = (Σ exit value − Σ entry value) × sign   (+1 long, −1 short)
-netPnl         = grossPnl − Σ fees
-returnPct      = netPnl / (avgEntryPrice × closedQuantity) × 100
-rMultiple      = netPnl / |(avgEntryPrice − stopLoss) × closedQuantity|
-status         = open while openQuantity > 0, else win / loss / breakeven
+Journal                        stored: name, policy
+  │
+  ├── ManualTrade[]            stored: the trader's own records
+  │
+  ├── Override[]               stored: claimed execution ids + groups
+  │
+  └── BrokerAccount[]          stored: broker, client id
+        │
+        └── Execution[]        stored: the immutable fill ledger
 ```
 
-Two invariants that the tests name:
+The decisive rule: **an account owns fills, a journal owns trades.** A trade has
+no account field. When a derived trade needs provenance it takes it from the
+executions it was built from.
 
-- A short flips every sign, because its entry is a sell.
-- A trade with 100 entered and 40 exited is **open** with a realised P&L of the 40. It is never marked closed.
+## Derivation
 
-## Storage location
-
-Two keys in `chrome.storage.local`, through the [Storage API](../api/storage.md):
+Every read of the trade list runs this pipeline.
 
 ```text
-atlas.journal.v2.ledger       journals, trades
-atlas.journal.v2.executions   accounts, executions, imports, raw CSV
+executions
+  │  group by account                 (never cross accounts)
+  ▼
+per-account buckets
+  │  aggregate fills by order id      (one order = one entry or exit unit)
+  ▼
+orders, oldest first
+  │  running position decides role:
+  │    first order → direction from its side, long unless it is a sell
+  │    same side    → entry
+  │    other side   → exit
+  ▼
+lots consumed by the journal policy
+  ▼
+trades (flat-to-flat, plus overrides)
+  ▼
+manual trades
+  ▼
+summaries, filters, sort, totals
 ```
 
-Both are authored or imported records, measured in hundreds of kilobytes, not in
-ticks. One key per ledger buys an atomic write per save, and the split keeps a
-trade edit from rewriting imported fills.
+### Matched lots
+
+This is the rule that makes the policy mean something.
+
+When an exit does not close every open lot, it consumes lots **in policy order**
+and produces a **closed trade for the consumed quantity**. The remainder stays
+open as its own trade. An exit larger than the open quantity closes what exists
+and opens the next trade with the remainder, at the opposite direction.
+
+Ladder: buy 10@100, buy 10@120, sell 10@130.
+
+| Policy | Closed trade    | Remaining open |
+| ------ | --------------- | -------------- |
+| `fifo` | 10 @ 100 → +300 | 10 @ 120       |
+| `lifo` | 10 @ 120 → +100 | 10 @ 100       |
+| `wavg` | 10 @ 110 → +200 | 10 @ 110       |
+
+Without this rule the policy only changes which lot stays open, and realised P&L
+is identical under all three — which would make the setting pointless.
+
+### Derived values
+
+For the closed quantity only.
+
+```text
+grossPnl  = (Σ exit value − Σ consumed entry value) × sign   (+1 long, −1 short)
+netPnl    = grossPnl − Σ fees
+returnPct = netPnl / consumed entry value × 100
+rMultiple = netPnl / |(avgEntry − stopLoss) × closedQuantity|   (when a stop exists)
+status    = open while it has remaining quantity, else win / loss / breakeven
+```
+
+## Policy
+
+One policy per journal. Changing it re-derives the whole list on the next read.
+Nothing is rewritten and no migration runs.
+
+The policy selector lives in the journal header, beside the name. It is a
+setting, not a per-trade attribute.
+
+## Merge and split
+
+Auto-grouping is a guess, so it must be correctable. A correction is stored as an
+override, not as a trade.
+
+```ts
+interface Override {
+  id: string;
+  journalId: string;
+  executionIds: string[]; // everything this correction claims
+  groups: string[][]; // each group becomes one trade
+}
+```
+
+Applying: derived trades whose executions are entirely inside `executionIds` are
+dropped, then each group is derived as its own trade.
 
 Consequences:
 
-- **Writes are serialised per ledger.** `chrome.storage` makes each `set` atomic,
-  but a read-modify-write can interleave, so each ledger has one queue.
-- **No schema upgrades, no object stores, no worker.** IndexedDB plays no part in
-  the journal.
+- **Merge** = claim the executions of two or more trades, one group.
+- **Split** = claim one trade's executions, two groups.
+- Overrides key on **execution ids**, not trade ids, so a policy change or a new
+  import cannot orphan a correction.
+- A new override that is fully contained in an existing claim replaces it, so
+  corrections never stack into contradictions.
 
-## Write rules
+## Storage
 
-- `createTrade` requires at least one fill and at least one entry. A trade with
-  no fills has no entry price and no meaning.
-- `updateTrade` replaces the record and preserves `id`, `journalId`, and
-  `createdAt`. Fills keep their ids, so an edit does not renumber them.
-- `deleteTrade` is a hard delete of one trade. It touches no execution and no
-  import record.
-- Exits may not exceed entries. That is the only arithmetic rule enforced on
-  write; everything else is a warning.
+`chrome.storage.local`, through the existing Storage API. No IndexedDB, no
+service worker, no bridge.
 
-## Crossing the bridge
+| Key                           | Holds                                  |
+| ----------------------------- | -------------------------------------- |
+| `atlas.journal.v2.ledger`     | journals, manual trades, overrides     |
+| `atlas.journal.v2.executions` | accounts, executions, imports, raw CSV |
 
-Page state is reactive, and reactive state is proxied. A proxy cannot be
-structured-cloned, so passing it to `postMessage` throws
-`[object Object] could not be cloned`. Every bridge call carries a snapshot:
-settings writes, trade queries, and trade saves alike. This is also recorded as a
-shared constraint in `docs/architecture.md`.
+Two keys because a trade edit must never rewrite megabytes of fills. Each key is
+written whole — one atomic `set` per save — and each ledger serialises its
+operations through one queue so a read-modify-write cannot interleave.
+
+Both records carry `version`. A shape change bumps it and migrates on read, not
+by rewriting the page while it runs.
 
 ## State ownership
 
-| State                    | Owner                  | Persisted | Lost when             |
-| ------------------------ | ---------------------- | --------- | --------------------- |
-| Journals                 | worker store           | yes (IDB) | never                 |
-| Trades and their fills   | worker store           | yes (IDB) | trade deleted         |
-| Accounts                 | worker store           | yes (IDB) | account cleared       |
-| Executions, import rows  | worker store           | yes (IDB) | account cleared       |
-| Summaries and totals     | derivation             | no        | every read, by design |
-| Editor draft             | page                   | no        | editor closed         |
-| Sort, filter, active tab | page → `storage.local` | yes       | never                 |
+| State                         | Owner              | Persisted | Lost when             |
+| ----------------------------- | ------------------ | --------- | --------------------- |
+| Journals, policy              | ledger             | yes       | never                 |
+| Manual trades                 | ledger             | yes       | trade deleted         |
+| Overrides                     | ledger             | yes       | correction removed    |
+| Accounts, executions, imports | execution ledger   | yes       | account cleared       |
+| Derived trades and totals     | projection         | no        | every read, by design |
+| Sort, filter, active tab      | `StorageApi` prefs | yes       | never                 |
 
-## Import boundary
+## Surfaces
 
-CSV import and the execution ledger remain in the widget, and stay deliberately
-unlinked:
+One widget-bar page, **Journal**.
 
-- Import writes executions and an import record. It creates no trade.
-- The journal never reads executions.
-- Linking fills to a trade — TradeZella-style grouping — is parked. When it
-  arrives, the fill already knows its account and execution id, so provenance is
-  added to the trade rather than a field invented now.
+- Header: journal switcher, policy selector, add-trade icon, overflow (new journal,
+  import tradebook).
+- **Trades** — totals, table, row expansion into entry/exit fills. A manual trade
+  opens in the editor; an imported trade is read-only apart from merge and split.
+- **Executions** — the separate import path: fills by account, import history,
+  clear account.
+- Empty states invite the action they need: add a trade, or import a tradebook.
 
-## Implementation status
+## Invariants
 
-- [x] Trade record, fills, and derived summaries.
-- [x] Trade store: create, update, delete, list, filter, sort.
-- [x] Manual editor with symbol search, direction, fills, notes, tags, stop, target.
-- [x] Row expansion showing entry and exit fills.
-- [x] Separate execution ledger and CSV import, unlinked.
-- [x] `unlimitedStorage`, `$state.snapshot` at the bridge boundary.
-- [ ] Linking executions to trades.
-- [ ] Entry and exit markers on the chart.
+These are the test names.
 
-IndexedDB itself is not unit-tested: jsdom has no implementation and the repo
-carries no fake. The store is tested against an in-memory `JournalPersistence`,
-and the real database is verified in Chrome.
+1. Accounts never share a matching bucket.
+2. An order is one entry or one exit; the running position decides, never a flag.
+3. A first sell opens a short; anything else opens a long.
+4. Policy changes the closed quantity, the realised P&L, and the open remainder.
+5. A trade with remaining quantity is `open`, even after realised profit.
+6. Re-reading without a write returns identical trades.
+7. Re-importing the same fills creates no new trades.
+8. An override survives a policy change and a second import.
+9. Merge refuses trades from different accounts, symbols, or directions.
+10. Split refuses a split that leaves one side empty.
 
-Verified on `tv.dhan.co`, headed, with synthetic data: a trade with two fills
-saved from the editor, listed as `RELIANCE Long 10 +₹100.00 +10.00%`, expanded to
-`Entry 10 @ 100` and `Exit 10 @ 110`, and deleted again. No console errors, no
-clipped cells at 336px.
+## Acceptance
 
-## Parked
+Against `tradebook-BNY989-EQ.csv`, 586 rows:
 
-- Linking executions to trades.
-- Entry and exit markers on the chart. `Trade.symbol` is already the
-  `{ exchange, tradingSymbol }` pair, so the hand-off needs no re-parsing; what is
-  missing is a chart-graphics surface.
-- Playbook/strategy links, attachments, and per-trade rating.
-- Multi-journal user interface. The model supports several journals; the UI
-  exposes the active one.
-- A viewport overlay that covers the whole broker page.
+- parse yields 586 executions and 0 errors;
+- the Trades tab lists trades whose count and net P&L are stable across reloads;
+- switching `fifo → lifo → wavg` changes the trade count and net P&L, and
+  returning to `fifo` restores the original numbers exactly;
+- merging two trades leaves one row, and splitting it restores two;
+- every one of the above survives a page reload.
+
+## Migration
+
+Today the ledger stores imported trades. They are deleted on first run of the new
+version: imported trades are derived from executions, and the fills are still in
+the execution ledger. Manual trades and overrides are kept.
+
+## Out of scope
+
+Chart markers, linking a manual trade to fills, playbook and attachments,
+multi-journal UI beyond the switcher, broker logins, non-CSV adapters, unrealised
+P&L, instrument metadata.
+
+## Decisions to approve
+
+1. **Matched lots** as described above — an exit closes a trade for the quantity it
+   consumed and leaves the remainder open. Without it, the policy does not affect
+   realised P&L.
+2. **Derived, not stored** — imported trades are a projection; only manual trades
+   and overrides persist.
+3. **Two keys, not one** — trade ledger and execution ledger stay separate.
