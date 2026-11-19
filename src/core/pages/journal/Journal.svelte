@@ -421,27 +421,26 @@
           </div>
         {/if}
       </div>
+      <nav class="atlas-journal__tabs" aria-label="Journal views">
+        <button
+          class="atlas-journal__tab"
+          class:is-active={settings.tab === "trades"}
+          type="button"
+          onclick={() => activateTab("trades")}
+        >
+          Trades
+        </button>
+        <button
+          class="atlas-journal__tab"
+          class:is-active={settings.tab === "executions"}
+          type="button"
+          onclick={() => activateTab("executions")}
+        >
+          Executions
+        </button>
+      </nav>
     </div>
   </header>
-
-  <nav class="atlas-journal__tabs" aria-label="Journal views">
-    <button
-      class="atlas-journal__tab"
-      class:is-active={settings.tab === "trades"}
-      type="button"
-      onclick={() => activateTab("trades")}
-    >
-      Trades
-    </button>
-    <button
-      class="atlas-journal__tab"
-      class:is-active={settings.tab === "executions"}
-      type="button"
-      onclick={() => activateTab("executions")}
-    >
-      Executions
-    </button>
-  </nav>
 
   {#if status === "error"}
     <div class="atlas-watchlist__state is-empty">
