@@ -33,7 +33,7 @@
   let settings = $state<JournalSettings>({ ...DEFAULT_SETTINGS });
   let page = $state<TradePage>({
     trades: [],
-    totals: { netPnl: 0, count: 0, winRate: 0, avgWin: 0, avgLoss: 0, totalR: 0 },
+    totals: { netPnl: 0, unrealizedPnl: 0, count: 0, winRate: 0, avgWin: 0, avgLoss: 0, totalR: 0 },
     total: 0,
   });
   let busy = $state(false);
@@ -337,7 +337,7 @@
   {:else if settings.tab === "trades"}
     <div class="atlas-journal__metrics">
       <div class="atlas-journal__metric">
-        <span class="atlas-journal__metric-label">Net P&amp;L</span>
+        <span class="atlas-journal__metric-label">Realised</span>
         <span
           class="atlas-journal__metric-value"
           data-tone={page.totals.netPnl === 0 ? "flat" : page.totals.netPnl > 0 ? "up" : "down"}
@@ -346,18 +346,28 @@
         </span>
       </div>
       <div class="atlas-journal__metric">
+        <span class="atlas-journal__metric-label">Unrealised</span>
+        <span
+          class="atlas-journal__metric-value"
+          data-tone={page.totals.unrealizedPnl > 0
+            ? "up"
+            : page.totals.unrealizedPnl < 0
+              ? "down"
+              : "flat"}
+        >
+          {page.totals.unrealizedPnl === 0
+            ? "—"
+            : `${page.totals.unrealizedPnl > 0 ? "+" : ""}${page.totals.unrealizedPnl.toFixed(2)}`}
+        </span>
+      </div>
+
+      <div class="atlas-journal__metric">
         <span class="atlas-journal__metric-label">Win rate</span>
         <span class="atlas-journal__metric-value">{page.totals.winRate.toFixed(0)}%</span>
       </div>
       <div class="atlas-journal__metric">
         <span class="atlas-journal__metric-label">Trades</span>
         <span class="atlas-journal__metric-value">{page.totals.count}</span>
-      </div>
-      <div class="atlas-journal__metric">
-        <span class="atlas-journal__metric-label">Avg win / loss</span>
-        <span class="atlas-journal__metric-value">
-          {page.totals.avgWin.toFixed(0)} / {page.totals.avgLoss.toFixed(0)}
-        </span>
       </div>
     </div>
 

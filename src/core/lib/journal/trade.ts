@@ -66,7 +66,12 @@ export interface TradeSummary {
   durationMs: number | null;
   grossPnl: number;
   fees: number;
+  /** Realised on the closed quantity. */
   netPnl: number;
+  /** Open quantity marked to the supplied price. Null when no price is known. */
+  unrealizedPnl: number | null;
+  /** The price used for unrealised, when one was supplied. */
+  lastPrice: number | null;
   returnPct: number;
   rMultiple: number | null;
   status: TradeStatus;
@@ -87,7 +92,10 @@ export interface TradeListQuery {
 }
 
 export interface TradeTotals {
+  /** Realised across every trade in the filter. */
   netPnl: number;
+  /** Marked across open trades that have a price. */
+  unrealizedPnl: number;
   count: number;
   winRate: number;
   avgWin: number;
@@ -148,7 +156,7 @@ function earliestFillAt(trade: Trade): number {
  * stored. That is why a trade cannot contain a contradiction such as a long
  * with two entries and no exits.
  */
-export function summarizeTrade(trade: Trade): TradeSummary {
+export function summarizeTrade(trade: Trade, lastPrice: number | null = null): TradeSummary {
   const entries = entryFills(trade);
   const exits = exitFills(trade);
 
@@ -188,6 +196,12 @@ export function summarizeTrade(trade: Trade): TradeSummary {
     else status = "breakeven";
   }
 
+  const openQty = round(openQuantity, 6);
+  const unrealizedPnl =
+    lastPrice !== null && openQty > 0
+      ? round((lastPrice - avgEntryPrice) * openQty * sign, 2)
+      : null;
+
   return {
     trade,
     entryQuantity: round(entryQuantity, 6),
@@ -201,6 +215,8 @@ export function summarizeTrade(trade: Trade): TradeSummary {
     grossPnl: round(grossPnl, 2),
     fees: round(fees, 2),
     netPnl: round(netPnl, 2),
+    unrealizedPnl,
+    lastPrice,
     returnPct: round(returnPct, 4),
     rMultiple: rMultiple === null ? null : round(rMultiple, 2),
     status,
@@ -213,6 +229,7 @@ export function summarizeTrades(trades: readonly Trade[]): TradeTotals {
 
 export function totalsOf(summaries: readonly TradeSummary[]): TradeTotals {
   let netPnl = 0;
+  let unrealizedPnl = 0;
   let closed = 0;
   let wins = 0;
   let losses = 0;
@@ -222,6 +239,7 @@ export function totalsOf(summaries: readonly TradeSummary[]): TradeTotals {
 
   for (const summary of summaries) {
     netPnl += summary.netPnl;
+    if (summary.unrealizedPnl !== null) unrealizedPnl += summary.unrealizedPnl;
     if (summary.rMultiple !== null) totalR += summary.rMultiple;
 
     if (summary.status === "open") continue;
@@ -238,6 +256,7 @@ export function totalsOf(summaries: readonly TradeSummary[]): TradeTotals {
 
   return {
     netPnl: round(netPnl, 2),
+    unrealizedPnl: round(unrealizedPnl, 2),
     count: summaries.length,
     winRate: closed > 0 ? round((wins / closed) * 100, 2) : 0,
     avgWin: wins > 0 ? round(winTotal / wins, 2) : 0,
