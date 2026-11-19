@@ -25,6 +25,8 @@
   let activeJournalId = $state("");
   let switcherOpen = $state(false);
   let createOpen = $state(false);
+  let overflowOpen = $state(false);
+  let overflowMenu = $state<HTMLDivElement>();
   let accounts = $state<{ id: string; accountId: string }[]>([]);
   let settings = $state<JournalSettings>({ ...DEFAULT_SETTINGS });
   let page = $state<TradePage>({
@@ -69,7 +71,19 @@
       }
     })();
 
-    return () => observer?.disconnect();
+    const document = root.ownerDocument;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (!overflowOpen || !target || overflowMenu?.contains(target)) return;
+      if (root.querySelector(".atlas-watchlist__overflow-button")?.contains(target)) return;
+      overflowOpen = false;
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+
+    return () => {
+      observer?.disconnect();
+      document.removeEventListener("pointerdown", onPointerDown);
+    };
   });
 
   async function refresh(): Promise<void> {
@@ -190,17 +204,6 @@
               {journal.name}
             </button>
           {/each}
-
-          <button
-            class="atlas-journal__switcher-item is-create"
-            type="button"
-            onclick={() => {
-              switcherOpen = false;
-              createOpen = true;
-            }}
-          >
-            + New journal
-          </button>
         </div>
       {/if}
     </div>
@@ -228,6 +231,45 @@
             ></path>
           </svg>
         </button>
+
+        <div class="atlas-watchlist__overflow">
+          <button
+            class="atlas-watchlist__header-action atlas-watchlist__overflow-button"
+            type="button"
+            title="More journal actions"
+            aria-label="More journal actions"
+            aria-haspopup="menu"
+            aria-expanded={overflowOpen}
+            onclick={() => (overflowOpen = !overflowOpen)}
+          >
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <circle cx="3.2" cy="8" r="1.25" fill="currentColor"></circle>
+              <circle cx="8" cy="8" r="1.25" fill="currentColor"></circle>
+              <circle cx="12.8" cy="8" r="1.25" fill="currentColor"></circle>
+            </svg>
+          </button>
+
+          {#if overflowOpen}
+            <div
+              class="atlas-watchlist__menu atlas-watchlist__overflow-menu"
+              role="menu"
+              aria-label="Journal actions"
+              bind:this={overflowMenu}
+            >
+              <button
+                class="atlas-watchlist__menu-item atlas-watchlist__overflow-item"
+                type="button"
+                role="menuitem"
+                onclick={() => {
+                  overflowOpen = false;
+                  createOpen = true;
+                }}
+              >
+                New journal
+              </button>
+            </div>
+          {/if}
+        </div>
       {/if}
     </div>
   </header>
