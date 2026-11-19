@@ -94,7 +94,12 @@
         errors: $state.snapshot(parsed.errors),
         totalRows: parsed.totalRows,
       });
-      const grouped = await api.importExecutions(accountId.trim(), policy);
+      // Grouping filters on the account record id, not the client id.
+      const accounts = await api.listAccounts();
+      const account = accounts.find((item) => item.accountId === accountId.trim());
+      const grouped = account
+        ? await api.importExecutions(account.id, policy)
+        : { created: 0, skipped: 0 };
       committed = {
         inserted: result.inserted,
         duplicates: result.duplicates,
