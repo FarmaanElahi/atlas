@@ -178,6 +178,14 @@ Annotations survive re-derivation because `tradeKey` is rebuild-stable. They do
 not survive a policy change that re-keys a trade, which is why note loss is
 confined to the trades whose interpretation changed.
 
+### Crossing the bridge
+
+Page state is reactive, and reactive state is proxied. A proxy cannot be
+structured-cloned, so passing it to `postMessage` throws
+`[object Object] could not be cloned`. Every bridge call must carry a snapshot,
+not the live state object. This applies to settings writes, trade queries, and
+import commits alike.
+
 ## Import lifecycle
 
 ```text
@@ -232,23 +240,27 @@ were understood before anything is written.
 - [x] IndexedDB persistence under the extension origin.
 - [x] Worker action handler, content-script bridge, `window.atlasJournal`.
 - [x] `unlimitedStorage` in the manifest.
-- [ ] Summary widget and its settings.
-- [ ] Full-size journal page for the widget bar; the viewport overlay stays parked.
-
-Verified in Chrome for Testing against a local origin mapped to `tv.dhan.co`, with
-synthetic rows only: two fills parsed, one long trade derived at +100, a repeat
-import counted as two duplicates with no growth, two import records with raw
-retained, and `clearAccount` returning the journal to zero.
+- [x] Journal page: trades table, metrics, account filter, import flow,
+      executions audit, clear account, persisted settings.
+- [ ] Notes, tags, stop-loss, and target editing.
+- [ ] Entry and exit markers on the chart.
 
 IndexedDB itself is not unit-tested: jsdom has no implementation and the repo
 carries no fake. The store is tested against an in-memory `JournalPersistence`,
 and the real database is verified in Chrome. That split is deliberate — the
 persistence layer is thin, and a fake would test the fake.
 
+Verified in Chrome for Testing on `tv.dhan.co`, headed, with synthetic rows:
+`window.atlasJournal` resolves, a CSV imported through the dialog previewed 4
+executions, the commit produced 2 trades at +200 net with a 50% win rate, the
+executions tab listed the 4 fills and the import record, the account filter and
+sort persisted across a reload, and clearing the account returned the journal to
+zero. No console errors.
+
 ## Parked
 
-- Full-size journal page, including the trades table, column configuration,
-  notes, the executions audit view, and account clearing.
+- Notes, tags, stop-loss, and target editing. `Annotation` and its rebuild-stable
+  `tradeKey` already exist.
 - Viewport overlay over the whole broker page. This is a new injection target
   with its own stacking, focus, and teardown rules, and it should not be a side
   effect of a trades feature.

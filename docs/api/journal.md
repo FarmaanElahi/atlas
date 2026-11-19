@@ -1,6 +1,6 @@
 # Journal API
 
-Status: **internal v1** (ingestion in PR1, widget in PR2)
+Status: **internal v1**
 
 Code:
 
@@ -18,6 +18,15 @@ Code:
 - `src/content/journal/journal-bridge.ts` — content-script relay to the service worker
 - `src/background/journal/index.ts` — worker action handler
 - `src/background/journal/idb.ts` — IndexedDB persistence under the extension origin
+- `src/core/pages/journal/Journal.svelte` — page shell, header, tabs, metrics
+- `src/core/pages/journal/JournalTrades.svelte` — sortable table with width tiers
+- `src/core/pages/journal/JournalExecutions.svelte` — audit trail and clear account
+- `src/core/pages/journal/ImportDialog.svelte` — account, file, preview, commit
+- `src/core/pages/journal/columns.ts` — column sets per width tier and sort mapping
+- `src/core/pages/journal/format.ts` — money, percent, duration, and IST formatting
+- `src/core/pages/journal/settings.ts` — page settings parsing and query mapping
+- `src/core/pages/index.ts` — page registration
+- `src/core/components/ui/ui.css` — journal page styles
 - `public/manifest.json` — `unlimitedStorage` permission
 
 Related: [Widget bar API](widget-bar.md), [Platform Symbols API](platform-symbols.md),
@@ -418,21 +427,57 @@ of the ledger.
 
 ## Widget behavior
 
-The v1 surface is one summary widget in the host widget bar. A full-size journal
-page is planned and deliberately parked; see [Parked work](#parked-work).
+The surface is one page in the host widget bar, titled **Journal**, with two
+tabs: **Trades** and **Executions**.
 
-- Header: journal name and the active period.
-- Accounts: one chip per account with that account's net P&L.
-- Headline: net P&L, win rate, and trade count for the period.
-- Recent: the last five closed trades, each as symbol and net P&L with side and
-  duration beneath.
-- Action: one control that opens the full journal page once it exists.
+The header carries the journal name, the account count, a matching-policy
+selector, an account filter when the journal holds more than one account, and an
+Import button.
 
-The widget is read-only. Import, column configuration, notes, the executions
-audit view, and clearing an account all belong to the full page, so they are
-deferred with it.
+The Trades tab shows four filter-aware metrics — net P&L, win rate, trade count,
+and average win against average loss — over a sortable table. Every column sorts
+through the worker, so the whole journal is ordered, not just the visible page.
 
-The widget renders the empty state as an invitation to import, not as an error.
+Column tiers exist because the host bar is often about 330px wide:
+
+| Tier      | Width   | Columns                                                            |
+| --------- | ------- | ------------------------------------------------------------------ |
+| `full`    | ≥ 520px | Symbol, Account, Side, Qty, Entry, Exit, Net P&L, Return, Duration |
+| `compact` | ≥ 300px | Symbol, Side, Qty, Net P&L, Return                                 |
+| `tiny`    | < 300px | Symbol, Qty, Net P&L                                               |
+
+The Account column appears only at `full` width and only when the journal holds
+more than one account. An open trade shows `open` instead of a duration.
+
+The Executions tab is the audit trail: fills grouped by account with a Clear
+action behind a confirmation, and the import history showing each file, its
+time, and its new/duplicate counts.
+
+The empty state is an invitation to import, not an error.
+
+### Import flow
+
+Account, then file, then preview, then commit:
+
+1. Type an account id or pick an existing one. A new account is created on
+   commit.
+2. Choose a CSV. The file is parsed in the page and duplicate ids are counted
+   before anything is written.
+3. The preview shows parsed executions, already-imported duplicates, and the
+   first five row errors.
+4. Commit writes the ledger and the audit record, then the page re-derives.
+
+Nothing is written until the commit step, and a commit with zero parsed
+executions is not offered.
+
+### Page settings
+
+Sort column, sort direction, account filter, and the active tab are stored under
+`atlas.journal.v1.settings` in `chrome.storage.local` through the
+[Storage API](storage.md). They are page preferences, not ledger facts.
+
+Column visibility and column resizing are not implemented; the width tiers above
+replace them.
 
 ## Errors
 
@@ -475,13 +520,18 @@ text labels only; it has no shape or marker surface
 its own contract document, including how markers survive a chart reload and what
 happens when a series is replaced.
 
-### Full-size journal page
+### Notes and trade annotations
 
-A full-height journal page with the trades table, column configuration, notes,
-the executions audit view, and account clearing. A widget-bar page is the
-intended construct because it needs no new host surface. A viewport overlay over
-the whole broker page is a separate decision with its own injection target and
-document, and is not part of this API.
+`Annotation { tradeKey, notes }` exists in the store and the API, and the
+`tradeKey` is rebuild-stable so notes survive re-derivation. No page surface
+edits them yet: the notes cell, tags, stop-loss, and target are deferred. The
+ledger and the key shape do not change when they arrive.
+
+### Viewport overlay
+
+A journal that covers the whole broker page, rather than the widget-bar pane, is
+a separate capability. It needs its own injection target, stacking and focus
+rules, and its own contract document. The widget-bar page needs none of it.
 
 ### Deferred ingestion adapters
 
@@ -492,5 +542,7 @@ implementations. None touch the schema, storage, or matching layer.
 
 - PR1: types, adapter registry, Zerodha adapter, matching engines, worker store,
   bridge, `JournalApi`, tests, and these documents.
-- PR2: the summary widget and its settings.
-- Later: the full-size journal page, then chart markers behind their own contract.
+- PR2: the Journal page — trades table, metrics, account filter, import flow,
+  executions audit, and page settings.
+- Later: entry and exit markers behind their own contract; the viewport overlay;
+  notes, tags, and targets.

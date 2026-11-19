@@ -248,7 +248,8 @@
 
 .atlas-page.atlas-watchlist,
 .atlas-page.atlas-chartink,
-.atlas-page.atlas-ipo {
+.atlas-page.atlas-ipo,
+.atlas-page.atlas-journal {
   --atlas-watchlist-row-hover: color-mix(in srgb, var(--atlas-fg) 8%, var(--atlas-bg));
   display: flex;
   flex-direction: column;
@@ -258,7 +259,8 @@
 
 [data-atlas-theme="dark"] .atlas-page.atlas-watchlist,
 [data-atlas-theme="dark"] .atlas-page.atlas-chartink,
-[data-atlas-theme="dark"] .atlas-page.atlas-ipo {
+[data-atlas-theme="dark"] .atlas-page.atlas-ipo,
+[data-atlas-theme="dark"] .atlas-page.atlas-journal {
   --atlas-fg: #b8b8b8;
   --atlas-muted: #8c8c8c;
   --atlas-ribbon-empty: #464646;
@@ -268,7 +270,8 @@
 
 [data-atlas-theme="light"] .atlas-page.atlas-watchlist,
 [data-atlas-theme="light"] .atlas-page.atlas-chartink,
-[data-atlas-theme="light"] .atlas-page.atlas-ipo {
+[data-atlas-theme="light"] .atlas-page.atlas-ipo,
+[data-atlas-theme="light"] .atlas-page.atlas-journal {
   --atlas-fg: #000000;
   --atlas-muted: #707070;
   --atlas-ribbon-empty: #dbdbdb;
@@ -3171,4 +3174,609 @@
   .atlas-chartink__refresh.is-spinning svg {
     animation: none;
   }
+}
+
+/* Journal */
+
+.atlas-journal__header {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--atlas-border);
+}
+
+.atlas-journal__title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.atlas-journal__name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--atlas-fg);
+}
+
+.atlas-journal__subtitle {
+  font-size: 11px;
+  color: var(--atlas-muted);
+}
+
+.atlas-journal__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.atlas-journal__policy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--atlas-muted);
+}
+
+.atlas-journal__policy select {
+  height: 24px;
+  padding: 0 4px;
+  border: 1px solid var(--atlas-border);
+  border-radius: 3px;
+  background: var(--atlas-panel);
+  color: var(--atlas-fg);
+  font-size: 11px;
+}
+
+.atlas-journal__filter {
+  position: relative;
+}
+
+.atlas-journal__filter-button,
+.atlas-journal__import {
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--atlas-border);
+  border-radius: 3px;
+  background: var(--atlas-panel);
+  color: var(--atlas-fg);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.atlas-journal__import {
+  border-color: var(--atlas-accent);
+  background: var(--atlas-accent);
+  color: var(--atlas-accent-fg);
+}
+
+.atlas-journal__filter-button:hover,
+.atlas-journal__import:hover {
+  filter: brightness(1.08);
+}
+
+.atlas-journal__filter-menu {
+  position: absolute;
+  z-index: 20;
+  top: 28px;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 150px;
+  padding: 6px;
+  border: 1px solid var(--atlas-border);
+  border-radius: 4px;
+  background: var(--atlas-bg);
+  box-shadow: 0 8px 20px rgb(0 0 0 / 35%);
+}
+
+.atlas-journal__filter-all {
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--atlas-muted);
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.atlas-journal__filter-option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: 3px;
+  color: var(--atlas-fg);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.atlas-journal__filter-option:hover,
+.atlas-journal__filter-all:hover {
+  background: var(--atlas-hover);
+}
+
+.atlas-journal__tabs {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 2px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--atlas-border);
+}
+
+.atlas-journal__tab {
+  padding: 6px 8px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--atlas-muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.atlas-journal__tab.is-active {
+  border-bottom-color: var(--atlas-accent);
+  color: var(--atlas-fg);
+}
+
+.atlas-journal__metrics {
+  display: grid;
+  flex: 0 0 auto;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--atlas-border);
+  background: var(--atlas-panel);
+}
+
+.atlas-journal__metric {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.atlas-journal__metric-label {
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--atlas-muted);
+}
+
+.atlas-journal__metric-value {
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--atlas-fg);
+}
+
+.atlas-journal__table {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.atlas-journal__table-head,
+.atlas-journal__row {
+  display: grid;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+}
+
+.atlas-journal__table.is-full.is-multi .atlas-journal__table-head,
+.atlas-journal__table.is-full.is-multi .atlas-journal__row {
+  grid-template-columns:
+    minmax(70px, 1.3fr) minmax(56px, 0.8fr) 42px 38px 56px 56px minmax(68px, 0.9fr)
+    52px 52px;
+}
+
+.atlas-journal__table.is-full .atlas-journal__table-head,
+.atlas-journal__table.is-full .atlas-journal__row {
+  grid-template-columns: minmax(70px, 1.3fr) 42px 38px 56px 56px minmax(68px, 0.9fr) 52px 52px;
+}
+
+.atlas-journal__table.is-compact .atlas-journal__table-head,
+.atlas-journal__table.is-compact .atlas-journal__row {
+  grid-template-columns: minmax(80px, 1.4fr) 38px 34px minmax(64px, 0.9fr) 50px;
+}
+
+.atlas-journal__table.is-tiny .atlas-journal__table-head,
+.atlas-journal__table.is-tiny .atlas-journal__row {
+  grid-template-columns: minmax(80px, 1fr) 34px minmax(64px, 0.9fr);
+}
+
+.atlas-journal__table-head {
+  flex: 0 0 auto;
+  height: 28px;
+  border-bottom: 1px solid var(--atlas-border);
+}
+
+.atlas-journal__column {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--atlas-muted);
+  font-size: 10px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.atlas-journal__column > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.atlas-journal__column.is-right {
+  justify-content: flex-end;
+}
+
+.atlas-journal__column.is-sorted {
+  color: var(--atlas-fg);
+}
+
+.atlas-journal__sort-arrow {
+  font-size: 9px;
+}
+
+.atlas-journal__rows {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.atlas-journal__rows[data-busy="true"] {
+  opacity: 0.6;
+}
+
+.atlas-journal__row {
+  height: 30px;
+  border-bottom: 1px solid color-mix(in srgb, var(--atlas-border) 55%, transparent);
+  color: var(--atlas-fg);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.atlas-journal__row:hover {
+  background: var(--atlas-watchlist-row-hover);
+}
+
+.atlas-journal__cell {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.atlas-journal__cell.is-right {
+  text-align: right;
+}
+
+.atlas-journal__cell--symbol {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.atlas-journal__symbol {
+  font-weight: 600;
+}
+
+.atlas-journal__symbol-exchange,
+.atlas-journal__cell--account {
+  color: var(--atlas-muted);
+  font-size: 10px;
+}
+
+.atlas-journal__cell--side[data-direction="long"] {
+  color: var(--atlas-up);
+}
+
+.atlas-journal__cell--side[data-direction="short"] {
+  color: var(--atlas-down);
+}
+
+.atlas-journal__cell[data-tone="up"],
+.atlas-journal__metric-value[data-tone="up"] {
+  color: var(--atlas-up);
+}
+
+.atlas-journal__cell[data-tone="down"],
+.atlas-journal__metric-value[data-tone="down"] {
+  color: var(--atlas-down);
+}
+
+.atlas-journal__open {
+  color: var(--atlas-muted);
+  font-size: 10px;
+  font-style: italic;
+}
+
+.atlas-journal__executions {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  padding: 8px 10px;
+  overflow-y: auto;
+}
+
+.atlas-journal__account {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.atlas-journal__account-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--atlas-border);
+}
+
+.atlas-journal__account-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--atlas-fg);
+}
+
+.atlas-journal__account-count {
+  font-size: 10px;
+  color: var(--atlas-muted);
+}
+
+.atlas-journal__account-head .atlas-journal__link,
+.atlas-journal__account-head .atlas-journal__confirm {
+  margin-left: auto;
+}
+
+.atlas-journal__confirm {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.atlas-journal__link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--atlas-muted);
+  font-size: 11px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.atlas-journal__danger {
+  padding: 2px 6px;
+  border: 1px solid var(--atlas-down);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--atlas-down);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.atlas-journal__execution {
+  display: grid;
+  grid-template-columns: minmax(56px, 1fr) 30px 28px 52px minmax(72px, 1fr);
+  gap: 6px;
+  padding: 2px 0;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--atlas-fg);
+}
+
+.atlas-journal__execution-side[data-side="buy"] {
+  color: var(--atlas-up);
+}
+
+.atlas-journal__execution-side[data-side="sell"] {
+  color: var(--atlas-down);
+}
+
+.atlas-journal__execution-time,
+.atlas-journal__execution-id {
+  color: var(--atlas-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.atlas-journal__execution-value {
+  text-align: right;
+}
+
+.atlas-journal__imports {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 6px;
+  border-top: 1px solid var(--atlas-border);
+}
+
+.atlas-journal__imports-title {
+  margin: 0 0 2px;
+  color: var(--atlas-muted);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.atlas-journal__import-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 10.5px;
+  color: var(--atlas-muted);
+}
+
+.atlas-journal__import-file {
+  color: var(--atlas-fg);
+}
+
+.atlas-journal__import-errors {
+  color: var(--atlas-down);
+}
+
+.atlas-journal__overlay {
+  position: fixed;
+  z-index: 60;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: rgb(0 0 0 / 45%);
+}
+
+.atlas-journal__dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(380px, 100%);
+  max-height: 100%;
+  border: 1px solid var(--atlas-border);
+  border-radius: 6px;
+  background: var(--atlas-bg);
+  box-shadow: 0 16px 40px rgb(0 0 0 / 45%);
+}
+
+.atlas-journal__dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--atlas-border);
+}
+
+.atlas-journal__dialog-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--atlas-fg);
+}
+
+.atlas-journal__dialog-close {
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--atlas-muted);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.atlas-journal__dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+  overflow-y: auto;
+}
+
+.atlas-journal__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.atlas-journal__field-label {
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--atlas-muted);
+}
+
+.atlas-journal__input {
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid var(--atlas-border);
+  border-radius: 3px;
+  background: var(--atlas-panel);
+  color: var(--atlas-fg);
+  font-size: 12px;
+}
+
+.atlas-journal__field-hint,
+.atlas-journal__file-name {
+  font-size: 10px;
+  color: var(--atlas-muted);
+}
+
+.atlas-journal__file {
+  font-size: 11px;
+  color: var(--atlas-muted);
+}
+
+.atlas-journal__preview {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 8px;
+  border: 1px solid var(--atlas-border);
+  border-radius: 4px;
+  background: var(--atlas-panel);
+  font-size: 11px;
+  color: var(--atlas-fg);
+}
+
+.atlas-journal__preview-errors {
+  color: var(--atlas-muted);
+  font-size: 10.5px;
+}
+
+.atlas-journal__preview-errors ul {
+  margin: 3px 0 0;
+  padding-left: 14px;
+}
+
+.atlas-journal__dialog-error {
+  margin: 0;
+  color: var(--atlas-down);
+  font-size: 11px;
+}
+
+.atlas-journal__dialog-note {
+  margin: 0;
+  color: var(--atlas-fg);
+  font-size: 12px;
+}
+
+.atlas-journal__dialog-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.atlas-journal__primary {
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--atlas-accent);
+  border-radius: 3px;
+  background: var(--atlas-accent);
+  color: var(--atlas-accent-fg);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.atlas-journal__primary:disabled {
+  opacity: 0.5;
+  cursor: default;
 }

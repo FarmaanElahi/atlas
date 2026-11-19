@@ -4,9 +4,17 @@ import type { WidgetDefinition } from "@atlas/core/components/widget-bar/widgetb
 import { applyTheme, ensureStyles } from "@atlas/core/components/ui/styles";
 import ChartInk from "./chartink/ChartInk.svelte";
 import Earnings from "./earnings/Earnings.svelte";
-import { EARNINGS_ICON, IPO_ICON, PINE_JS_ICON, SCANNER_ICON, WATCHLIST_ICON } from "./icons";
+import {
+  EARNINGS_ICON,
+  IPO_ICON,
+  JOURNAL_ICON,
+  PINE_JS_ICON,
+  SCANNER_ICON,
+  WATCHLIST_ICON,
+} from "./icons";
 import Ipo from "./ipo/Ipo.svelte";
 import Indicators from "./indicators/Indicators.svelte";
+import Journal from "./journal/Journal.svelte";
 import Watchlist from "./watchlist/Watchlist.svelte";
 
 function page(
@@ -32,5 +40,6 @@ export const pages: WidgetDefinition[] = [
   page("earnings", "Earnings", EARNINGS_ICON, Earnings),
   page("chartink", "ChartInk", SCANNER_ICON, ChartInk),
   page("ipo", "IPO", IPO_ICON, Ipo),
+  page("journal", "Journal", JOURNAL_ICON, Journal),
   page("indicators", "Indicators", PINE_JS_ICON, Indicators),
 ];

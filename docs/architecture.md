@@ -86,6 +86,7 @@ Broker page
          ├─ Earnings page
          ├─ ChartInk page
          ├─ IPO page
+         ├─ Journal page
          └─ Indicators editor
 ```
 
@@ -111,6 +112,8 @@ access and `findWidgetBar()` connect the two.
   is active and visible; no result is written to extension storage, and no
   background alarm refreshes a scanner.
 - Host-boundary values may use `any`; business checks stay separate.
+- Reactive page state must be snapshotted before it crosses the page bridge. A
+  proxy is not structured-cloneable.
 - UI styles are injected into the chart iframe, not the top-level document.
 
 ## Where to look
