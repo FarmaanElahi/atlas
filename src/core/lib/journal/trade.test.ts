@@ -20,6 +20,7 @@ function fill(
     id: `fill-${sequence}`,
     at: 1_000 * sequence,
     fee: 0,
+    executionIds: [],
     ...partial,
   };
 }
@@ -30,6 +31,8 @@ function trade(partial: Partial<Trade> & { fills: TradeFill[] }): Trade {
     journalId: "journal-1",
     symbol: { exchange: "NSE", tradingSymbol: "RELIANCE" },
     direction: "long",
+    source: "manual",
+    accountId: null,
     notes: "",
     tags: [],
     stopLoss: null,

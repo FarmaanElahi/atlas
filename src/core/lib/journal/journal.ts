@@ -3,6 +3,7 @@ import { LedgerStore } from "./ledger";
 import { ExecutionStore } from "./store";
 import { StorageExecutionPersistence } from "./storage-executions";
 import { StorageJournalPersistence } from "./storage-persistence";
+import { importedTrades } from "./grouping";
 import { getAdapter } from "./adapters";
 import type {
   BrokerAccount,
@@ -13,6 +14,7 @@ import type {
   ImportRecord,
   ImportResult,
   Journal,
+  MatchingPolicy,
   ParseResult,
 } from "./types";
 import type { TradeInput, TradeListQuery, TradePage, TradeSummary } from "./trade";
@@ -93,6 +95,28 @@ export class JournalApi {
 
   async getTrade(id: string): Promise<TradeSummary | null> {
     return this.ledger.getTrade(id);
+  }
+
+  /**
+   * Groups an account's fills into trades with the matching engines and stores
+   * them. Idempotent: re-importing the same fills creates nothing new.
+   */
+  async importExecutions(
+    accountId: string,
+    policy: MatchingPolicy,
+  ): Promise<{ created: number; skipped: number }> {
+    const { journal } = await this.ledger.state();
+    const executions = await this.executions.listExecutions({ accountIds: [accountId] });
+    const trades = importedTrades(executions, journal.id, policy);
+    return this.ledger.addTrades(trades);
+  }
+
+  async mergeTrades(ids: string[]): Promise<TradeSummary> {
+    return this.ledger.mergeTrades(ids);
+  }
+
+  async splitTrade(id: string, fillIds: string[]): Promise<[TradeSummary, TradeSummary]> {
+    return this.ledger.splitTrade(id, fillIds);
   }
 
   // --- The separate import path ---

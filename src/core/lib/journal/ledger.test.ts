@@ -50,8 +50,8 @@ function input(partial: Partial<TradeInput> = {}): TradeInput {
     symbol: { exchange: "NSE", tradingSymbol: "RELIANCE" },
     direction: "long",
     fills: [
-      { id: "f1", side: "buy", quantity: 10, price: 100, at: 1_000, fee: 0 },
-      { id: "f2", side: "sell", quantity: 10, price: 110, at: 2_000, fee: 0 },
+      { id: "f1", side: "buy", quantity: 10, price: 100, at: 1_000, fee: 0, executionIds: [] },
+      { id: "f2", side: "sell", quantity: 10, price: 110, at: 2_000, fee: 0, executionIds: [] },
     ],
     notes: "",
     tags: [],
@@ -133,8 +133,8 @@ describe("LedgerStore trades", () => {
       input({
         symbol: { exchange: "NSE", tradingSymbol: "INFY" },
         fills: [
-          { id: "a", side: "buy", quantity: 10, price: 200, at: 3_000, fee: 0 },
-          { id: "b", side: "sell", quantity: 10, price: 190, at: 4_000, fee: 0 },
+          { id: "a", side: "buy", quantity: 10, price: 200, at: 3_000, fee: 0, executionIds: [] },
+          { id: "b", side: "sell", quantity: 10, price: 190, at: 4_000, fee: 0, executionIds: [] },
         ],
       }),
     );
@@ -150,11 +150,81 @@ describe("LedgerStore trades", () => {
   it("keeps an open trade out of the win rate", async () => {
     const { store } = setup();
     await store.createTrade(
-      input({ fills: [{ id: "only", side: "buy", quantity: 10, price: 100, at: 1_000, fee: 0 }] }),
+      input({
+        fills: [
+          {
+            id: "only",
+            side: "buy",
+            quantity: 10,
+            price: 100,
+            at: 1_000,
+            fee: 0,
+            executionIds: [],
+          },
+        ],
+      }),
     );
 
     const page = await store.listTrades();
     expect(page.trades[0]?.status).toBe("open");
     expect(page.totals.winRate).toBe(0);
+  });
+});
+
+describe("LedgerStore merge and split", () => {
+  it("merges two trades of the same position", async () => {
+    const { store } = setup();
+    const first = await store.createTrade(input());
+    const second = await store.createTrade(
+      input({
+        fills: [
+          { id: "g1", side: "buy", quantity: 5, price: 100, at: 5_000, fee: 0, executionIds: [] },
+          { id: "g2", side: "sell", quantity: 5, price: 120, at: 6_000, fee: 0, executionIds: [] },
+        ],
+      }),
+    );
+
+    const merged = await store.mergeTrades([first.trade.id, second.trade.id]);
+
+    expect(merged.entryQuantity).toBe(15);
+    expect(merged.trade.fills).toHaveLength(4);
+    expect((await store.listTrades()).total).toBe(1);
+  });
+
+  it("refuses to merge different symbols", async () => {
+    const { store } = setup();
+    const first = await store.createTrade(input());
+    const second = await store.createTrade(
+      input({ symbol: { exchange: "NSE", tradingSymbol: "INFY" } }),
+    );
+
+    await expect(store.mergeTrades([first.trade.id, second.trade.id])).rejects.toThrow();
+  });
+
+  it("splits one trade into two by fills", async () => {
+    const { store } = setup();
+    const created = await store.createTrade(
+      input({
+        fills: [
+          { id: "h1", side: "buy", quantity: 10, price: 100, at: 1_000, fee: 0, executionIds: [] },
+          { id: "h2", side: "sell", quantity: 4, price: 110, at: 2_000, fee: 0, executionIds: [] },
+          { id: "h3", side: "sell", quantity: 6, price: 120, at: 3_000, fee: 0, executionIds: [] },
+        ],
+      }),
+    );
+
+    const [kept, moved] = await store.splitTrade(created.trade.id, ["h1", "h2"]);
+
+    expect(kept.trade.fills).toHaveLength(2);
+    expect(moved.trade.fills).toHaveLength(1);
+    expect((await store.listTrades()).total).toBe(2);
+  });
+
+  it("refuses a split that leaves one side empty", async () => {
+    const { store } = setup();
+    const created = await store.createTrade(input());
+    const all = created.trade.fills.map((fill) => fill.id);
+
+    await expect(store.splitTrade(created.trade.id, all)).rejects.toThrow();
   });
 });

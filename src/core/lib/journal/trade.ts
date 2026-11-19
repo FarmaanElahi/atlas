@@ -3,6 +3,7 @@ import type { PlatformSymbol } from "../earnings/types";
 export type Direction = "long" | "short";
 export type FillSide = "buy" | "sell";
 export type TradeStatus = "open" | "win" | "loss" | "breakeven";
+export type TradeSource = "manual" | "imported";
 
 export type { PlatformSymbol };
 
@@ -13,6 +14,8 @@ export interface TradeFill {
   price: number;
   at: number;
   fee: number;
+  /** Ledger rows this fill came from. Empty for hand-written fills. */
+  executionIds: string[];
 }
 
 /**
@@ -24,6 +27,9 @@ export interface Trade {
   journalId: string;
   symbol: PlatformSymbol;
   direction: Direction;
+  source: TradeSource;
+  /** The account its fills came from. Null for hand-written trades. */
+  accountId: string | null;
   fills: TradeFill[];
   notes: string;
   tags: string[];

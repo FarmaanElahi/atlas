@@ -277,6 +277,23 @@ tab, and are deliberately **unlinked** from trades.
 Keeping the two apart is the point: the journal primitive must be usable, and
 correct, with no broker data at all.
 
+### Grouping fills into trades
+
+An import can be turned into trades in one step. Fills are **aggregated by order
+id**, the running position decides which orders are entries and which are exits,
+and the matching engine pairs them with `fifo`, `lifo`, or `wavg`. A trade runs
+from flat to flat; a sign flip starts the next one.
+
+- Direction comes from the first order: a buy opens a long, a sell opens a short.
+  With no prior position, everything defaults to long.
+- The trade id is the engine's stable trade key, so re-importing the same fills
+  creates nothing. Grouping is idempotent.
+- Imported trades are `source: "imported"` and remember the account and the
+  source execution ids on each fill. Hand-written trades stay `manual`.
+- **Merge** combines trades that share account, symbol, and direction. **Split**
+  separates chosen fills into a second trade. Both are corrections to the
+  machine's grouping, not edits to the fills.
+
 ## Storage and transport
 
 Both ledgers live in `chrome.storage.local`, reached from the page through the

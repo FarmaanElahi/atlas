@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import type { ParseResult } from "@atlas/core/lib/journal/types";
+  import type { MatchingPolicy, ParseResult } from "@atlas/core/lib/journal/types";
 
   interface Props {
     accounts: { id: string; accountId: string }[];
@@ -17,7 +17,8 @@
   let duplicates = $state(0);
   let busy = $state(false);
   let error = $state<string | null>(null);
-  let committed = $state<{ inserted: number; duplicates: number } | null>(null);
+  let committed = $state<{ inserted: number; duplicates: number; trades: number } | null>(null);
+  let policy = $state<MatchingPolicy>("fifo");
 
   const journalApi = () => window.atlasJournal;
 
@@ -93,7 +94,12 @@
         errors: $state.snapshot(parsed.errors),
         totalRows: parsed.totalRows,
       });
-      committed = { inserted: result.inserted, duplicates: result.duplicates };
+      const grouped = await api.importExecutions(accountId.trim(), policy);
+      committed = {
+        inserted: result.inserted,
+        duplicates: result.duplicates,
+        trades: grouped.created,
+      };
     } catch (cause) {
       error = cause instanceof Error ? cause.message : String(cause);
     } finally {
@@ -125,7 +131,7 @@
     {#if committed}
       <div class="atlas-journal__dialog-body">
         <p class="atlas-journal__dialog-note">
-          Imported {committed.inserted} executions.
+          Imported {committed.inserted} executions and created {committed.trades} trades.
           {committed.duplicates > 0 ? `${committed.duplicates} were already present.` : ""}
         </p>
         <div class="atlas-journal__dialog-actions">
@@ -158,6 +164,19 @@
                 ? "Existing account."
                 : "A new account will be created."}
           </span>
+        </label>
+
+        <label class="atlas-journal__field">
+          <span class="atlas-journal__field-label">Matching</span>
+          <select
+            class="atlas-journal__input"
+            value={policy}
+            onchange={(event) => (policy = event.currentTarget.value as MatchingPolicy)}
+          >
+            <option value="fifo">FIFO</option>
+            <option value="lifo">LIFO</option>
+            <option value="wavg">Weighted average</option>
+          </select>
         </label>
 
         <label class="atlas-journal__field">

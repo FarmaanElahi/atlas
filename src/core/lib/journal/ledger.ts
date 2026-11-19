@@ -151,6 +151,8 @@ export class LedgerStore {
 
     const trade: Trade = {
       ...normalize(input),
+      source: "manual",
+      accountId: null,
       id: nextId("trade", at),
       journalId: journal.id,
       createdAt: at,
@@ -167,6 +169,8 @@ export class LedgerStore {
 
     const trade: Trade = {
       ...normalize(input),
+      source: existing.source,
+      accountId: existing.accountId,
       id: existing.id,
       journalId: existing.journalId,
       createdAt: existing.createdAt,
@@ -179,6 +183,112 @@ export class LedgerStore {
 
   async deleteTrade(id: string): Promise<void> {
     await this.persistence.deleteTrade(id);
+  }
+
+  /** Writes imported trades, skipping ids that already exist (idempotent). */
+  async addTrades(trades: Trade[]): Promise<{ created: number; skipped: number }> {
+    let created = 0;
+    let skipped = 0;
+
+    for (const trade of trades) {
+      if (await this.persistence.getTrade(trade.id)) {
+        skipped += 1;
+        continue;
+      }
+      await this.persistence.putTrade(trade);
+      created += 1;
+    }
+
+    return { created, skipped };
+  }
+
+  /**
+   * Combines trades that describe the same position. Refuses anything that is
+   * not the same account, symbol, and direction, which would produce a trade no
+   * broker could report.
+   */
+  async mergeTrades(ids: string[]): Promise<TradeSummary> {
+    if (ids.length < 2) throw new Error("Select at least two trades to merge.");
+
+    const trades: Trade[] = [];
+    for (const id of ids) {
+      const trade = await this.persistence.getTrade(id);
+      if (!trade) throw new Error("One of those trades no longer exists.");
+      trades.push(trade);
+    }
+
+    const [first] = trades;
+    if (!first) throw new Error("Select at least two trades to merge.");
+
+    const samePosition = trades.every(
+      (trade) =>
+        trade.symbol.exchange === first.symbol.exchange &&
+        trade.symbol.tradingSymbol === first.symbol.tradingSymbol &&
+        trade.accountId === first.accountId &&
+        trade.direction === first.direction,
+    );
+    if (!samePosition) {
+      throw new Error("Merged trades must share account, symbol, and direction.");
+    }
+
+    const fills = trades.flatMap((trade) => trade.fills).sort((a, b) => a.at - b.at);
+    const merged: Trade = {
+      id: nextId("trade", this.now()),
+      journalId: first.journalId,
+      accountId: first.accountId,
+      source: trades.every((trade) => trade.source === "imported") ? "imported" : "manual",
+      symbol: first.symbol,
+      direction: first.direction,
+      fills,
+      notes: trades
+        .map((trade) => trade.notes)
+        .filter((note) => note !== "")
+        .join("\n"),
+      tags: [...new Set(trades.flatMap((trade) => trade.tags))],
+      stopLoss: first.stopLoss,
+      target: first.target,
+      createdAt: Math.min(...trades.map((trade) => trade.createdAt)),
+      updatedAt: this.now(),
+    };
+
+    for (const trade of trades) await this.persistence.deleteTrade(trade.id);
+    await this.persistence.putTrade(merged);
+    return summarizeTrade(merged);
+  }
+
+  /**
+   * Splits one trade. The returned pair is `[selected, remainder]`, where
+   * `fillIds` names the fills that move into the first trade.
+   */
+  async splitTrade(id: string, fillIds: string[]): Promise<[TradeSummary, TradeSummary]> {
+    const trade = await this.persistence.getTrade(id);
+    if (!trade) throw new Error("That trade no longer exists.");
+
+    const selected = new Set(fillIds);
+    const moved = trade.fills.filter((fill) => selected.has(fill.id));
+    const kept = trade.fills.filter((fill) => !selected.has(fill.id));
+
+    if (moved.length === 0 || kept.length === 0) {
+      throw new Error("A split needs fills on both sides.");
+    }
+
+    const at = this.now();
+    const make = (fills: Trade["fills"], suffix: string): Trade => ({
+      ...trade,
+      id: nextId(`trade${suffix}`, at),
+      fills,
+      createdAt: at,
+      updatedAt: at,
+    });
+
+    const first = make(moved, "-a");
+    const second = make(kept, "-b");
+
+    await this.persistence.deleteTrade(trade.id);
+    await this.persistence.putTrade(first);
+    await this.persistence.putTrade(second);
+
+    return [summarizeTrade(first), summarizeTrade(second)];
   }
 
   private async ensureJournal(): Promise<{ journal: Journal; meta: JournalMeta }> {
@@ -207,7 +317,9 @@ export class LedgerStore {
   }
 }
 
-function normalize(input: TradeInput): Omit<Trade, "id" | "journalId" | "createdAt" | "updatedAt"> {
+function normalize(
+  input: TradeInput,
+): Omit<Trade, "id" | "journalId" | "createdAt" | "updatedAt" | "source" | "accountId"> {
   return {
     symbol: {
       exchange: input.symbol.exchange.trim().toUpperCase(),
@@ -221,6 +333,7 @@ function normalize(input: TradeInput): Omit<Trade, "id" | "journalId" | "created
       price: fill.price,
       at: fill.at,
       fee: Number.isFinite(fill.fee) ? fill.fee : 0,
+      executionIds: [...fill.executionIds],
     })),
     notes: input.notes.trim(),
     tags: input.tags.map((tag) => tag.trim()).filter((tag) => tag !== ""),
