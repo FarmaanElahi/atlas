@@ -34,6 +34,29 @@
 
   const api = () => window.atlasJournal;
   const warning = $derived(stopSideWarning(draft));
+
+  let failedLogos = $state<string[]>([]);
+
+  function resultName(item: SearchSymbolResultItem): string {
+    return item.name ?? item.full_name ?? item.symbol;
+  }
+
+  function resultTicker(item: SearchSymbolResultItem): string {
+    return (item.symbol ?? "").replace(/[-.](EQ|BE|SM|ST|BZ)$/i, "");
+  }
+
+  function resultLogo(item: SearchSymbolResultItem): string | null {
+    return item.logo_urls?.[0] ?? null;
+  }
+
+  function resultKey(item: SearchSymbolResultItem): string {
+    return `${item.exchange ?? ""}:${item.symbol ?? ""}`;
+  }
+
+  function markLogoFailed(item: SearchSymbolResultItem): void {
+    const key = resultKey(item);
+    if (!failedLogos.includes(key)) failedLogos = [...failedLogos, key];
+  }
   const editing = $derived(trade !== null);
 
   function toDraft(source: Trade | null): TradeInput {
@@ -222,9 +245,23 @@
           <div class="atlas-journal__results">
             {#each results as item (item.symbol + item.exchange)}
               <button class="atlas-journal__result" type="button" onclick={() => pickSymbol(item)}>
-                <span class="atlas-journal__result-symbol">{item.symbol}</span>
-                <span class="atlas-journal__result-meta">
-                  {item.exchange}{item.inst ? ` · ${item.inst}` : ""}
+                <span class="atlas-journal__result-avatar">
+                  {#if resultLogo(item) && !failedLogos.includes(resultKey(item))}
+                    <img
+                      src={resultLogo(item)}
+                      alt=""
+                      loading="lazy"
+                      onerror={() => markLogoFailed(item)}
+                    />
+                  {:else}
+                    <span aria-hidden="true">{resultName(item).charAt(0).toUpperCase()}</span>
+                  {/if}
+                </span>
+                <span class="atlas-journal__result-text">
+                  <span class="atlas-journal__result-name">{resultName(item)}</span>
+                  <span class="atlas-journal__result-meta">
+                    {resultTicker(item)}{item.exchange ? ` · ${item.exchange}` : ""}
+                  </span>
                 </span>
               </button>
             {/each}
