@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onDestroy, onMount } from "svelte";
+  import { SvelteMap, SvelteSet } from "svelte/reactivity";
   import type { Trade, TradePage } from "@atlas/core/lib/journal/trade";
   import type { MatchingPolicy } from "@atlas/core/lib/journal/types";
   import { JOURNAL_SETTINGS_KEY } from "@atlas/core/lib/journal/protocol";
@@ -43,6 +44,84 @@
 
   const journalApi = () => window.atlasJournal;
   const storageApi = () => window.atlasStorage;
+
+  // Live marks for open positions, keyed by platform symbol.
+  const prices = new SvelteMap<string, number>();
+  const quotes = new SvelteMap<string, () => void>();
+  const resolving = new SvelteSet<string>();
+
+  function priceKey(symbol: { exchange: string; tradingSymbol: string }): string {
+    return `${symbol.exchange}:${symbol.tradingSymbol}`;
+  }
+
+  let unrealizedTotal = $derived.by(() => {
+    let total = 0;
+    let priced = false;
+
+    for (const summary of page.trades) {
+      if (summary.status !== "open") continue;
+      const price = prices.get(priceKey(summary.trade.symbol));
+      if (price === undefined) continue;
+
+      const sign = summary.trade.direction === "long" ? 1 : -1;
+      total += (price - summary.avgEntryPrice) * summary.openQuantity * sign;
+      priced = true;
+    }
+
+    return priced ? Math.round(total * 100) / 100 : null;
+  });
+
+  $effect(() => {
+    const wanted = new Set(
+      page.trades.filter((t) => t.status === "open").map((t) => priceKey(t.trade.symbol)),
+    );
+
+    for (const key of wanted) {
+      if (quotes.has(key) || resolving.has(key)) continue;
+      resolving.add(key);
+      void subscribeQuote(key);
+    }
+
+    for (const [key, off] of quotes) {
+      if (wanted.has(key)) continue;
+      off();
+      quotes.delete(key);
+    }
+  });
+
+  async function subscribeQuote(key: string): Promise<void> {
+    const platform = window.atlasPlatformSymbols;
+    const feed = window.atlasQuotes;
+    const summary = page.trades.find((t) => priceKey(t.trade.symbol) === key);
+
+    if (!platform || !feed || !summary) {
+      resolving.delete(key);
+      return;
+    }
+
+    try {
+      const resolved = await platform.resolve(summary.trade.symbol);
+      if (!resolved) {
+        resolving.delete(key);
+        return;
+      }
+
+      const off = feed.subscribe(resolved.hostSymbol, (quote) => {
+        const price = quote.v?.lp;
+        if (typeof price === "number" && price > 0) prices.set(key, price);
+      });
+      quotes.set(key, off);
+    } catch {
+      // A symbol the host cannot quote simply stays unmarked.
+    } finally {
+      resolving.delete(key);
+    }
+  }
+
+  onDestroy(() => {
+    for (const off of quotes.values()) off();
+    quotes.clear();
+  });
 
   onMount(() => {
     // The page lives in the chart iframe, but this component runs in the
@@ -349,15 +428,17 @@
         <span class="atlas-journal__metric-label">Unrealised</span>
         <span
           class="atlas-journal__metric-value"
-          data-tone={page.totals.unrealizedPnl > 0
-            ? "up"
-            : page.totals.unrealizedPnl < 0
-              ? "down"
-              : "flat"}
+          data-tone={unrealizedTotal === null
+            ? "flat"
+            : unrealizedTotal > 0
+              ? "up"
+              : unrealizedTotal < 0
+                ? "down"
+                : "flat"}
         >
-          {page.totals.unrealizedPnl === 0
+          {unrealizedTotal === null
             ? "—"
-            : `${page.totals.unrealizedPnl > 0 ? "+" : ""}${page.totals.unrealizedPnl.toFixed(2)}`}
+            : `${unrealizedTotal > 0 ? "+" : ""}${unrealizedTotal.toFixed(2)}`}
         </span>
       </div>
 
