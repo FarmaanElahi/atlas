@@ -76,7 +76,6 @@ Broker page
 │  ├─ IPO scanner fetcher (stateless)
 │  ├─ Halal status fetcher (stateless)
 │  ├─ NSE fetch, cache, and refresh alarm
-│  └─ journal IndexedDB store (extension origin)
 │
 └─ chart iframe — same-origin
    └─ host widget bar

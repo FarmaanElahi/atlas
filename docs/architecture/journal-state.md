@@ -81,34 +81,23 @@ Two invariants that the tests name:
 
 ## Storage location
 
-The ledger lives in `chrome.storage.local` under one key,
-`atlas.journal.v2.ledger`, reached through the existing [Storage API](../api/storage.md).
+Two keys in `chrome.storage.local`, through the [Storage API](../api/storage.md):
 
-```ts
-{
-  version: 2,
-  meta:     { activeJournalId, datasetVersion },
-  journals: Journal[],
-  trades:   Trade[],
-}
+```text
+atlas.journal.v2.ledger       journals, trades
+atlas.journal.v2.executions   accounts, executions, imports, raw CSV
 ```
 
-Why not IndexedDB: the ledger is a few hundred KB of authored records, not a
-stream of ticks. One key means one atomic write — a save lands whole or not at
-all — and it removes the service worker, the schema version, and the object
-stores from the data path entirely. The worker stays responsible for the CSV
-execution ledger, which is the bulky, append-heavy half.
+Both are authored or imported records, measured in hundreds of kilobytes, not in
+ticks. One key per ledger buys an atomic write per save, and the split keeps a
+trade edit from rewriting imported fills.
 
-Two consequences:
+Consequences:
 
-- **Writes are serialised.** `chrome.storage` makes each `set` atomic, but a
-  read-modify-write can still interleave, so all ledger operations go through one
-  queue.
-- **The whole ledger is rewritten per change.** At a few hundred trades that is
-  low single-digit milliseconds. It would be the wrong shape at tens of
-  thousands, which is where executions already differ and stay out.
-
-Preferences keep their own keys in the same area, through the same API.
+- **Writes are serialised per ledger.** `chrome.storage` makes each `set` atomic,
+  but a read-modify-write can interleave, so each ledger has one queue.
+- **No schema upgrades, no object stores, no worker.** IndexedDB plays no part in
+  the journal.
 
 ## Write rules
 

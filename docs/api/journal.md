@@ -9,13 +9,11 @@ Code:
 - `src/core/lib/journal/journal.ts` — MAIN-world client at `window.atlasJournal`
 - `src/core/lib/journal/protocol.ts` — page-bridge channel, operations, database constants
 - `src/core/lib/journal/ledger.ts` — `LedgerStore` and the `LedgerPersistence` contract (journals and trades)
-- `src/core/lib/journal/storage-persistence.ts` — the ledger in `chrome.storage.local`, one key
+- `src/core/lib/journal/storage-persistence.ts` — the trade ledger in `chrome.storage.local`, one key
+- `src/core/lib/journal/storage-executions.ts` — the execution ledger in `chrome.storage.local`, one key
 - `src/core/lib/journal/store.ts` — `ExecutionStore` for the CSV execution ledger
 - `src/core/lib/journal/summary.ts` — list totals
 - `src/core/lib/journal/adapters/` — the separate CSV ingestion path (see [Imports](#imports))
-- `src/content/journal/journal-bridge.ts` — content-script relay to the service worker
-- `src/background/journal/index.ts` — worker action handler
-- `src/background/journal/idb.ts` — IndexedDB persistence for executions and imports
 - `src/core/pages/journal/` — the Journal widget and its trade editor
 - `public/manifest.json` — `unlimitedStorage` permission
 
@@ -281,21 +279,19 @@ correct, with no broker data at all.
 
 ## Storage and transport
 
-Trades and journals live in `chrome.storage.local` under `atlas.journal.v2.ledger`,
-reached from the page through the [Storage API](storage.md):
+Both ledgers live in `chrome.storage.local`, reached from the page through the
+[Storage API](storage.md):
 
-```text
-window.atlasJournal
-  → journal ledger (one JSON value)
-  → atrium:storage:request            (op, key, area: "local")
-  → content script
-  → chrome.storage.local
-```
+| Key                           | Holds                                  |
+| ----------------------------- | -------------------------------------- |
+| `atlas.journal.v2.ledger`     | journals and trades                    |
+| `atlas.journal.v2.executions` | accounts, executions, imports, raw CSV |
 
-The ledger is one key, so a save is one atomic write. No service worker sits in
-this path.
+Two keys, not one: a trade edit rewrites the trade ledger only, so it never
+touches megabytes of imported fills. Each key is written whole, which makes every
+save atomic, and both are serialised through one queue per ledger.
 
-The CSV execution ledger is separate and still uses the service worker.
+The service worker is not in this path.
 
 ## State ownership
 

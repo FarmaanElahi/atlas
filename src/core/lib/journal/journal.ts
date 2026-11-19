@@ -1,14 +1,9 @@
-import { PageBridgeClient } from "../bridge/page-bridge";
 import type { StorageApi } from "../storage/storage";
 import { LedgerStore } from "./ledger";
+import { ExecutionStore } from "./store";
+import { StorageExecutionPersistence } from "./storage-executions";
 import { StorageJournalPersistence } from "./storage-persistence";
 import { getAdapter } from "./adapters";
-import {
-  JOURNAL_REQUEST,
-  JOURNAL_RESPONSE,
-  JOURNAL_RPC_TIMEOUT_MS,
-  type JournalRequestPayload,
-} from "./protocol";
 import type {
   BrokerAccount,
   BrokerId,
@@ -39,16 +34,11 @@ export class JournalApi {
   readonly ready: Promise<void>;
 
   private readonly ledger: LedgerStore;
-
-  private readonly bridge = new PageBridgeClient({
-    requestType: JOURNAL_REQUEST,
-    responseType: JOURNAL_RESPONSE,
-    idPrefix: "atlas-journal",
-    timeoutMs: JOURNAL_RPC_TIMEOUT_MS,
-  });
+  private readonly executions: ExecutionStore;
 
   constructor(storage: StorageApi) {
     this.ledger = new LedgerStore(new StorageJournalPersistence(storage));
+    this.executions = new ExecutionStore(new StorageExecutionPersistence(storage));
 
     this.ready = this.ledger.state().then(
       () => undefined,
@@ -58,7 +48,7 @@ export class JournalApi {
 
   async state(): Promise<JournalState> {
     const ledger = await this.ledger.state();
-    const accounts = await this.request<BrokerAccount[]>({ op: "listAccounts" }).catch(() => []);
+    const accounts = await this.executions.listAccounts().catch(() => []);
 
     return { ...ledger, accounts };
   }
@@ -82,15 +72,9 @@ export class JournalApi {
   }
 
   async addAccount(input: { broker: BrokerId; accountId: string }): Promise<BrokerAccount> {
-    return this.request<BrokerAccount>({
-      op: "addAccount",
-      broker: input.broker,
-      accountId: input.accountId,
-    });
+    return this.executions.addAccount(input);
   }
 
-  // `id` is reserved by the page bridge for request correlation, so every
-  // trade reference travels as `tradeId`.
   async createTrade(input: TradeInput): Promise<TradeSummary> {
     return this.ledger.createTrade(input);
   }
@@ -128,30 +112,26 @@ export class JournalApi {
   }
 
   async countExisting(accountId: string, brokerTradeIds: string[]): Promise<number> {
-    return this.request<number>({ op: "countExisting", accountId, brokerTradeIds });
+    return this.executions.countExisting(accountId, brokerTradeIds);
   }
 
   async commitImport(input: CommitImportInput): Promise<ImportResult> {
-    return this.request<ImportResult>({ op: "commitImport", ...input });
+    return this.executions.commitImport(input);
   }
 
   async listImports(accountId?: string): Promise<ImportRecord[]> {
-    return this.request<ImportRecord[]>({ op: "listImports", accountId });
+    return this.executions.listImports(accountId);
   }
 
   async clearAccount(accountId: string): Promise<void> {
-    await this.request({ op: "clearAccount", accountId });
+    await this.executions.clearAccount(accountId);
   }
 
   async listExecutions(query: ExecutionQuery = {}): Promise<Execution[]> {
-    return this.request<Execution[]>({ op: "listExecutions", query });
+    return this.executions.listExecutions(query);
   }
 
   dispose(): void {
-    this.bridge.dispose();
-  }
-
-  private request<T>(payload: JournalRequestPayload): Promise<T> {
-    return this.bridge.request<T>(payload);
+    // Nothing to tear down: the client owns no listeners.
   }
 }
