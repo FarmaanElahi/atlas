@@ -279,25 +279,21 @@ correct, with no broker data at all.
 
 ## Storage and transport
 
-Trades live in IndexedDB in the service worker, under the extension origin,
-alongside the execution ledger but in a separate store.
+Trades and journals live in `chrome.storage.local` under `atlas.journal.v2.ledger`,
+reached from the page through the [Storage API](storage.md):
 
 ```text
 window.atlasJournal
-  → atlas:journal:request
+  → journal ledger (one JSON value)
+  → atrium:storage:request            (op, key, area: "local")
   → content script
-  → chrome.runtime.sendMessage({ action: "journal/request" })
-  → service worker
-  → IndexedDB (extension origin)
-  → atlas:journal:response
-  → caller promise
+  → chrome.storage.local
 ```
 
-The service worker router, envelope, and timeouts are the shared
-[Background bridge](background-bridge.md).
+The ledger is one key, so a save is one atomic write. No service worker sits in
+this path.
 
-The worker may be terminated between calls, so no call depends on state left by
-a previous one.
+The CSV execution ledger is separate and still uses the service worker.
 
 ## State ownership
 

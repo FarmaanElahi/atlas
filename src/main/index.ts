@@ -24,7 +24,7 @@ window.atlasChartInk = new ChartInkApi(storageApi);
 window.atlasEarnings = new EarningsApi();
 window.atlasHalalStocks = new HalalStockApi();
 window.atlasIpo = new IpoApi(storageApi);
-window.atlasJournal = new JournalApi();
+window.atlasJournal = new JournalApi(storageApi);
 
 onChartWidget((widget) => {
   window.atlasWatchlist = new WatchList(widget, storageApi);

@@ -81,24 +81,34 @@ Two invariants that the tests name:
 
 ## Storage location
 
-IndexedDB, in the service worker, under the extension origin, in its own `trades`
-store alongside the `executions` store.
+The ledger lives in `chrome.storage.local` under one key,
+`atlas.journal.v2.ledger`, reached through the existing [Storage API](../api/storage.md).
 
-The alternatives and their costs are unchanged: `chrome.storage.sync` is roughly
-100 KB in total, `chrome.storage.local` re-serialises a whole value on every
-write, and IndexedDB in the content script would put journal data in the **broker
-page's origin**, where the site could read it.
+```ts
+{
+  version: 2,
+  meta:     { activeJournalId, datasetVersion },
+  journals: Journal[],
+  trades:   Trade[],
+}
+```
+
+Why not IndexedDB: the ledger is a few hundred KB of authored records, not a
+stream of ticks. One key means one atomic write — a save lands whole or not at
+all — and it removes the service worker, the schema version, and the object
+stores from the data path entirely. The worker stays responsible for the CSV
+execution ledger, which is the bulky, append-heavy half.
 
 Two consequences:
 
-- **No call may depend on worker memory from a previous call.** The worker is
-  terminated routinely; every read loads what it needs.
-- **The manifest needs `unlimitedStorage`.** Without it the origin quota is a
-  fraction of available disk.
+- **Writes are serialised.** `chrome.storage` makes each `set` atomic, but a
+  read-modify-write can still interleave, so all ledger operations go through one
+  queue.
+- **The whole ledger is rewritten per change.** At a few hundred trades that is
+  low single-digit milliseconds. It would be the wrong shape at tens of
+  thousands, which is where executions already differ and stay out.
 
-Page preferences — sort column, sort direction, symbol filter, active tab — stay
-in `chrome.storage.local` under `atlas.journal.v1.settings`, through the existing
-[Storage API](../api/storage.md).
+Preferences keep their own keys in the same area, through the same API.
 
 ## Write rules
 

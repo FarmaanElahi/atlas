@@ -1,5 +1,6 @@
 import { installPageBridgeHandler, postPageEvent } from "../bridge/page-bridge";
 import {
+  isStorageArea,
   isStorageRequest,
   STORAGE_CHANGED,
   STORAGE_REQUEST,
@@ -13,11 +14,15 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+function areaStore(request: StorageRequest): chrome.storage.StorageArea {
+  return request.area === "local" ? chrome.storage.local : chrome.storage.sync;
+}
+
 export async function handleStorageRequest(request: StorageRequest): Promise<StorageResponse> {
   try {
     switch (request.op) {
       case "get": {
-        const values = await chrome.storage.sync.get(request.key);
+        const values = await areaStore(request).get(request.key);
         return {
           type: STORAGE_RESPONSE,
           id: request.id,
@@ -26,11 +31,11 @@ export async function handleStorageRequest(request: StorageRequest): Promise<Sto
         };
       }
       case "set": {
-        await chrome.storage.sync.set({ [request.key]: request.value });
+        await areaStore(request).set({ [request.key]: request.value });
         return { type: STORAGE_RESPONSE, id: request.id, ok: true };
       }
       case "remove": {
-        await chrome.storage.sync.remove(request.key);
+        await areaStore(request).remove(request.key);
         return { type: STORAGE_RESPONSE, id: request.id, ok: true };
       }
     }
@@ -63,9 +68,9 @@ export function installStorageBridge(): () => void {
   });
 
   const onStorageChanged = (changes: StorageChanges, areaName: string) => {
-    if (areaName !== "sync") return;
+    if (!isStorageArea(areaName)) return;
 
-    postPageEvent(STORAGE_CHANGED, { changes });
+    postPageEvent(STORAGE_CHANGED, { area: areaName, changes });
   };
 
   chrome.storage.onChanged.addListener(onStorageChanged);

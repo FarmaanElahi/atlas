@@ -4,6 +4,7 @@ import {
   STORAGE_CHANGED,
   STORAGE_REQUEST,
   STORAGE_RESPONSE,
+  type StorageArea,
   type StorageChanges,
   type StorageOperation,
 } from "./protocol";
@@ -43,16 +44,25 @@ export class StorageApi {
     };
   }
 
-  async get<T>(key: string): Promise<T | null> {
-    return this.bridge.request<T | null>({ op: "get", key } satisfies StoragePayload);
+  async get<T>(key: string, options: StorageOptions = {}): Promise<T | null> {
+    return this.bridge.request<T | null>({
+      op: "get",
+      key,
+      area: options.area,
+    } satisfies StoragePayload);
   }
 
-  async set<T>(key: string, value: T): Promise<void> {
-    await this.bridge.request({ op: "set", key, value } satisfies StoragePayload);
+  async set<T>(key: string, value: T, options: StorageOptions = {}): Promise<void> {
+    await this.bridge.request({
+      op: "set",
+      key,
+      value,
+      area: options.area,
+    } satisfies StoragePayload);
   }
 
-  async remove(key: string): Promise<void> {
-    await this.bridge.request({ op: "remove", key } satisfies StoragePayload);
+  async remove(key: string, options: StorageOptions = {}): Promise<void> {
+    await this.bridge.request({ op: "remove", key, area: options.area } satisfies StoragePayload);
   }
 
   dispose(): void {
@@ -61,8 +71,14 @@ export class StorageApi {
   }
 }
 
+export interface StorageOptions {
+  /** Defaults to `sync`, which is what every pre-journal caller wants. */
+  area?: StorageArea;
+}
+
 interface StoragePayload extends Record<string, unknown> {
   op: StorageOperation;
   key: string;
+  area?: StorageArea;
   value?: unknown;
 }

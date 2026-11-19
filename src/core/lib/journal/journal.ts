@@ -1,4 +1,7 @@
 import { PageBridgeClient } from "../bridge/page-bridge";
+import type { StorageApi } from "../storage/storage";
+import { LedgerStore } from "./ledger";
+import { StorageJournalPersistence } from "./storage-persistence";
 import { getAdapter } from "./adapters";
 import {
   JOURNAL_REQUEST,
@@ -31,6 +34,8 @@ export class JournalApi {
   /** Resolves once the first round trip settles. It never rejects. */
   readonly ready: Promise<void>;
 
+  private readonly ledger: LedgerStore;
+
   private readonly bridge = new PageBridgeClient({
     requestType: JOURNAL_REQUEST,
     responseType: JOURNAL_RESPONSE,
@@ -38,15 +43,22 @@ export class JournalApi {
     timeoutMs: JOURNAL_RPC_TIMEOUT_MS,
   });
 
-  constructor() {
-    this.ready = this.bridge.request({ op: "state" }).then(
+  constructor(storage: StorageApi) {
+    this.ledger = new LedgerStore(new StorageJournalPersistence(storage));
+
+    this.ready = this.ledger.state().then(
       () => undefined,
       () => undefined,
     );
   }
 
   async state(): Promise<JournalState> {
-    return this.request<JournalState>({ op: "state" });
+    const ledger = await this.ledger.state();
+    const accounts = await this.request<JournalState>({ op: "state" })
+      .then((state) => state.accounts)
+      .catch(() => []);
+
+    return { ...ledger, accounts };
   }
 
   async getJournal(): Promise<Journal> {
@@ -55,11 +67,11 @@ export class JournalApi {
   }
 
   async createJournal(name: string): Promise<Journal> {
-    return this.request<Journal>({ op: "createJournal", name });
+    return this.ledger.createJournal(name);
   }
 
   async setActiveJournal(id: string): Promise<void> {
-    await this.request({ op: "setActiveJournal", journalId: id });
+    await this.ledger.setActiveJournal(id);
   }
 
   async listAccounts(): Promise<BrokerAccount[]> {
@@ -78,23 +90,23 @@ export class JournalApi {
   // `id` is reserved by the page bridge for request correlation, so every
   // trade reference travels as `tradeId`.
   async createTrade(input: TradeInput): Promise<TradeSummary> {
-    return this.request<TradeSummary>({ op: "createTrade", input });
+    return this.ledger.createTrade(input);
   }
 
   async updateTrade(id: string, input: TradeInput): Promise<TradeSummary> {
-    return this.request<TradeSummary>({ op: "updateTrade", tradeId: id, input });
+    return this.ledger.updateTrade(id, input);
   }
 
   async deleteTrade(id: string): Promise<void> {
-    await this.request({ op: "deleteTrade", tradeId: id });
+    await this.ledger.deleteTrade(id);
   }
 
   async listTrades(query: TradeListQuery = {}): Promise<TradePage> {
-    return this.request<TradePage>({ op: "listTrades", query });
+    return this.ledger.listTrades(query);
   }
 
   async getTrade(id: string): Promise<TradeSummary | null> {
-    return this.request<TradeSummary | null>({ op: "getTrade", tradeId: id });
+    return this.ledger.getTrade(id);
   }
 
   // --- The separate import path ---
