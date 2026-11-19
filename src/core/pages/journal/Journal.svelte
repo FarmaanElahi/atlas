@@ -222,13 +222,29 @@
       {/if}
     </div>
 
-    <div class="atlas-journal__actions">
+    <div class="atlas-watchlist__header-actions">
       {#if settings.tab === "executions"}
         <button class="atlas-journal__import" type="button" onclick={() => (importOpen = true)}>
           Import
         </button>
       {:else}
-        <button class="atlas-journal__primary" type="button" onclick={openNew}>New trade</button>
+        <button
+          class="atlas-watchlist__header-action"
+          type="button"
+          title="New trade"
+          aria-label="New trade"
+          onclick={openNew}
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path
+              d="M8 3v10M3 8h10"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+            ></path>
+          </svg>
+        </button>
       {/if}
     </div>
   </header>
