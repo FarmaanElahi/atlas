@@ -1,4 +1,5 @@
 import { summarizeTrade, totalsOf } from "./trade";
+import type { TradeOverrideRecord } from "./projection";
 import type {
   Trade,
   TradeInput,
@@ -22,6 +23,10 @@ export interface LedgerPersistence {
   getTrade(id: string): Promise<Trade | null>;
   putTrade(trade: Trade): Promise<void>;
   deleteTrade(id: string): Promise<void>;
+
+  listOverrides(journalId: string): Promise<TradeOverrideRecord[]>;
+  putOverride(override: TradeOverrideRecord): Promise<void>;
+  deleteOverride(id: string): Promise<void>;
 }
 
 export interface LedgerState {
@@ -148,6 +153,18 @@ export class LedgerStore {
       totals: totalsOf(withStatus),
       total: sorted.length,
     };
+  }
+
+  listOverrides(journalId: string): Promise<TradeOverrideRecord[]> {
+    return this.persistence.listOverrides(journalId);
+  }
+
+  async putOverride(override: TradeOverrideRecord): Promise<void> {
+    await this.persistence.putOverride(override);
+  }
+
+  async deleteOverride(id: string): Promise<void> {
+    await this.persistence.deleteOverride(id);
   }
 
   async listManualTrades(): Promise<Trade[]> {

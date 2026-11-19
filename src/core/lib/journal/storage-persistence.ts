@@ -1,16 +1,18 @@
 import type { StorageApi } from "../storage/storage";
 import type { LedgerPersistence } from "./ledger";
+import type { TradeOverrideRecord } from "./projection";
 import type { Trade } from "./trade";
 import type { Journal, JournalMeta } from "./types";
 
 export const JOURNAL_LEDGER_KEY = "atlas.journal.v2.ledger";
-const LEDGER_VERSION = 2;
+const LEDGER_VERSION = 3;
 
 interface LedgerRecord {
   version: number;
   meta: JournalMeta;
   journals: Journal[];
   trades: Trade[];
+  overrides: TradeOverrideRecord[];
 }
 
 function emptyRecord(): LedgerRecord {
@@ -19,6 +21,7 @@ function emptyRecord(): LedgerRecord {
     meta: { activeJournalId: "", datasetVersion: 0 },
     journals: [],
     trades: [],
+    overrides: [],
   };
 }
 
@@ -31,6 +34,7 @@ function parseRecord(raw: unknown): LedgerRecord {
 
   const journals = Array.isArray(raw.journals) ? (raw.journals as Journal[]) : [];
   const trades = Array.isArray(raw.trades) ? (raw.trades as Trade[]) : [];
+  const overrides = Array.isArray(raw.overrides) ? (raw.overrides as TradeOverrideRecord[]) : [];
   const meta = isRecord(raw.meta)
     ? {
         activeJournalId:
@@ -39,7 +43,7 @@ function parseRecord(raw: unknown): LedgerRecord {
       }
     : { activeJournalId: "", datasetVersion: 0 };
 
-  return { version: LEDGER_VERSION, meta, journals, trades };
+  return { version: LEDGER_VERSION, meta, journals, trades, overrides };
 }
 
 /**
@@ -99,6 +103,24 @@ export class StorageJournalPersistence implements LedgerPersistence {
   async deleteTrade(id: string): Promise<void> {
     await this.mutate((record) => {
       record.trades = record.trades.filter((trade) => trade.id !== id);
+    });
+  }
+
+  listOverrides(journalId: string): Promise<TradeOverrideRecord[]> {
+    return this.read((record) => record.overrides.filter((item) => item.journalId === journalId));
+  }
+
+  async putOverride(override: TradeOverrideRecord): Promise<void> {
+    await this.mutate((record) => {
+      const index = record.overrides.findIndex((item) => item.id === override.id);
+      if (index === -1) record.overrides.push(override);
+      else record.overrides[index] = override;
+    });
+  }
+
+  async deleteOverride(id: string): Promise<void> {
+    await this.mutate((record) => {
+      record.overrides = record.overrides.filter((item) => item.id !== id);
     });
   }
 

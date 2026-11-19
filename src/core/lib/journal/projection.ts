@@ -2,10 +2,18 @@ import { matchLots, type MatchedOrder } from "./lot-matching";
 import type { Trade } from "./trade";
 import type { Execution, Journal } from "./types";
 
+export interface TradeOverrideRecord {
+  id: string;
+  journalId: string;
+  executionIds: string[];
+  groups: string[][];
+}
+
 export interface ProjectionInput {
   journal: Journal;
   executions: readonly Execution[];
   manualTrades: readonly Trade[];
+  overrides: readonly TradeOverrideRecord[];
 }
 
 function orderKey(execution: Execution): string {
@@ -87,6 +95,10 @@ function toTrade(
  * Builds the trade list: imported trades derived from executions at the
  * journal's policy, plus the trades the trader wrote.
  */
+function tradeExecutionIds(trade: Trade): string[] {
+  return trade.fills.flatMap((fill) => fill.executionIds);
+}
+
 export function projectTrades(input: ProjectionInput): Trade[] {
   const buckets = new Map<string, Execution[]>();
   for (const execution of input.executions) {
@@ -107,5 +119,33 @@ export function projectTrades(input: ProjectionInput): Trade[] {
     }
   }
 
-  return [...derived, ...input.manualTrades.filter((trade) => trade.source === "manual")];
+  const overrides = input.overrides.filter((item) => item.journalId === input.journal.id);
+  const claimed = new Set(overrides.flatMap((item) => item.executionIds));
+  const kept = derived.filter((trade) => {
+    const ids = tradeExecutionIds(trade);
+    return !(ids.length > 0 && ids.every((id) => claimed.has(id)));
+  });
+
+  const byId = new Map(input.executions.map((execution) => [execution.id, execution]));
+  const corrected: Trade[] = [];
+  for (const override of overrides) {
+    for (const group of override.groups) {
+      const executions = group
+        .map((id) => byId.get(id))
+        .filter((execution): execution is Execution => execution !== undefined);
+      const [first] = executions;
+      if (!first) continue;
+
+      const runs = matchLots(aggregateOrders(executions), input.journal.policy);
+      for (const run of runs) {
+        corrected.push(toTrade(input.journal, first.accountId, first.symbol, run));
+      }
+    }
+  }
+
+  return [
+    ...kept,
+    ...corrected,
+    ...input.manualTrades.filter((trade) => trade.source === "manual"),
+  ];
 }

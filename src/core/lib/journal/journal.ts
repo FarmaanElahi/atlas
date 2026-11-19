@@ -19,7 +19,7 @@ import type {
   MatchingPolicy,
   ParseResult,
 } from "./types";
-import type { TradeInput, TradeListQuery, TradePage, TradeSummary } from "./trade";
+import type { Trade, TradeInput, TradeListQuery, TradePage, TradeSummary } from "./trade";
 import type { LedgerState } from "./ledger";
 
 export interface JournalState extends LedgerState {
@@ -93,12 +93,13 @@ export class JournalApi {
 
   async listTrades(query: TradeListQuery = {}): Promise<TradePage> {
     const { journal } = await this.ledger.state();
-    const [executions, manual] = await Promise.all([
+    const [executions, manual, overrides] = await Promise.all([
       this.executions.listExecutions(),
       this.ledger.listManualTrades(),
+      this.ledger.listOverrides(journal.id),
     ]);
 
-    const projected = projectTrades({ journal, executions, manualTrades: manual });
+    const projected = projectTrades({ journal, executions, manualTrades: manual, overrides });
     const needle = query.symbol?.trim().toLowerCase() ?? "";
 
     const filtered = projected.filter((trade) => {
@@ -136,6 +137,69 @@ export class JournalApi {
 
   async setPolicy(policy: MatchingPolicy): Promise<Journal> {
     return this.ledger.setPolicy(policy);
+  }
+
+  /** Merge derived trades by claiming their executions in one override. */
+  async mergeTrades(ids: string[]): Promise<void> {
+    if (ids.length < 2) throw new Error("Select at least two trades to merge.");
+
+    const { journal } = await this.ledger.state();
+    const page = await this.listTrades({});
+    const selected = page.trades
+      .map((summary) => summary.trade)
+      .filter((trade) => ids.includes(trade.id));
+
+    if (selected.length < 2) throw new Error("Those trades no longer exist.");
+
+    const executionIds = [...new Set(selected.flatMap(executionIdsOf))];
+    if (executionIds.length === 0) throw new Error("Only imported trades can be merged.");
+
+    await this.writeOverride(journal.id, executionIds, [executionIds]);
+  }
+
+  /** Split one derived trade into the chosen fills and the remainder. */
+  async splitTrade(id: string, fillIds: string[]): Promise<void> {
+    const { journal } = await this.ledger.state();
+    const page = await this.listTrades({});
+    const trade = page.trades.map((summary) => summary.trade).find((item) => item.id === id);
+    if (!trade) throw new Error("That trade no longer exists.");
+    if (trade.source !== "imported") throw new Error("Only imported trades can be split.");
+
+    const selected = new Set(fillIds);
+    const moved = trade.fills
+      .filter((fill) => selected.has(fill.id))
+      .flatMap((fill) => fill.executionIds);
+    const kept = trade.fills
+      .filter((fill) => !selected.has(fill.id))
+      .flatMap((fill) => fill.executionIds);
+
+    if (moved.length === 0 || kept.length === 0) {
+      throw new Error("A split needs fills on both sides.");
+    }
+
+    await this.writeOverride(journal.id, [...moved, ...kept], [moved, kept]);
+  }
+
+  private async writeOverride(
+    journalId: string,
+    executionIds: string[],
+    groups: string[][],
+  ): Promise<void> {
+    const claimed = new Set(executionIds);
+    const existing = await this.ledger.listOverrides(journalId);
+
+    for (const override of existing) {
+      if (override.executionIds.every((executionId: string) => claimed.has(executionId))) {
+        await this.ledger.deleteOverride(override.id);
+      }
+    }
+
+    await this.ledger.putOverride({
+      id: `override-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      journalId,
+      executionIds,
+      groups,
+    });
   }
 
   // --- The separate import path ---
@@ -201,4 +265,8 @@ function compareSummaries(a: TradeSummary, b: TradeSummary, field: TradeSortFiel
   const right = summarySortValue(b, field);
   if (typeof left === "number" && typeof right === "number") return left - right;
   return String(left).localeCompare(String(right));
+}
+
+function executionIdsOf(trade: Trade): string[] {
+  return trade.fills.flatMap((fill) => fill.executionIds);
 }

@@ -39,7 +39,7 @@ describe("projectTrades", () => {
       fill({ side: "sell", quantity: 150, price: 110, at: 2_000, orderId: "x" }),
     ];
 
-    const trades = projectTrades({ journal, executions, manualTrades: [] });
+    const trades = projectTrades({ journal, executions, manualTrades: [], overrides: [] });
     expect(trades).toHaveLength(1);
     expect(trades[0]?.fills).toHaveLength(2);
     expect(trades[0]?.fills[0]?.quantity).toBe(150);
@@ -52,7 +52,7 @@ describe("projectTrades", () => {
       accountId: "zerodha:B",
     };
 
-    const trades = projectTrades({ journal, executions: [a, b], manualTrades: [] });
+    const trades = projectTrades({ journal, executions: [a, b], manualTrades: [], overrides: [] });
     expect(trades).toHaveLength(2);
   });
 
@@ -84,8 +84,36 @@ describe("projectTrades", () => {
       updatedAt: 2,
     };
 
-    const trades = projectTrades({ journal, executions: [], manualTrades: [manual] });
+    const trades = projectTrades({
+      journal,
+      executions: [],
+      manualTrades: [manual],
+      overrides: [],
+    });
     expect(trades).toHaveLength(1);
     expect(trades[0]?.source).toBe("manual");
+  });
+});
+
+describe("projectTrades overrides", () => {
+  it("replaces a derived trade with the groups an override claims", () => {
+    const executions = [
+      fill({ side: "buy", quantity: 10, price: 100, at: 1_000, orderId: "e" }),
+      fill({ side: "sell", quantity: 10, price: 110, at: 2_000, orderId: "x" }),
+    ];
+    const ids = executions.map((execution) => execution.id);
+
+    const overrides = [
+      {
+        id: "o1",
+        journalId: "j1",
+        executionIds: ids,
+        groups: [[ids[0] as string], [ids[1] as string]],
+      },
+    ];
+
+    const trades = projectTrades({ journal, executions, manualTrades: [], overrides });
+    expect(trades).toHaveLength(2);
+    expect(trades.every((trade) => trade.source === "imported")).toBe(true);
   });
 });

@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { type LedgerPersistence, LedgerStore } from "./ledger";
 import type { Trade, TradeInput } from "./trade";
+import type { TradeOverrideRecord } from "./projection";
 import type { Journal, JournalMeta } from "./types";
 
 class MemoryLedger implements LedgerPersistence {
   meta: JournalMeta | null = null;
   journals = new Map<string, Journal>();
   trades = new Map<string, Trade>();
+  overrides = new Map<string, TradeOverrideRecord>();
 
   async readMeta(): Promise<JournalMeta | null> {
     return this.meta;
@@ -42,6 +44,15 @@ class MemoryLedger implements LedgerPersistence {
 
   async deleteTrade(id: string): Promise<void> {
     this.trades.delete(id);
+  }
+  async listOverrides(journalId: string): Promise<TradeOverrideRecord[]> {
+    return [...this.overrides.values()].filter((item) => item.journalId === journalId);
+  }
+  async putOverride(override: TradeOverrideRecord): Promise<void> {
+    this.overrides.set(override.id, override);
+  }
+  async deleteOverride(id: string): Promise<void> {
+    this.overrides.delete(id);
   }
 }
 
