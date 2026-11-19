@@ -50,16 +50,16 @@ export function installJournal(): void {
         return store.listTrades(request.query as TradeListQuery);
 
       case "getTrade":
-        return store.getTrade(request.id as string);
+        return store.getTrade(request.tradeId as string);
 
       case "createTrade":
         return store.createTrade(request.input as TradeInput);
 
       case "updateTrade":
-        return store.updateTrade(request.id as string, request.input as TradeInput);
+        return store.updateTrade(request.tradeId as string, request.input as TradeInput);
 
       case "deleteTrade":
-        return store.deleteTrade(request.id as string);
+        return store.deleteTrade(request.tradeId as string);
 
       default:
         throw new Error(`Unknown journal operation: ${String(request.op)}`);

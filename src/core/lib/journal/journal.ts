@@ -67,16 +67,18 @@ export class JournalApi {
     });
   }
 
+  // `id` is reserved by the page bridge for request correlation, so every
+  // trade reference travels as `tradeId`.
   async createTrade(input: TradeInput): Promise<TradeSummary> {
     return this.request<TradeSummary>({ op: "createTrade", input });
   }
 
   async updateTrade(id: string, input: TradeInput): Promise<TradeSummary> {
-    return this.request<TradeSummary>({ op: "updateTrade", id, input });
+    return this.request<TradeSummary>({ op: "updateTrade", tradeId: id, input });
   }
 
   async deleteTrade(id: string): Promise<void> {
-    await this.request({ op: "deleteTrade", id });
+    await this.request({ op: "deleteTrade", tradeId: id });
   }
 
   async listTrades(query: TradeListQuery = {}): Promise<TradePage> {
@@ -84,7 +86,7 @@ export class JournalApi {
   }
 
   async getTrade(id: string): Promise<TradeSummary | null> {
-    return this.request<TradeSummary | null>({ op: "getTrade", id });
+    return this.request<TradeSummary | null>({ op: "getTrade", tradeId: id });
   }
 
   // --- The separate import path ---

@@ -114,6 +114,8 @@ access and `findWidgetBar()` connect the two.
 - Host-boundary values may use `any`; business checks stay separate.
 - Reactive page state must be snapshotted before it crosses the page bridge. A
   proxy is not structured-cloneable.
+- The page bridge reserves `id` for request correlation. Feature payloads must
+  use another field name, or the bridge overwrites it.
 - UI styles are injected into the chart iframe, not the top-level document.
 
 ## Where to look

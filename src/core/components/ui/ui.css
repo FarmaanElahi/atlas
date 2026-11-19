@@ -3801,13 +3801,23 @@
   color: var(--atlas-muted);
 }
 
+.atlas-journal__field--symbol {
+  position: relative;
+}
+
 .atlas-journal__results {
+  position: absolute;
+  z-index: 40;
+  top: 100%;
+  right: 0;
+  left: 0;
   display: flex;
   flex-direction: column;
   gap: 1px;
-  max-height: 132px;
-  margin-top: 3px;
+  max-height: 168px;
+  margin-top: 2px;
   padding: 3px;
+  box-shadow: 0 10px 24px rgb(0 0 0 / 45%);
   overflow-y: auto;
   border: 1px solid var(--atlas-border);
   border-radius: 4px;

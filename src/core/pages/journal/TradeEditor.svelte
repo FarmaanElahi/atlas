@@ -227,7 +227,7 @@
     </header>
 
     <div class="atlas-journal__dialog-body">
-      <div class="atlas-journal__field">
+      <div class="atlas-journal__field atlas-journal__field--symbol">
         <span class="atlas-journal__field-label">Symbol</span>
         <div class="atlas-journal__symbol-field">
           <input
