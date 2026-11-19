@@ -137,7 +137,6 @@
   <header class="atlas-journal__header">
     <div class="atlas-journal__title">
       <span class="atlas-journal__name">{journalName}</span>
-      <span class="atlas-journal__subtitle">{page.totals.count} trades</span>
     </div>
 
     <div class="atlas-journal__actions">
