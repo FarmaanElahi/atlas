@@ -39,17 +39,17 @@
   // Resolve each visible symbol once; failures are cached as null so a row
   // does not retry on every render.
   $effect(() => {
-    const symbols = window.atlasSymbols;
-    if (!symbols) return;
+    const platformSymbols = window.atlasPlatformSymbols;
+    if (!platformSymbols) return;
 
     for (const summary of page.trades) {
       const key = symbolKey(summary.trade);
       if (logos.has(key) || pending[key]) continue;
 
       pending[key] = true;
-      void symbols
-        .resolve(key)
-        .then((info) => logos.set(key, info?.logo_urls?.[0] ?? null))
+      void platformSymbols
+        .resolve(summary.trade.symbol)
+        .then((resolved) => logos.set(key, resolved?.logoUrls?.[0] ?? null))
         .catch(() => logos.set(key, null))
         .finally(() => delete pending[key]);
     }
