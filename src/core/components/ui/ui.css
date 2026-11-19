@@ -4243,3 +4243,10 @@
   border-radius: 0;
   color: var(--atlas-muted);
 }
+
+/* The header overflow sits at the panel's right edge, so its menu must open
+   inward or it is clipped by the page's overflow. */
+.atlas-journal__header .atlas-watchlist__menu {
+  right: 0;
+  left: auto;
+}
