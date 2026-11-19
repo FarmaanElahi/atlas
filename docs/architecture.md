@@ -38,6 +38,7 @@ points to them.
 | IPO               | Internal v1       | [docs/api/ipo.md](api/ipo.md)                             |
 | Halal stocks      | Internal v1       | [docs/api/halal-stocks.md](api/halal-stocks.md)           |
 | Indicators        | Internal v1       | [docs/api/indicators.md](api/indicators.md)               |
+| Journal           | Internal v1 (PR1) | [docs/api/journal.md](api/journal.md)                     |
 
 When adding an API, create one document under `docs/api/` and add one row here.
 
@@ -57,6 +58,7 @@ Broker page
 │  ├─ Symbols API (window.atlasSymbols)
 │  ├─ Platform Symbols API (window.atlasPlatformSymbols)
 │  ├─ Storage API (window.atlasStorage)
+│  ├─ Journal API (window.atlasJournal)
 │  ├─ Indicator getter injection
 │  └─ findWidgetBar discovery
 │
@@ -65,14 +67,16 @@ Broker page
 │  ├─ ChartInk bridge → background service worker
 │  ├─ IPO bridge → background service worker
 │  ├─ Halal stocks bridge → background service worker
-│  └─ earnings bridge → background service worker
+│  ├─ earnings bridge → background service worker
+│  └─ journal bridge → background service worker
 │
 ├─ background.js — extension service worker
 │  ├─ background action router
 │  ├─ ChartInk page/process fetcher (stateless)
 │  ├─ IPO scanner fetcher (stateless)
 │  ├─ Halal status fetcher (stateless)
-│  └─ NSE fetch, cache, and refresh alarm
+│  ├─ NSE fetch, cache, and refresh alarm
+│  └─ journal IndexedDB store (extension origin)
 │
 └─ chart iframe — same-origin
    └─ host widget bar
@@ -97,6 +101,9 @@ access and `findWidgetBar()` connect the two.
   go through the isolated content-script bridge.
 - Cross-origin HTTP belongs to the extension service worker. The page and
   content script never fetch NSE directly.
+- Trade data lives only in extension-origin IndexedDB in the service worker. No
+  execution row is written to `chrome.storage.sync`, to the broker page's origin,
+  or to disk.
 - Host coordination is event-driven; no polling timers. One-shot timers are
   limited to named timeout, debounce, or transient-UI duties, never as a race
   workaround.
@@ -130,6 +137,10 @@ access and `findWidgetBar()` connect the two.
   [docs/api/halal-stocks.md](api/halal-stocks.md)
 - Indicator authoring, storage, and injection contract:
   [docs/api/indicators.md](api/indicators.md)
+- Journal contract, ingestion, and matching:
+  [docs/api/journal.md](api/journal.md)
+- Journal ownership, derivation, and why IndexedDB:
+  [docs/architecture/journal-state.md](architecture/journal-state.md)
 - Storage bridge and `chrome.storage.sync` contract:
   [docs/api/storage.md](api/storage.md)
 - Repository instructions and commands: [AGENTS.md](../AGENTS.md)
