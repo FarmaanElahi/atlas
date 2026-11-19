@@ -1,28 +1,12 @@
 import { JOURNAL_DB_NAME, JOURNAL_DB_VERSION } from "@atlas/core/lib/journal/protocol";
-import type { InsertResult, JournalPersistence } from "@atlas/core/lib/journal/store";
-import type {
-  BrokerAccount,
-  Execution,
-  ImportRecord,
-  Journal,
-  JournalMeta,
-} from "@atlas/core/lib/journal/types";
-import type { Trade } from "@atlas/core/lib/journal/trade";
+import type { ExecutionPersistence, InsertResult } from "@atlas/core/lib/journal/store";
+import type { BrokerAccount, Execution, ImportRecord } from "@atlas/core/lib/journal/types";
 
-const META_STORE = "meta";
-const JOURNALS_STORE = "journals";
 const ACCOUNTS_STORE = "accounts";
 const EXECUTIONS_STORE = "executions";
 const IMPORTS_STORE = "imports";
 const IMPORT_RAW_STORE = "importsRaw";
-const TRADES_STORE = "trades";
-const JOURNAL_INDEX = "journalId";
-
 const ACCOUNT_INDEX = "accountId";
-
-interface MetaRecord extends JournalMeta {
-  key: string;
-}
 
 interface ImportRawRecord {
   importId: string;
@@ -53,8 +37,11 @@ async function run<T>(
   body: (transaction: IDBTransaction) => Promise<T>,
 ): Promise<T> {
   const transaction = database.transaction(stores, mode);
+  // Attach completion before awaiting the request so a fast transaction cannot
+  // finish before the listener exists.
+  const completion = transactionDone(transaction);
   const result = await body(transaction);
-  await transactionDone(transaction);
+  await completion;
   return result;
 }
 
@@ -68,14 +55,6 @@ function openDatabase(): Promise<IDBDatabase> {
 
     request.onupgradeneeded = () => {
       const database = request.result;
-
-      if (!database.objectStoreNames.contains(META_STORE)) {
-        database.createObjectStore(META_STORE, { keyPath: "key" });
-      }
-
-      if (!database.objectStoreNames.contains(JOURNALS_STORE)) {
-        database.createObjectStore(JOURNALS_STORE, { keyPath: "id" });
-      }
 
       if (!database.objectStoreNames.contains(ACCOUNTS_STORE)) {
         database.createObjectStore(ACCOUNTS_STORE, { keyPath: "id" });
@@ -94,73 +73,21 @@ function openDatabase(): Promise<IDBDatabase> {
       if (!database.objectStoreNames.contains(IMPORT_RAW_STORE)) {
         database.createObjectStore(IMPORT_RAW_STORE, { keyPath: "importId" });
       }
-
-      if (!database.objectStoreNames.contains(TRADES_STORE)) {
-        const store = database.createObjectStore(TRADES_STORE, { keyPath: "id" });
-        store.createIndex(JOURNAL_INDEX, "journalId");
-      }
     };
 
     request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error ?? new Error("Cannot open the journal database"));
+    request.onerror = () =>
+      reject(request.error ?? new Error("Cannot open the execution database"));
   });
 
   return databasePromise;
 }
 
 /**
- * IndexedDB persistence for the journal store, running in the extension
- * service worker. The bytes live under the extension origin, never the broker
- * page's origin.
+ * The CSV execution ledger, in the extension-origin IndexedDB of the service
+ * worker. The journal ledger does not use this database.
  */
-export class IndexedDbPersistence implements JournalPersistence {
-  async readMeta(): Promise<JournalMeta | null> {
-    const database = await openDatabase();
-    const record = await run(database, [META_STORE], "readonly", (transaction) =>
-      requestResult<MetaRecord | undefined>(
-        transaction.objectStore(META_STORE).get("meta") as IDBRequest<MetaRecord | undefined>,
-      ),
-    );
-
-    if (!record) return null;
-    return { activeJournalId: record.activeJournalId, datasetVersion: record.datasetVersion };
-  }
-
-  async writeMeta(meta: JournalMeta): Promise<void> {
-    const database = await openDatabase();
-    await run(database, [META_STORE], "readwrite", (transaction) =>
-      requestResult(
-        transaction.objectStore(META_STORE).put({ key: "meta", ...meta } satisfies MetaRecord),
-      ),
-    );
-  }
-
-  async getJournal(id: string): Promise<Journal | null> {
-    const database = await openDatabase();
-    const record = await run(database, [JOURNALS_STORE], "readonly", (transaction) =>
-      requestResult<Journal | undefined>(
-        transaction.objectStore(JOURNALS_STORE).get(id) as IDBRequest<Journal | undefined>,
-      ),
-    );
-    return record ?? null;
-  }
-
-  async listJournals(): Promise<Journal[]> {
-    const database = await openDatabase();
-    return run(database, [JOURNALS_STORE], "readonly", (transaction) =>
-      requestResult<Journal[]>(
-        transaction.objectStore(JOURNALS_STORE).getAll() as IDBRequest<Journal[]>,
-      ),
-    );
-  }
-
-  async putJournal(journal: Journal): Promise<void> {
-    const database = await openDatabase();
-    await run(database, [JOURNALS_STORE], "readwrite", (transaction) =>
-      requestResult(transaction.objectStore(JOURNALS_STORE).put(journal)),
-    );
-  }
-
+export class IndexedDbExecutionPersistence implements ExecutionPersistence {
   async listAccounts(): Promise<BrokerAccount[]> {
     const database = await openDatabase();
     return run(database, [ACCOUNTS_STORE], "readonly", (transaction) =>
@@ -255,15 +182,13 @@ export class IndexedDbPersistence implements JournalPersistence {
     );
 
     const existing = new Set(keys.map(String));
-    const matched = executionIds.filter((id) => existing.has(id));
-    return matched.length;
+    return executionIds.filter((id) => existing.has(id)).length;
   }
 
   async putImport(record: ImportRecord, raw: string | null): Promise<void> {
     const database = await openDatabase();
     await run(database, [IMPORTS_STORE, IMPORT_RAW_STORE], "readwrite", (transaction) => {
-      const store = transaction.objectStore(IMPORTS_STORE);
-      store.put(record);
+      transaction.objectStore(IMPORTS_STORE).put(record);
       if (raw !== null) {
         transaction
           .objectStore(IMPORT_RAW_STORE)
@@ -278,46 +203,11 @@ export class IndexedDbPersistence implements JournalPersistence {
     return run(database, [IMPORTS_STORE], "readonly", (transaction) => {
       const store = transaction.objectStore(IMPORTS_STORE);
       if (accountId === undefined) {
-        return requestResult<ImportRecord[]>(store.getAll() as IDBRequest<ImportRecord[]>);
+        return requestResult(store.getAll() as IDBRequest<ImportRecord[]>);
       }
-      return requestResult<ImportRecord[]>(
+      return requestResult(
         store.index(ACCOUNT_INDEX).getAll(accountId) as IDBRequest<ImportRecord[]>,
       );
     });
-  }
-
-  async listTrades(journalId: string): Promise<Trade[]> {
-    const database = await openDatabase();
-    return run(database, [TRADES_STORE], "readonly", (transaction) =>
-      requestResult(
-        transaction.objectStore(TRADES_STORE).index(JOURNAL_INDEX).getAll(journalId) as IDBRequest<
-          Trade[]
-        >,
-      ),
-    );
-  }
-
-  async getTrade(id: string): Promise<Trade | null> {
-    const database = await openDatabase();
-    const record = await run(database, [TRADES_STORE], "readonly", (transaction) =>
-      requestResult<Trade | undefined>(
-        transaction.objectStore(TRADES_STORE).get(id) as IDBRequest<Trade | undefined>,
-      ),
-    );
-    return record ?? null;
-  }
-
-  async putTrade(trade: Trade): Promise<void> {
-    const database = await openDatabase();
-    await run(database, [TRADES_STORE], "readwrite", (transaction) =>
-      requestResult(transaction.objectStore(TRADES_STORE).put(trade)),
-    );
-  }
-
-  async deleteTrade(id: string): Promise<void> {
-    const database = await openDatabase();
-    await run(database, [TRADES_STORE], "readwrite", (transaction) =>
-      requestResult(transaction.objectStore(TRADES_STORE).delete(id)),
-    );
   }
 }

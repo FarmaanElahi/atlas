@@ -21,13 +21,17 @@ import type {
   ParseResult,
 } from "./types";
 import type { TradeInput, TradeListQuery, TradePage, TradeSummary } from "./trade";
-import type { JournalState } from "./store";
+import type { LedgerState } from "./ledger";
+
+export interface JournalState extends LedgerState {
+  accounts: BrokerAccount[];
+}
 
 /**
  * Main-world client for the trading journal.
  *
- * Trades are authored by the trader and stored in extension-origin IndexedDB in
- * the service worker. The broker page's origin never holds journal data.
+ * Trades are authored by the trader and stored in `chrome.storage.local` under
+ * one ledger key. The broker page's origin never holds journal data.
  */
 export class JournalApi {
   readonly version = 1;
@@ -54,9 +58,7 @@ export class JournalApi {
 
   async state(): Promise<JournalState> {
     const ledger = await this.ledger.state();
-    const accounts = await this.request<JournalState>({ op: "state" })
-      .then((state) => state.accounts)
-      .catch(() => []);
+    const accounts = await this.request<BrokerAccount[]>({ op: "listAccounts" }).catch(() => []);
 
     return { ...ledger, accounts };
   }

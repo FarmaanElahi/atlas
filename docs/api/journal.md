@@ -8,12 +8,14 @@ Code:
 - `src/core/lib/journal/trade.ts` — derived quantities, P&L, return, R, and status
 - `src/core/lib/journal/journal.ts` — MAIN-world client at `window.atlasJournal`
 - `src/core/lib/journal/protocol.ts` — page-bridge channel, operations, database constants
-- `src/core/lib/journal/store.ts` — `JournalStore` and the `JournalPersistence` contract
+- `src/core/lib/journal/ledger.ts` — `LedgerStore` and the `LedgerPersistence` contract (journals and trades)
+- `src/core/lib/journal/storage-persistence.ts` — the ledger in `chrome.storage.local`, one key
+- `src/core/lib/journal/store.ts` — `ExecutionStore` for the CSV execution ledger
 - `src/core/lib/journal/summary.ts` — list totals
 - `src/core/lib/journal/adapters/` — the separate CSV ingestion path (see [Imports](#imports))
 - `src/content/journal/journal-bridge.ts` — content-script relay to the service worker
 - `src/background/journal/index.ts` — worker action handler
-- `src/background/journal/idb.ts` — IndexedDB persistence under the extension origin
+- `src/background/journal/idb.ts` — IndexedDB persistence for executions and imports
 - `src/core/pages/journal/` — the Journal widget and its trade editor
 - `public/manifest.json` — `unlimitedStorage` permission
 

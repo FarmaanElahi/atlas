@@ -12,19 +12,12 @@ export const JOURNAL_DEFAULT_NAME = "Default";
 export const JOURNAL_SETTINGS_KEY = "atlas.journal.v1.settings";
 
 export const JOURNAL_OPS = [
-  "state",
-  "createJournal",
-  "setActiveJournal",
+  "listAccounts",
   "addAccount",
   "clearAccount",
   "countExisting",
   "commitImport",
   "listImports",
-  "listTrades",
-  "getTrade",
-  "createTrade",
-  "updateTrade",
-  "deleteTrade",
   "listExecutions",
 ] as const;
 
