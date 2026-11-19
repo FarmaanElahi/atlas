@@ -75,14 +75,20 @@ manual trades
 summaries, filters, sort, totals
 ```
 
+### Trade boundary
+
+A trade runs until the position is flat: **cumulative entries equal cumulative
+exits**. The next order then starts a new trade by default. A first sell opens a
+short; anything else opens a long.
+
+Merge and split can overrule that default, but only for derived trades.
+
 ### Matched lots
 
-This is the rule that makes the policy mean something.
-
-When an exit does not close every open lot, it consumes lots **in policy order**
-and produces a **closed trade for the consumed quantity**. The remainder stays
-open as its own trade. An exit larger than the open quantity closes what exists
-and opens the next trade with the remainder, at the opposite direction.
+The boundary says when a trade ends; the policy says which lots it consumed to
+get there. On a partial exit the trade consumes lots **in policy order**, and the
+quantity consumed carries that lot's cost — which is what the open remainder's
+basis and the trade's realised P&L are computed from.
 
 Ladder: buy 10@100, buy 10@120, sell 10@130.
 
@@ -92,8 +98,19 @@ Ladder: buy 10@100, buy 10@120, sell 10@130.
 | `lifo` | 10 @ 120 → +100 | 10 @ 100       |
 | `wavg` | 10 @ 110 → +200 | 10 @ 110       |
 
-Without this rule the policy only changes which lot stays open, and realised P&L
-is identical under all three — which would make the setting pointless.
+One consequence has to be stated plainly, because it is arithmetic, not a
+choice: **for a trade that is fully closed, all three policies produce the same
+realised P&L.** At flat, every entry has been consumed by some exit, so the total
+is total exit value minus total entry value.
+
+The policy therefore changes exactly two things:
+
+- the cost basis of the **open remainder**, and
+- which entries are attributed to an exit while the trade is still open.
+
+If a trade is one flat-to-flat run, a closed trade cannot distinguish the three
+policies. Making closed trades policy-sensitive requires a different grouping
+unit: one trade per exit, so each exit closes only the lots it consumed.
 
 ### Derived values
 
@@ -119,6 +136,10 @@ setting, not a per-trade attribute.
 
 Auto-grouping is a guess, so it must be correctable. A correction is stored as an
 override, not as a trade.
+
+**Only derived trades can be merged or split.** A manual trade is the trader's
+own record; there are no fills to regroup and no automatic choice to overrule, so
+it carries no merge or split action.
 
 ```ts
 interface Override {
@@ -193,8 +214,10 @@ These are the test names.
 6. Re-reading without a write returns identical trades.
 7. Re-importing the same fills creates no new trades.
 8. An override survives a policy change and a second import.
-9. Merge refuses trades from different accounts, symbols, or directions.
-10. Split refuses a split that leaves one side empty.
+9. A trade closes when cumulative buys equal cumulative sells.
+10. Merge refuses trades from different accounts, symbols, or directions.
+11. Split refuses a split that leaves one side empty.
+12. Manual trades never offer merge or split.
 
 ## Acceptance
 
@@ -202,8 +225,8 @@ Against `tradebook-BNY989-EQ.csv`, 586 rows:
 
 - parse yields 586 executions and 0 errors;
 - the Trades tab lists trades whose count and net P&L are stable across reloads;
-- switching `fifo → lifo → wavg` changes the trade count and net P&L, and
-  returning to `fifo` restores the original numbers exactly;
+- switching `fifo → lifo → wavg` leaves fully closed trades unchanged, changes
+  the basis of open trades, and returning to `fifo` restores every number exactly;
 - merging two trades leaves one row, and splitting it restores two;
 - every one of the above survives a page reload.
 
@@ -218,6 +241,20 @@ the execution ledger. Manual trades and overrides are kept.
 Chart markers, linking a manual trade to fills, playbook and attachments,
 multi-journal UI beyond the switcher, broker logins, non-CSV adapters, unrealised
 P&L, instrument metadata.
+
+## Open decision
+
+**What is one trade when exits are partial?**
+
+- **Flat-to-flat** (current): a trade runs until entries equal exits. Policy then
+  affects only open trades. A closed trade's total is policy-independent.
+- **One trade per exit**: each exit closes the lots it consumed as its own trade.
+  Policy affects every trade, and a scale-out becomes several trades that merge
+  can recombine.
+
+The second is the only shape where choosing FIFO or LIFO visibly changes a closed
+trade's P&L, which is what most journals show. It also makes merge the normal way
+to see a scale-out as one trade.
 
 ## Decisions to approve
 
