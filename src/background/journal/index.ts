@@ -25,6 +25,12 @@ export function installJournal(): void {
       case "state":
         return store.state();
 
+      case "createJournal":
+        return store.createJournal(request.name as string);
+
+      case "setActiveJournal":
+        return store.setActiveJournal(request.journalId as string);
+
       case "addAccount":
         return store.addAccount({
           broker: request.broker as BrokerId,

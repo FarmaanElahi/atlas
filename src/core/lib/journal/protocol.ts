@@ -13,6 +13,8 @@ export const JOURNAL_SETTINGS_KEY = "atlas.journal.v1.settings";
 
 export const JOURNAL_OPS = [
   "state",
+  "createJournal",
+  "setActiveJournal",
   "addAccount",
   "clearAccount",
   "countExisting",

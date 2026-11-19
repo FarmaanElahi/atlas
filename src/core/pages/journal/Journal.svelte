@@ -20,6 +20,10 @@
   let status = $state<"loading" | "ready" | "error">("loading");
   let error = $state<string | null>(null);
   let journalName = $state("Journal");
+  let journals = $state<{ id: string; name: string }[]>([]);
+  let activeJournalId = $state("");
+  let switcherOpen = $state(false);
+  let newJournalName = $state("");
   let accounts = $state<{ id: string; accountId: string }[]>([]);
   let settings = $state<JournalSettings>({ ...DEFAULT_SETTINGS });
   let page = $state<TradePage>({
@@ -75,6 +79,8 @@
     try {
       const state = await api.state();
       journalName = state.journal.name;
+      activeJournalId = state.journal.id;
+      journals = state.journals.map((journal) => ({ id: journal.id, name: journal.name }));
       accounts = state.accounts.map((account) => ({
         id: account.id,
         accountId: account.accountId,
@@ -127,6 +133,37 @@
     void refresh();
   }
 
+  async function switchJournal(id: string): Promise<void> {
+    const api = journalApi();
+    if (!api || id === activeJournalId) {
+      switcherOpen = false;
+      return;
+    }
+
+    try {
+      await api.setActiveJournal(id);
+      switcherOpen = false;
+      await refresh();
+    } catch (cause) {
+      error = cause instanceof Error ? cause.message : String(cause);
+    }
+  }
+
+  async function createJournal(): Promise<void> {
+    const api = journalApi();
+    const name = newJournalName.trim();
+    if (!api || name === "") return;
+
+    try {
+      await api.createJournal(name);
+      newJournalName = "";
+      switcherOpen = false;
+      await refresh();
+    } catch (cause) {
+      error = cause instanceof Error ? cause.message : String(cause);
+    }
+  }
+
   function onImported(): void {
     importOpen = false;
     void refresh();
@@ -135,8 +172,54 @@
 
 <div class="atlas-page atlas-journal" bind:this={root}>
   <header class="atlas-journal__header">
-    <div class="atlas-journal__title">
-      <span class="atlas-journal__name">{journalName}</span>
+    <div class="atlas-journal__switcher">
+      <button
+        class="atlas-journal__switcher-button"
+        type="button"
+        aria-expanded={switcherOpen}
+        onclick={() => (switcherOpen = !switcherOpen)}
+      >
+        <span class="atlas-journal__name">{journalName}</span>
+        <span class="atlas-journal__switcher-caret" aria-hidden="true">▾</span>
+      </button>
+
+      {#if switcherOpen}
+        <div class="atlas-journal__switcher-menu" role="menu">
+          {#each journals as journal (journal.id)}
+            <button
+              class="atlas-journal__switcher-item"
+              class:is-active={journal.id === activeJournalId}
+              type="button"
+              onclick={() => void switchJournal(journal.id)}
+            >
+              {journal.name}
+            </button>
+          {/each}
+
+          <div class="atlas-journal__switcher-create">
+            <input
+              class="atlas-journal__switcher-input"
+              type="text"
+              placeholder="New journal"
+              spellcheck="false"
+              autocomplete="off"
+              value={newJournalName}
+              oninput={(event) => (newJournalName = event.currentTarget.value)}
+              onkeydown={(event) => {
+                if (event.key === "Enter") void createJournal();
+              }}
+            />
+            <button
+              class="atlas-journal__switcher-add"
+              type="button"
+              disabled={newJournalName.trim() === ""}
+              onclick={() => void createJournal()}
+            >
+              Add
+            </button>
+          </div>
+        </div>
+      {/if}
     </div>
 
     <div class="atlas-journal__actions">

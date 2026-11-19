@@ -54,6 +54,14 @@ export class JournalApi {
     return state.journal;
   }
 
+  async createJournal(name: string): Promise<Journal> {
+    return this.request<Journal>({ op: "createJournal", name });
+  }
+
+  async setActiveJournal(id: string): Promise<void> {
+    await this.request({ op: "setActiveJournal", journalId: id });
+  }
+
   async listAccounts(): Promise<BrokerAccount[]> {
     const state = await this.state();
     return state.accounts;

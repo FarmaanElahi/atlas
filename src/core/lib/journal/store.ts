@@ -24,6 +24,7 @@ import type {
 
 export interface JournalState {
   journal: Journal;
+  journals: Journal[];
   accounts: BrokerAccount[];
 }
 
@@ -41,6 +42,7 @@ export interface JournalPersistence {
   writeMeta(meta: JournalMeta): Promise<void>;
 
   getJournal(id: string): Promise<Journal | null>;
+  listJournals(): Promise<Journal[]>;
   putJournal(journal: Journal): Promise<void>;
 
   listAccounts(): Promise<BrokerAccount[]>;
@@ -112,7 +114,43 @@ export class JournalStore {
 
   async state(): Promise<JournalState> {
     const { journal } = await this.ensureJournal();
-    return { journal, accounts: await this.persistence.listAccounts() };
+    return {
+      journal,
+      journals: await this.persistence.listJournals(),
+      accounts: await this.persistence.listAccounts(),
+    };
+  }
+
+  async createJournal(name: string): Promise<Journal> {
+    const trimmed = name.trim();
+    if (trimmed === "") throw new Error("A journal name is required");
+
+    const journal: Journal = {
+      id: nextId("journal", this.now()),
+      name: trimmed,
+      createdAt: this.now(),
+    };
+
+    await this.persistence.putJournal(journal);
+
+    const meta = await this.readMeta();
+    await this.persistence.writeMeta({
+      activeJournalId: journal.id,
+      datasetVersion: meta.datasetVersion + 1,
+    });
+
+    return journal;
+  }
+
+  async setActiveJournal(id: string): Promise<void> {
+    const journal = await this.persistence.getJournal(id);
+    if (!journal) throw new Error("That journal no longer exists.");
+
+    const meta = await this.readMeta();
+    await this.persistence.writeMeta({
+      activeJournalId: journal.id,
+      datasetVersion: meta.datasetVersion + 1,
+    });
   }
 
   // --- Accounts and executions (the separate import path) ---

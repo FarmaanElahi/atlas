@@ -145,6 +145,15 @@ export class IndexedDbPersistence implements JournalPersistence {
     return record ?? null;
   }
 
+  async listJournals(): Promise<Journal[]> {
+    const database = await openDatabase();
+    return run(database, [JOURNALS_STORE], "readonly", (transaction) =>
+      requestResult<Journal[]>(
+        transaction.objectStore(JOURNALS_STORE).getAll() as IDBRequest<Journal[]>,
+      ),
+    );
+  }
+
   async putJournal(journal: Journal): Promise<void> {
     const database = await openDatabase();
     await run(database, [JOURNALS_STORE], "readwrite", (transaction) =>

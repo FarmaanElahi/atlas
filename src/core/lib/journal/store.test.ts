@@ -31,6 +31,10 @@ class MemoryPersistence implements JournalPersistence {
     return this.journals.get(id) ?? null;
   }
 
+  async listJournals(): Promise<Journal[]> {
+    return [...this.journals.values()];
+  }
+
   async putJournal(journal: Journal): Promise<void> {
     this.journals.set(journal.id, journal);
   }
@@ -240,5 +244,36 @@ describe("JournalStore imports", () => {
     expect(result.inserted).toBe(1);
     expect((await store.listExecutions()).length).toBe(1);
     expect((await store.listTrades()).total).toBe(0);
+  });
+});
+
+describe("JournalStore journals", () => {
+  it("creates a journal and makes it active", async () => {
+    const { store } = setup();
+    await store.state(); // Default exists before the first create.
+
+    const created = await store.createJournal("Swing book");
+    const state = await store.state();
+
+    expect(created.name).toBe("Swing book");
+    expect(state.journal.id).toBe(created.id);
+    expect(state.journals.map((journal) => journal.name).sort()).toEqual(["Default", "Swing book"]);
+  });
+
+  it("switches the active journal", async () => {
+    const { store } = setup();
+    const first = await store.state();
+    const second = await store.createJournal("Scalps");
+
+    await store.setActiveJournal(first.journal.id);
+
+    const state = await store.state();
+    expect(state.journal.id).toBe(first.journal.id);
+    expect(state.journals.some((journal) => journal.id === second.id)).toBe(true);
+  });
+
+  it("rejects an empty journal name", async () => {
+    const { store } = setup();
+    await expect(store.createJournal("   ")).rejects.toThrow();
   });
 });

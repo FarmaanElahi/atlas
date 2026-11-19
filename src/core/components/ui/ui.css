@@ -1687,17 +1687,10 @@
   height: 14px;
 }
 
+/* The uncolored ribbon stays visible so the flag control is discoverable
+   without hovering. */
 .atlas-symbol-color-ribbon.is-empty .atlas-color-ribbon {
-  visibility: hidden;
   color: var(--atlas-ribbon-empty);
-}
-
-.atlas-watchlist__row-wrap:hover .atlas-symbol-color-ribbon.is-empty .atlas-color-ribbon,
-.atlas-symbol-color-ribbon.is-empty .atlas-symbol-color-ribbon__button:hover .atlas-color-ribbon,
-.atlas-symbol-color-ribbon.is-empty
-  .atlas-symbol-color-ribbon__button:focus-visible
-  .atlas-color-ribbon {
-  visibility: visible;
 }
 
 .atlas-symbol-color-ribbon__palette {
@@ -4073,6 +4066,11 @@
 .atlas-journal__legs .is-right {
   text-align: right;
 }
+
+.atlas-watchlist__result-row.is-pickable {
+  cursor: pointer;
+}
+
 .atlas-journal__symbol-toggle {
   appearance: none;
   -webkit-appearance: none;
@@ -4113,6 +4111,7 @@
   color: var(--atlas-fg);
   transform: rotate(90deg);
 }
+
 .atlas-journal__row.is-clickable {
   cursor: pointer;
 }
@@ -4177,4 +4176,98 @@
 
 .atlas-journal__preview-total {
   font-size: 11px;
+}
+
+.atlas-journal__switcher {
+  position: relative;
+  min-width: 0;
+}
+
+.atlas-journal__switcher-button {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--atlas-fg);
+  cursor: pointer;
+}
+
+.atlas-journal__switcher-caret {
+  color: var(--atlas-muted);
+  font-size: 9px;
+}
+
+.atlas-journal__switcher-menu {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 4px);
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 170px;
+  padding: 4px;
+  border: 1px solid var(--atlas-border);
+  border-radius: 4px;
+  background: var(--atlas-bg);
+  box-shadow: 0 10px 24px rgb(0 0 0 / 45%);
+}
+
+.atlas-journal__switcher-item {
+  padding: 5px 6px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--atlas-fg);
+  font-size: 11.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.atlas-journal__switcher-item:hover {
+  background: var(--atlas-hover);
+}
+
+.atlas-journal__switcher-item.is-active {
+  color: var(--atlas-accent);
+}
+
+.atlas-journal__switcher-create {
+  display: flex;
+  gap: 4px;
+  margin-top: 3px;
+  padding-top: 4px;
+  border-top: 1px solid var(--atlas-border);
+}
+
+.atlas-journal__switcher-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 22px;
+  padding: 0 5px;
+  border: 1px solid var(--atlas-border);
+  border-radius: 3px;
+  background: var(--atlas-panel);
+  color: var(--atlas-fg);
+  font-size: 11px;
+}
+
+.atlas-journal__switcher-add {
+  height: 22px;
+  padding: 0 7px;
+  border: 1px solid var(--atlas-accent);
+  border-radius: 3px;
+  background: var(--atlas-accent);
+  color: var(--atlas-accent-fg);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.atlas-journal__switcher-add:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
