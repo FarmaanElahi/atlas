@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { type InsertResult, type JournalPersistence, JournalStore } from "./store";
+import type { Trade, TradeInput } from "./trade";
 import type {
-  AnnotationMap,
   BrokerAccount,
   Execution,
   ImportRecord,
@@ -17,7 +17,7 @@ class MemoryPersistence implements JournalPersistence {
   executions = new Map<string, Execution>();
   imports = new Map<string, ImportRecord>();
   raw = new Map<string, string>();
-  annotations = new Map<string, string>();
+  trades = new Map<string, Trade>();
 
   async readMeta(): Promise<JournalMeta | null> {
     return this.meta;
@@ -45,19 +45,13 @@ class MemoryPersistence implements JournalPersistence {
 
   async deleteAccount(accountId: string): Promise<void> {
     this.accounts.delete(accountId);
-
     for (const [id, execution] of [...this.executions]) {
       if (execution.accountId === accountId) this.executions.delete(id);
     }
-
     for (const [id, record] of [...this.imports]) {
       if (record.accountId !== accountId) continue;
       this.imports.delete(id);
       this.raw.delete(id);
-    }
-
-    for (const key of [...this.annotations.keys()]) {
-      if (key.startsWith(`${accountId}|`)) this.annotations.delete(key);
     }
   }
 
@@ -72,7 +66,6 @@ class MemoryPersistence implements JournalPersistence {
   async insertExecutions(executions: Execution[]): Promise<InsertResult> {
     let inserted = 0;
     let duplicates = 0;
-
     for (const execution of executions) {
       if (this.executions.has(execution.id)) {
         duplicates += 1;
@@ -81,7 +74,6 @@ class MemoryPersistence implements JournalPersistence {
       this.executions.set(execution.id, execution);
       inserted += 1;
     }
-
     return { inserted, duplicates };
   }
 
@@ -103,26 +95,35 @@ class MemoryPersistence implements JournalPersistence {
     return records.filter((record) => record.accountId === accountId);
   }
 
-  async listAnnotations(): Promise<AnnotationMap> {
-    return Object.fromEntries(this.annotations);
+  async listTrades(journalId: string): Promise<Trade[]> {
+    return [...this.trades.values()].filter((trade) => trade.journalId === journalId);
   }
 
-  async putAnnotation(tradeKey: string, notes: string): Promise<void> {
-    this.annotations.set(tradeKey, notes);
+  async getTrade(id: string): Promise<Trade | null> {
+    return this.trades.get(id) ?? null;
+  }
+
+  async putTrade(trade: Trade): Promise<void> {
+    this.trades.set(trade.id, trade);
+  }
+
+  async deleteTrade(id: string): Promise<void> {
+    this.trades.delete(id);
   }
 }
 
-function executed(partial: Partial<ParsedExecution> & { brokerTradeId: string }): ParsedExecution {
+function input(partial: Partial<TradeInput> = {}): TradeInput {
   return {
-    broker: "zerodha",
-    orderId: `order-${partial.brokerTradeId}`,
     symbol: { exchange: "NSE", tradingSymbol: "RELIANCE" },
-    side: "buy",
-    quantity: 10,
-    price: 100,
-    fee: 0,
-    product: "unknown",
-    executedAt: 1_000,
+    direction: "long",
+    fills: [
+      { id: "f1", side: "buy", quantity: 10, price: 100, at: 1_000, fee: 0 },
+      { id: "f2", side: "sell", quantity: 10, price: 110, at: 2_000, fee: 0 },
+    ],
+    notes: "",
+    tags: [],
+    stopLoss: null,
+    target: null,
     ...partial,
   };
 }
@@ -132,165 +133,112 @@ function setup(): { persistence: MemoryPersistence; store: JournalStore } {
   return { persistence, store: new JournalStore(persistence, () => 1_700_000_000_000) };
 }
 
-describe("JournalStore", () => {
-  it("auto-creates a default journal with fifo", async () => {
+describe("JournalStore trades", () => {
+  it("creates a trade and derives its summary", async () => {
     const { store } = setup();
 
-    const state = await store.state();
+    const created = await store.createTrade(input());
 
-    expect(state.journal).toMatchObject({ name: "Default", policy: "fifo" });
-    expect(state.accounts).toEqual([]);
+    expect(created).toMatchObject({
+      entryQuantity: 10,
+      netPnl: 100,
+      status: "win",
+      avgEntryPrice: 100,
+      avgExitPrice: 110,
+    });
+
+    const page = await store.listTrades();
+    expect(page.total).toBe(1);
+    expect(page.totals).toMatchObject({ count: 1, netPnl: 100, winRate: 100 });
   });
 
-  it("derives a trade from imported executions", async () => {
+  it("updates a trade without changing its id or creation time", async () => {
     const { store } = setup();
+    const created = await store.createTrade(input());
+
+    const updated = await store.updateTrade(created.trade.id, {
+      ...input(),
+      notes: "moved the stop",
+    });
+
+    expect(updated.trade.id).toBe(created.trade.id);
+    expect(updated.trade.createdAt).toBe(created.trade.createdAt);
+    expect(updated.trade.notes).toBe("moved the stop");
+  });
+
+  it("deletes only the requested trade", async () => {
+    const { store } = setup();
+    const first = await store.createTrade(input());
+    await store.createTrade(input({ symbol: { exchange: "NSE", tradingSymbol: "INFY" } }));
+
+    await store.deleteTrade(first.trade.id);
+
+    const page = await store.listTrades();
+    expect(page.total).toBe(1);
+    expect(page.trades[0]?.trade.symbol.tradingSymbol).toBe("INFY");
+  });
+
+  it("filters by symbol and sorts by net P&L", async () => {
+    const { store } = setup();
+    await store.createTrade(input());
+    await store.createTrade(
+      input({
+        symbol: { exchange: "NSE", tradingSymbol: "INFY" },
+        fills: [
+          { id: "a", side: "buy", quantity: 10, price: 200, at: 3_000, fee: 0 },
+          { id: "b", side: "sell", quantity: 10, price: 190, at: 4_000, fee: 0 },
+        ],
+      }),
+    );
+
+    const filtered = await store.listTrades({ symbol: "infy" });
+    expect(filtered.total).toBe(1);
+    expect(filtered.trades[0]?.netPnl).toBe(-100);
+
+    const sorted = await store.listTrades({ sort: { field: "netPnl", descending: true } });
+    expect(sorted.trades[0]?.netPnl).toBe(100);
+  });
+
+  it("keeps open trades in the list without inventing an unrealised figure", async () => {
+    const { store } = setup();
+    await store.createTrade(
+      input({ fills: [{ id: "only", side: "buy", quantity: 10, price: 100, at: 1_000, fee: 0 }] }),
+    );
+
+    const page = await store.listTrades();
+    expect(page.trades[0]?.status).toBe("open");
+    expect(page.totals.winRate).toBe(0);
+  });
+});
+
+describe("JournalStore imports", () => {
+  it("still ingests executions without creating trades", async () => {
+    const { store } = setup();
+    const parsed: ParsedExecution = {
+      broker: "zerodha",
+      brokerTradeId: "1",
+      orderId: "o1",
+      symbol: { exchange: "NSE", tradingSymbol: "RELIANCE" },
+      side: "buy",
+      quantity: 10,
+      price: 100,
+      fee: 0,
+      product: "unknown",
+      executedAt: 1_000,
+    };
 
     const result = await store.commitImport({
       accountId: "AB1234",
       adapterId: "zerodha",
       fileName: "tradebook.csv",
-      raw: "symbol,trade_date",
-      totalRows: 2,
+      raw: "csv",
+      executions: [parsed],
       errors: [],
-      executions: [
-        executed({ brokerTradeId: "1", side: "buy", quantity: 10, price: 100, executedAt: 1_000 }),
-        executed({ brokerTradeId: "2", side: "sell", quantity: 10, price: 110, executedAt: 2_000 }),
-      ],
-    });
-
-    expect(result).toMatchObject({ inserted: 2, duplicates: 0 });
-
-    const page = await store.listTrades();
-
-    expect(page.total).toBe(1);
-    expect(page.trades[0]).toMatchObject({
-      accountId: "zerodha:AB1234",
-      status: "win",
-      netPnl: 100,
-    });
-    expect(page.totals).toMatchObject({ count: 1, netPnl: 100, winRate: 100 });
-  });
-
-  it("treats an overlapping re-import as duplicates and never deletes", async () => {
-    const { store } = setup();
-    const input = {
-      accountId: "AB1234",
-      adapterId: "zerodha" as const,
-      fileName: "tradebook.csv",
-      raw: "symbol,trade_date",
       totalRows: 1,
-      errors: [],
-      executions: [executed({ brokerTradeId: "1" })],
-    };
-
-    await store.commitImport(input);
-    const second = await store.commitImport(input);
-
-    expect(second).toMatchObject({ inserted: 0, duplicates: 1 });
-    expect(await store.listExecutions()).toHaveLength(1);
-    expect(await store.listImports()).toHaveLength(2);
-  });
-
-  it("reports how many ids already exist", async () => {
-    const { store } = setup();
-
-    await store.commitImport({
-      accountId: "AB1234",
-      adapterId: "zerodha",
-      fileName: "tradebook.csv",
-      raw: "",
-      totalRows: 1,
-      errors: [],
-      executions: [executed({ brokerTradeId: "1" })],
     });
 
-    await expect(store.countExisting("zerodha:AB1234", ["1", "2"])).resolves.toBe(1);
-  });
-
-  it("unifies two accounts without matching across them", async () => {
-    const { store } = setup();
-
-    for (const accountId of ["AB1234", "CD5678"]) {
-      await store.commitImport({
-        accountId,
-        adapterId: "zerodha",
-        fileName: "tradebook.csv",
-        raw: "",
-        totalRows: 2,
-        errors: [],
-        executions: [
-          executed({ brokerTradeId: `${accountId}-1`, side: "buy", price: 100, executedAt: 1_000 }),
-          executed({
-            brokerTradeId: `${accountId}-2`,
-            side: "sell",
-            price: 110,
-            executedAt: 2_000,
-          }),
-        ],
-      });
-    }
-
-    const page = await store.listTrades();
-
-    expect(page.total).toBe(2);
-    expect(page.totals.netPnl).toBe(200);
-
-    const filtered = await store.listTrades({ accountIds: ["zerodha:CD5678"] });
-    expect(filtered.total).toBe(1);
-    expect(filtered.totals.netPnl).toBe(100);
-  });
-
-  it("re-derives when the matching policy changes", async () => {
-    const { store } = setup();
-
-    await store.commitImport({
-      accountId: "AB1234",
-      adapterId: "zerodha",
-      fileName: "tradebook.csv",
-      raw: "",
-      totalRows: 3,
-      errors: [],
-      executions: [
-        executed({ brokerTradeId: "1", side: "buy", quantity: 10, price: 100, executedAt: 1_000 }),
-        executed({ brokerTradeId: "2", side: "buy", quantity: 10, price: 120, executedAt: 2_000 }),
-        executed({ brokerTradeId: "3", side: "sell", quantity: 10, price: 130, executedAt: 3_000 }),
-      ],
-    });
-
-    expect((await store.listTrades()).totals.netPnl).toBe(300);
-
-    const journal = await store.setPolicy("lifo");
-    expect(journal.policy).toBe("lifo");
-    expect((await store.listTrades()).totals.netPnl).toBe(100);
-  });
-
-  it("clears an account and its derived trades", async () => {
-    const { persistence, store } = setup();
-
-    await store.commitImport({
-      accountId: "AB1234",
-      adapterId: "zerodha",
-      fileName: "tradebook.csv",
-      raw: "symbol,trade_date",
-      totalRows: 1,
-      errors: [],
-      executions: [executed({ brokerTradeId: "1" })],
-    });
-
-    await store.setAnnotation("zerodha:AB1234|NSE:RELIANCE|long|1000", "note");
-    await store.clearAccount("zerodha:AB1234");
-
-    expect(await store.listTrades()).toMatchObject({ total: 0 });
-    expect(await store.listAnnotations()).toEqual({});
-    expect(persistence.accounts.size).toBe(0);
-    expect(persistence.raw.size).toBe(0);
-  });
-
-  it("round-trips annotations", async () => {
-    const { store } = setup();
-
-    await store.setAnnotation("key", "entry after the gap");
-
-    expect(await store.listAnnotations()).toEqual({ key: "entry after the gap" });
+    expect(result.inserted).toBe(1);
+    expect((await store.listExecutions()).length).toBe(1);
+    expect((await store.listTrades()).total).toBe(0);
   });
 });

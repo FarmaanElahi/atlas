@@ -1,13 +1,13 @@
 import { JOURNAL_DB_NAME, JOURNAL_DB_VERSION } from "@atlas/core/lib/journal/protocol";
 import type { InsertResult, JournalPersistence } from "@atlas/core/lib/journal/store";
 import type {
-  AnnotationMap,
   BrokerAccount,
   Execution,
   ImportRecord,
   Journal,
   JournalMeta,
 } from "@atlas/core/lib/journal/types";
+import type { Trade } from "@atlas/core/lib/journal/trade";
 
 const META_STORE = "meta";
 const JOURNALS_STORE = "journals";
@@ -15,7 +15,8 @@ const ACCOUNTS_STORE = "accounts";
 const EXECUTIONS_STORE = "executions";
 const IMPORTS_STORE = "imports";
 const IMPORT_RAW_STORE = "importsRaw";
-const ANNOTATIONS_STORE = "annotations";
+const TRADES_STORE = "trades";
+const JOURNAL_INDEX = "journalId";
 
 const ACCOUNT_INDEX = "accountId";
 
@@ -26,11 +27,6 @@ interface MetaRecord extends JournalMeta {
 interface ImportRawRecord {
   importId: string;
   raw: string;
-}
-
-interface AnnotationRecord {
-  tradeKey: string;
-  notes: string;
 }
 
 function requestResult<T>(request: IDBRequest<T>): Promise<T> {
@@ -99,8 +95,9 @@ function openDatabase(): Promise<IDBDatabase> {
         database.createObjectStore(IMPORT_RAW_STORE, { keyPath: "importId" });
       }
 
-      if (!database.objectStoreNames.contains(ANNOTATIONS_STORE)) {
-        database.createObjectStore(ANNOTATIONS_STORE, { keyPath: "tradeKey" });
+      if (!database.objectStoreNames.contains(TRADES_STORE)) {
+        const store = database.createObjectStore(TRADES_STORE, { keyPath: "id" });
+        store.createIndex(JOURNAL_INDEX, "journalId");
       }
     };
 
@@ -176,7 +173,7 @@ export class IndexedDbPersistence implements JournalPersistence {
 
     await run(
       database,
-      [ACCOUNTS_STORE, EXECUTIONS_STORE, IMPORTS_STORE, IMPORT_RAW_STORE, ANNOTATIONS_STORE],
+      [ACCOUNTS_STORE, EXECUTIONS_STORE, IMPORTS_STORE, IMPORT_RAW_STORE],
       "readwrite",
       async (transaction) => {
         const executions = transaction.objectStore(EXECUTIONS_STORE);
@@ -193,13 +190,6 @@ export class IndexedDbPersistence implements JournalPersistence {
         );
 
         for (const key of executionKeys) executions.delete(key);
-
-        const annotations = transaction.objectStore(ANNOTATIONS_STORE);
-        const annotationsToDelete = await requestResult(annotations.getAllKeys());
-
-        for (const key of annotationsToDelete) {
-          if (String(key).startsWith(`${accountId}|`)) annotations.delete(key);
-        }
 
         transaction.objectStore(ACCOUNTS_STORE).delete(accountId);
       },
@@ -287,27 +277,38 @@ export class IndexedDbPersistence implements JournalPersistence {
     });
   }
 
-  async listAnnotations(): Promise<AnnotationMap> {
+  async listTrades(journalId: string): Promise<Trade[]> {
     const database = await openDatabase();
-    const records = await run(database, [ANNOTATIONS_STORE], "readonly", (transaction) =>
-      requestResult<AnnotationRecord[]>(
-        transaction.objectStore(ANNOTATIONS_STORE).getAll() as IDBRequest<AnnotationRecord[]>,
+    return run(database, [TRADES_STORE], "readonly", (transaction) =>
+      requestResult(
+        transaction.objectStore(TRADES_STORE).index(JOURNAL_INDEX).getAll(journalId) as IDBRequest<
+          Trade[]
+        >,
       ),
     );
-
-    const annotations: AnnotationMap = {};
-    for (const record of records) annotations[record.tradeKey] = record.notes;
-    return annotations;
   }
 
-  async putAnnotation(tradeKey: string, notes: string): Promise<void> {
+  async getTrade(id: string): Promise<Trade | null> {
     const database = await openDatabase();
-    await run(database, [ANNOTATIONS_STORE], "readwrite", (transaction) =>
-      requestResult(
-        transaction
-          .objectStore(ANNOTATIONS_STORE)
-          .put({ tradeKey, notes } satisfies AnnotationRecord),
+    const record = await run(database, [TRADES_STORE], "readonly", (transaction) =>
+      requestResult<Trade | undefined>(
+        transaction.objectStore(TRADES_STORE).get(id) as IDBRequest<Trade | undefined>,
       ),
+    );
+    return record ?? null;
+  }
+
+  async putTrade(trade: Trade): Promise<void> {
+    const database = await openDatabase();
+    await run(database, [TRADES_STORE], "readwrite", (transaction) =>
+      requestResult(transaction.objectStore(TRADES_STORE).put(trade)),
+    );
+  }
+
+  async deleteTrade(id: string): Promise<void> {
+    const database = await openDatabase();
+    await run(database, [TRADES_STORE], "readwrite", (transaction) =>
+      requestResult(transaction.objectStore(TRADES_STORE).delete(id)),
     );
   }
 }

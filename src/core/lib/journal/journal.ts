@@ -7,7 +7,6 @@ import {
   type JournalRequestPayload,
 } from "./protocol";
 import type {
-  AnnotationMap,
   BrokerAccount,
   BrokerId,
   CommitImportInput,
@@ -16,19 +15,16 @@ import type {
   ImportRecord,
   ImportResult,
   Journal,
-  MatchingPolicy,
   ParseResult,
-  TradePage,
-  TradeQuery,
 } from "./types";
+import type { TradeInput, TradeListQuery, TradePage, TradeSummary } from "./trade";
 import type { JournalState } from "./store";
 
 /**
- * Main-world client for the journal ledger.
+ * Main-world client for the trading journal.
  *
- * The ledger lives in extension-origin IndexedDB inside the service worker. This
- * client only carries requests; trade bytes never enter the broker page's
- * storage.
+ * Trades are authored by the trader and stored in extension-origin IndexedDB in
+ * the service worker. The broker page's origin never holds journal data.
  */
 export class JournalApi {
   readonly version = 1;
@@ -71,14 +67,29 @@ export class JournalApi {
     });
   }
 
-  async clearAccount(accountId: string): Promise<void> {
-    await this.request({ op: "clearAccount", accountId });
+  async createTrade(input: TradeInput): Promise<TradeSummary> {
+    return this.request<TradeSummary>({ op: "createTrade", input });
   }
 
-  /**
-   * Parsing is pure and runs in the page: it takes file text, writes nothing,
-   * and reports row-level failures instead of rejecting the whole file.
-   */
+  async updateTrade(id: string, input: TradeInput): Promise<TradeSummary> {
+    return this.request<TradeSummary>({ op: "updateTrade", id, input });
+  }
+
+  async deleteTrade(id: string): Promise<void> {
+    await this.request({ op: "deleteTrade", id });
+  }
+
+  async listTrades(query: TradeListQuery = {}): Promise<TradePage> {
+    return this.request<TradePage>({ op: "listTrades", query });
+  }
+
+  async getTrade(id: string): Promise<TradeSummary | null> {
+    return this.request<TradeSummary | null>({ op: "getTrade", id });
+  }
+
+  // --- The separate import path ---
+
+  /** Parsing is pure and runs in the page; it takes file text and writes nothing. */
   parse(input: { adapterId: BrokerId; content: string }): ParseResult {
     const adapter = getAdapter(input.adapterId);
     if (!adapter) {
@@ -104,24 +115,12 @@ export class JournalApi {
     return this.request<ImportRecord[]>({ op: "listImports", accountId });
   }
 
-  async listTrades(query: TradeQuery = {}): Promise<TradePage> {
-    return this.request<TradePage>({ op: "listTrades", query });
+  async clearAccount(accountId: string): Promise<void> {
+    await this.request({ op: "clearAccount", accountId });
   }
 
   async listExecutions(query: ExecutionQuery = {}): Promise<Execution[]> {
     return this.request<Execution[]>({ op: "listExecutions", query });
-  }
-
-  async setMatchingPolicy(policy: MatchingPolicy): Promise<Journal> {
-    return this.request<Journal>({ op: "setPolicy", policy });
-  }
-
-  async setAnnotation(tradeKey: string, notes: string): Promise<void> {
-    await this.request({ op: "setAnnotation", tradeKey, notes });
-  }
-
-  async listAnnotations(): Promise<AnnotationMap> {
-    return this.request<AnnotationMap>({ op: "listAnnotations" });
   }
 
   dispose(): void {

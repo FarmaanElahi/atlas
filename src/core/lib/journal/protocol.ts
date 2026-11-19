@@ -4,7 +4,7 @@ export const JOURNAL_BACKGROUND_ACTION = "journal/request";
 export const JOURNAL_RPC_TIMEOUT_MS = 60_000;
 
 export const JOURNAL_DB_NAME = "atlas-journal";
-export const JOURNAL_DB_VERSION = 1;
+export const JOURNAL_DB_VERSION = 2;
 
 export const JOURNAL_DEFAULT_NAME = "Default";
 
@@ -19,10 +19,11 @@ export const JOURNAL_OPS = [
   "commitImport",
   "listImports",
   "listTrades",
+  "getTrade",
+  "createTrade",
+  "updateTrade",
+  "deleteTrade",
   "listExecutions",
-  "setPolicy",
-  "setAnnotation",
-  "listAnnotations",
 ] as const;
 
 export type JournalOperation = (typeof JOURNAL_OPS)[number];

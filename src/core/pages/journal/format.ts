@@ -72,3 +72,25 @@ export function toneOf(value: number | null): "up" | "down" | "flat" {
   if (value === null || !Number.isFinite(value) || value === 0) return "flat";
   return value > 0 ? "up" : "down";
 }
+
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+
+function pad2(value: number): string {
+  return String(value).padStart(2, "0");
+}
+
+/** Value for an `<input type="datetime-local">`, rendered in IST. */
+export function toIstInputValue(epochMs: number): string {
+  const shifted = new Date(epochMs + IST_OFFSET_MS);
+  const date = `${shifted.getUTCFullYear()}-${pad2(shifted.getUTCMonth() + 1)}-${pad2(shifted.getUTCDate())}`;
+  const time = `${pad2(shifted.getUTCHours())}:${pad2(shifted.getUTCMinutes())}`;
+  return `${date}T${time}`;
+}
+
+/** Reads a `datetime-local` value as IST and returns epoch milliseconds. */
+export function fromIstInputValue(value: string): number | null {
+  if (value === "") return null;
+  const withSeconds = value.length === 16 ? `${value}:00` : value;
+  const parsed = Date.parse(`${withSeconds}+05:30`);
+  return Number.isNaN(parsed) ? null : parsed;
+}

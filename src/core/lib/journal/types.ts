@@ -15,7 +15,6 @@ export interface Journal {
   id: string;
   name: string;
   createdAt: number;
-  policy: MatchingPolicy;
 }
 
 export interface BrokerAccount {
@@ -152,6 +151,8 @@ export interface TradePage {
 
 export interface ExecutionQuery {
   accountIds?: string[];
+  /** Restricts the result to these ledger rows. */
+  executionIds?: string[];
   limit?: number;
   offset?: number;
 }

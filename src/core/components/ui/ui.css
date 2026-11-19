@@ -3386,7 +3386,7 @@
 
 .atlas-journal__table.is-compact .atlas-journal__table-head,
 .atlas-journal__table.is-compact .atlas-journal__row {
-  grid-template-columns: minmax(80px, 1.4fr) 38px 34px minmax(64px, 0.9fr) 50px;
+  grid-template-columns: minmax(72px, 1.4fr) 36px 32px minmax(62px, 0.9fr) 58px;
 }
 
 .atlas-journal__table.is-tiny .atlas-journal__table-head,
@@ -3589,8 +3589,7 @@
   color: var(--atlas-down);
 }
 
-.atlas-journal__execution-time,
-.atlas-journal__execution-id {
+.atlas-journal__execution-time {
   color: var(--atlas-muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3779,4 +3778,191 @@
 .atlas-journal__primary:disabled {
   opacity: 0.5;
   cursor: default;
+}
+
+.atlas-journal__editor {
+  width: min(420px, 100%);
+}
+
+.atlas-journal__symbol-field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.atlas-journal__symbol-field .atlas-journal__input {
+  flex: 1 1 auto;
+}
+
+.atlas-journal__exchange {
+  flex: 0 0 auto;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: var(--atlas-muted);
+}
+
+.atlas-journal__results {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  max-height: 132px;
+  margin-top: 3px;
+  padding: 3px;
+  overflow-y: auto;
+  border: 1px solid var(--atlas-border);
+  border-radius: 4px;
+  background: var(--atlas-bg);
+}
+
+.atlas-journal__result {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--atlas-fg);
+  font-size: 11.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.atlas-journal__result:hover {
+  background: var(--atlas-hover);
+}
+
+.atlas-journal__result-symbol {
+  font-weight: 600;
+}
+
+.atlas-journal__result-meta {
+  color: var(--atlas-muted);
+  font-size: 10px;
+}
+
+.atlas-journal__segmented {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--atlas-border);
+  border-radius: 4px;
+  background: var(--atlas-panel);
+}
+
+.atlas-journal__segmented button {
+  flex: 1 1 0;
+  height: 22px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--atlas-muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.atlas-journal__segmented button.is-active {
+  background: var(--atlas-accent);
+  color: var(--atlas-accent-fg);
+}
+
+.atlas-journal__fills {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.atlas-journal__fill-row {
+  display: grid;
+  grid-template-columns: 54px 46px 62px minmax(0, 1fr) 18px;
+  gap: 4px;
+  align-items: center;
+}
+
+.atlas-journal__mini {
+  height: 24px;
+  padding: 0 4px;
+  border: 1px solid var(--atlas-border);
+  border-radius: 3px;
+  background: var(--atlas-panel);
+  color: var(--atlas-fg);
+  font-size: 11px;
+  min-width: 0;
+}
+
+.atlas-journal__fill-remove {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--atlas-muted);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.atlas-journal__add-fill {
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 3px 8px;
+  border: 1px dashed var(--atlas-border);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--atlas-muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.atlas-journal__field-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.atlas-journal__textarea {
+  height: auto;
+  padding: 5px 6px;
+  resize: vertical;
+  font-family: inherit;
+  line-height: 1.35;
+}
+
+.atlas-journal__dialog-warning {
+  margin: 0;
+  color: var(--atlas-muted);
+  font-size: 11px;
+}
+
+.atlas-journal__spacer {
+  flex: 1 1 auto;
+}
+
+.atlas-journal__details-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.atlas-journal__details-actions .atlas-journal__link {
+  margin-left: auto;
+}
+
+.atlas-journal__detail-notes {
+  color: var(--atlas-fg);
+  font-size: 10.5px;
+  line-height: 1.35;
+  white-space: pre-wrap;
+}
+
+.atlas-journal__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.atlas-journal__tag {
+  padding: 1px 6px;
+  border: 1px solid var(--atlas-border);
+  border-radius: 9px;
+  color: var(--atlas-muted);
+  font-size: 9.5px;
 }

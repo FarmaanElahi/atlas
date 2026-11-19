@@ -1,13 +1,8 @@
 import { registerBackgroundHandler } from "../utils/router";
 import { JOURNAL_BACKGROUND_ACTION } from "@atlas/core/lib/journal/protocol";
 import { JournalStore } from "@atlas/core/lib/journal/store";
-import type {
-  BrokerId,
-  CommitImportInput,
-  ExecutionQuery,
-  MatchingPolicy,
-  TradeQuery,
-} from "@atlas/core/lib/journal/types";
+import type { BrokerId, CommitImportInput, ExecutionQuery } from "@atlas/core/lib/journal/types";
+import type { TradeInput, TradeListQuery } from "@atlas/core/lib/journal/trade";
 import { IndexedDbPersistence } from "./idb";
 
 function body(payload: unknown): Record<string, unknown> {
@@ -17,8 +12,8 @@ function body(payload: unknown): Record<string, unknown> {
 }
 
 /**
- * Worker side of the journal. It owns the ledger and derivation; the page only
- * asks for results.
+ * Worker side of the journal. It owns stored trades, the execution ledger, and
+ * derivation; the page only asks for results.
  */
 export function installJournal(): void {
   const store = new JournalStore(new IndexedDbPersistence());
@@ -48,20 +43,23 @@ export function installJournal(): void {
       case "listImports":
         return store.listImports(request.accountId as string | undefined);
 
-      case "listTrades":
-        return store.listTrades(request.query as TradeQuery);
-
       case "listExecutions":
         return store.listExecutions(request.query as ExecutionQuery);
 
-      case "setPolicy":
-        return store.setPolicy(request.policy as MatchingPolicy);
+      case "listTrades":
+        return store.listTrades(request.query as TradeListQuery);
 
-      case "setAnnotation":
-        return store.setAnnotation(request.tradeKey as string, request.notes as string);
+      case "getTrade":
+        return store.getTrade(request.id as string);
 
-      case "listAnnotations":
-        return store.listAnnotations();
+      case "createTrade":
+        return store.createTrade(request.input as TradeInput);
+
+      case "updateTrade":
+        return store.updateTrade(request.id as string, request.input as TradeInput);
+
+      case "deleteTrade":
+        return store.deleteTrade(request.id as string);
 
       default:
         throw new Error(`Unknown journal operation: ${String(request.op)}`);

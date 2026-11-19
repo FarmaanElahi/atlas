@@ -11,27 +11,22 @@ describe("parseSettings", () => {
     const parsed = parseSettings({
       sortColumn: "netPnl",
       sortDescending: false,
-      accountIds: ["zerodha:A"],
+      symbolFilter: "infy",
       tab: "executions",
     });
 
     expect(parsed).toMatchObject({
       sortColumn: "netPnl",
       sortDescending: false,
-      accountIds: ["zerodha:A"],
+      symbolFilter: "infy",
       tab: "executions",
     });
   });
 
-  it("drops an unknown column and a malformed account list", () => {
-    const parsed = parseSettings({
-      sortColumn: "not-a-column",
-      accountIds: [1, 2],
-      tab: "unknown",
-    });
+  it("drops an unknown column and an unknown tab", () => {
+    const parsed = parseSettings({ sortColumn: "not-a-column", tab: "unknown" });
 
     expect(parsed.sortColumn).toBeNull();
-    expect(parsed.accountIds).toBeNull();
     expect(parsed.tab).toBe("trades");
   });
 });
@@ -44,15 +39,15 @@ describe("toTradeQuery", () => {
     });
   });
 
-  it("maps a column to its sort field", () => {
+  it("maps a column and passes the symbol filter", () => {
     const query = toTradeQuery({
       ...DEFAULT_SETTINGS,
       sortColumn: "netPnl",
       sortDescending: false,
-      accountIds: ["zerodha:A"],
+      symbolFilter: " infy ",
     });
 
     expect(query.sort).toEqual({ field: "netPnl", descending: false });
-    expect(query.accountIds).toEqual(["zerodha:A"]);
+    expect(query.symbol).toBe("infy");
   });
 });
