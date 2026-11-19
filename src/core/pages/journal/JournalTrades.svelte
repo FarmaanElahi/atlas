@@ -129,40 +129,59 @@
 
         {#if expandedKey === summary.trade.id}
           <div class="atlas-journal__details">
-            <div class="atlas-journal__detail-group">
-              <span class="atlas-journal__detail-title">Entry</span>
-              <span class="atlas-journal__detail-summary">
-                {summary.entryQuantity} @ {formatPrice(summary.avgEntryPrice)}
-              </span>
-              {#each entryFills(summary.trade) as fill (fill.id)}
-                <span class="atlas-journal__fill">
-                  <span>{formatClock(fill.at)}</span>
-                  <span class="atlas-journal__fill-price"
-                    >{fill.quantity} × {formatPrice(fill.price)}</span
-                  >
-                </span>
-              {/each}
-            </div>
+            <div class="atlas-journal__legs" role="table" aria-label="Trade executions">
+              <div class="atlas-journal__legs-head" role="row">
+                <span role="columnheader">Leg</span>
+                <span role="columnheader">Side</span>
+                <span class="is-right" role="columnheader">Qty</span>
+                <span class="is-right" role="columnheader">Price</span>
+                <span class="is-right" role="columnheader">Time</span>
+              </div>
 
-            <div class="atlas-journal__detail-group">
-              <span class="atlas-journal__detail-title">
-                {summary.status === "open" ? "Exit so far" : "Exit"}
-              </span>
-              {#if summary.exitQuantity === 0}
-                <span class="atlas-journal__details-muted">Still open.</span>
-              {:else}
-                <span class="atlas-journal__detail-summary">
-                  {summary.exitQuantity} @ {formatPrice(summary.avgExitPrice)}
-                </span>
-                {#each exitFills(summary.trade) as fill (fill.id)}
-                  <span class="atlas-journal__fill">
-                    <span>{formatClock(fill.at)}</span>
-                    <span class="atlas-journal__fill-price"
-                      >{fill.quantity} × {formatPrice(fill.price)}</span
-                    >
+              {#each entryFills(summary.trade) as fill (fill.id)}
+                <div class="atlas-journal__leg" role="row">
+                  <span class="atlas-journal__leg-kind">Entry</span>
+                  <span class="atlas-journal__leg-side" data-side={fill.side}>
+                    {fill.side === "buy" ? "Buy" : "Sell"}
                   </span>
-                {/each}
+                  <span class="is-right">{fill.quantity}</span>
+                  <span class="is-right">{formatPrice(fill.price)}</span>
+                  <span class="is-right">{formatClock(fill.at)}</span>
+                </div>
+              {/each}
+
+              {#each exitFills(summary.trade) as fill (fill.id)}
+                <div class="atlas-journal__leg" role="row">
+                  <span class="atlas-journal__leg-kind">Exit</span>
+                  <span class="atlas-journal__leg-side" data-side={fill.side}>
+                    {fill.side === "buy" ? "Buy" : "Sell"}
+                  </span>
+                  <span class="is-right">{fill.quantity}</span>
+                  <span class="is-right">{formatPrice(fill.price)}</span>
+                  <span class="is-right">{formatClock(fill.at)}</span>
+                </div>
+              {/each}
+
+              {#if summary.exitQuantity === 0}
+                <div class="atlas-journal__leg is-muted" role="row">
+                  <span class="atlas-journal__leg-kind">Exit</span>
+                  <span>Still open</span>
+                </div>
               {/if}
+
+              <div class="atlas-journal__legs-foot" role="row">
+                <span></span>
+                <span>Avg</span>
+                <span class="is-right">{summary.entryQuantity}</span>
+                <span class="is-right">{formatPrice(summary.avgEntryPrice)}</span>
+                <span class="is-right">
+                  {#if summary.avgExitPrice === null}
+                    —
+                  {:else}
+                    {formatPrice(summary.avgExitPrice)}
+                  {/if}
+                </span>
+              </div>
             </div>
 
             {#if summary.trade.notes !== ""}

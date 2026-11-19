@@ -4011,3 +4011,60 @@
   color: var(--atlas-muted);
   font-size: 9.5px;
 }
+.atlas-journal__legs {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.atlas-journal__legs-head,
+.atlas-journal__leg,
+.atlas-journal__legs-foot {
+  display: grid;
+  grid-template-columns: 34px 32px 24px minmax(40px, 1fr) 34px;
+  gap: 6px;
+  align-items: center;
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.atlas-journal__legs-head {
+  padding-bottom: 2px;
+  border-bottom: 1px solid color-mix(in srgb, var(--atlas-border) 70%, transparent);
+  color: var(--atlas-muted);
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.atlas-journal__leg {
+  min-height: 18px;
+  color: var(--atlas-fg);
+}
+
+.atlas-journal__leg-kind {
+  color: var(--atlas-muted);
+}
+
+.atlas-journal__leg-side[data-side="buy"] {
+  color: var(--atlas-up);
+}
+
+.atlas-journal__leg-side[data-side="sell"] {
+  color: var(--atlas-down);
+}
+
+.atlas-journal__leg.is-muted {
+  color: var(--atlas-muted);
+  font-style: italic;
+}
+
+.atlas-journal__legs-foot {
+  padding-top: 2px;
+  border-top: 1px solid color-mix(in srgb, var(--atlas-border) 70%, transparent);
+  color: var(--atlas-muted);
+}
+
+.atlas-journal__legs .is-right {
+  text-align: right;
+}
