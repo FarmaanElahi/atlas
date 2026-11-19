@@ -31,6 +31,7 @@
   let splitOpen = $state(false);
   const splitFills = new SvelteSet<string>();
   let working = $state(false);
+  let actionError = $state<string | null>(null);
 
   const selectedTrades = $derived(page.trades.filter((summary) => selected.has(summary.trade.id)));
 
@@ -39,10 +40,13 @@
     if (!api || selected.size < 2) return;
 
     working = true;
+    actionError = null;
     try {
       await api.mergeTrades([...selected]);
       selected.clear();
       await onReload();
+    } catch (cause) {
+      actionError = cause instanceof Error ? cause.message : String(cause);
     } finally {
       working = false;
     }
@@ -61,11 +65,14 @@
     if (!api || !only || splitFills.size === 0) return;
 
     working = true;
+    actionError = null;
     try {
       await api.splitTrade(only.trade.id, [...splitFills]);
       selected.clear();
       splitOpen = false;
       await onReload();
+    } catch (cause) {
+      actionError = cause instanceof Error ? cause.message : String(cause);
     } finally {
       working = false;
     }
@@ -136,10 +143,20 @@
     >
       Split
     </button>
-    <button class="atlas-journal__link" type="button" onclick={() => selected.clear()}>
+    <button
+      class="atlas-journal__link"
+      type="button"
+      onclick={() => {
+        selected.clear();
+        actionError = null;
+      }}
+    >
       Clear
     </button>
   </div>
+  {#if actionError}
+    <div class="atlas-journal__bulk atlas-journal__bulk--error">{actionError}</div>
+  {/if}
 {/if}
 
 <div
@@ -192,6 +209,19 @@
           }}
         >
           <span class="atlas-journal__cell atlas-journal__cell--symbol">
+            {#if summary.trade.source === "imported"}
+              <input
+                class="atlas-journal__row-check"
+                type="checkbox"
+                aria-label="Select trade"
+                checked={selected.has(summary.trade.id)}
+                onclick={(event) => event.stopPropagation()}
+                onchange={(event) => {
+                  if (event.currentTarget.checked) selected.add(summary.trade.id);
+                  else selected.delete(summary.trade.id);
+                }}
+              />
+            {/if}
             {#if logoFor(summary.trade)}
               <img
                 class="atlas-watchlist__logo"
@@ -326,20 +356,6 @@
                   <span class="atlas-journal__tag">{tag}</span>
                 {/each}
               </span>
-            {/if}
-
-            {#if summary.trade.source === "imported"}
-              <label class="atlas-journal__select">
-                <input
-                  type="checkbox"
-                  checked={selected.has(summary.trade.id)}
-                  onchange={(event) => {
-                    if (event.currentTarget.checked) selected.add(summary.trade.id);
-                    else selected.delete(summary.trade.id);
-                  }}
-                />
-                <span>Select for merge or split</span>
-              </label>
             {/if}
 
             <div class="atlas-journal__details-actions">

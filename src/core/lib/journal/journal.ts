@@ -151,6 +151,18 @@ export class JournalApi {
 
     if (selected.length < 2) throw new Error("Those trades no longer exist.");
 
+    const first = selected[0]!;
+    const samePosition = selected.every(
+      (trade) =>
+        trade.accountId === first.accountId &&
+        trade.symbol.exchange === first.symbol.exchange &&
+        trade.symbol.tradingSymbol === first.symbol.tradingSymbol &&
+        trade.direction === first.direction,
+    );
+    if (!samePosition) {
+      throw new Error("Merged trades must share account, symbol, and direction.");
+    }
+
     const executionIds = [...new Set(selected.flatMap(executionIdsOf))];
     if (executionIds.length === 0) throw new Error("Only imported trades can be merged.");
 

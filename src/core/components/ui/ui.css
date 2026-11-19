@@ -4358,3 +4358,17 @@
   color: var(--atlas-fg);
   cursor: pointer;
 }
+
+.atlas-journal__bulk--error {
+  color: var(--atlas-down);
+  font-size: 10.5px;
+}
+
+.atlas-journal__row-check {
+  flex: 0 0 auto;
+  width: 12px;
+  height: 12px;
+  margin: 0;
+  accent-color: var(--atlas-accent);
+  cursor: pointer;
+}
