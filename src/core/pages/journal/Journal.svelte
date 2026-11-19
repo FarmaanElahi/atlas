@@ -4,6 +4,7 @@
   import { JOURNAL_SETTINGS_KEY } from "@atlas/core/lib/journal/protocol";
   import ImportDialog from "./ImportDialog.svelte";
   import JournalExecutions from "./JournalExecutions.svelte";
+  import JournalCreateDialog from "./JournalCreateDialog.svelte";
   import JournalTrades from "./JournalTrades.svelte";
   import TradeEditor from "./TradeEditor.svelte";
   import { layoutForWidth, type JournalColumnId, type JournalLayout } from "./columns";
@@ -23,7 +24,7 @@
   let journals = $state<{ id: string; name: string }[]>([]);
   let activeJournalId = $state("");
   let switcherOpen = $state(false);
-  let newJournalName = $state("");
+  let createOpen = $state(false);
   let accounts = $state<{ id: string; accountId: string }[]>([]);
   let settings = $state<JournalSettings>({ ...DEFAULT_SETTINGS });
   let page = $state<TradePage>({
@@ -149,19 +150,13 @@
     }
   }
 
-  async function createJournal(): Promise<void> {
+  async function createJournal(name: string): Promise<void> {
     const api = journalApi();
-    const name = newJournalName.trim();
-    if (!api || name === "") return;
+    if (!api) throw new Error("Journal API is not available.");
 
-    try {
-      await api.createJournal(name);
-      newJournalName = "";
-      switcherOpen = false;
-      await refresh();
-    } catch (cause) {
-      error = cause instanceof Error ? cause.message : String(cause);
-    }
+    await api.createJournal(name);
+    switcherOpen = false;
+    await refresh();
   }
 
   function onImported(): void {
@@ -196,28 +191,16 @@
             </button>
           {/each}
 
-          <div class="atlas-journal__switcher-create">
-            <input
-              class="atlas-journal__switcher-input"
-              type="text"
-              placeholder="New journal"
-              spellcheck="false"
-              autocomplete="off"
-              value={newJournalName}
-              oninput={(event) => (newJournalName = event.currentTarget.value)}
-              onkeydown={(event) => {
-                if (event.key === "Enter") void createJournal();
-              }}
-            />
-            <button
-              class="atlas-journal__switcher-add"
-              type="button"
-              disabled={newJournalName.trim() === ""}
-              onclick={() => void createJournal()}
-            >
-              Add
-            </button>
-          </div>
+          <button
+            class="atlas-journal__switcher-item is-create"
+            type="button"
+            onclick={() => {
+              switcherOpen = false;
+              createOpen = true;
+            }}
+          >
+            + New journal
+          </button>
         </div>
       {/if}
     </div>
@@ -316,6 +299,10 @@
     />
   {:else}
     <JournalExecutions onChanged={() => void refresh()} />
+  {/if}
+
+  {#if createOpen}
+    <JournalCreateDialog onSave={createJournal} onClose={() => (createOpen = false)} />
   {/if}
 
   {#if editorOpen}

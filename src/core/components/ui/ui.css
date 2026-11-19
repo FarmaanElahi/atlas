@@ -4236,38 +4236,10 @@
   color: var(--atlas-accent);
 }
 
-.atlas-journal__switcher-create {
-  display: flex;
-  gap: 4px;
+.atlas-journal__switcher-item.is-create {
   margin-top: 3px;
-  padding-top: 4px;
+  padding-top: 6px;
   border-top: 1px solid var(--atlas-border);
-}
-
-.atlas-journal__switcher-input {
-  flex: 1 1 auto;
-  min-width: 0;
-  height: 22px;
-  padding: 0 5px;
-  border: 1px solid var(--atlas-border);
-  border-radius: 3px;
-  background: var(--atlas-panel);
-  color: var(--atlas-fg);
-  font-size: 11px;
-}
-
-.atlas-journal__switcher-add {
-  height: 22px;
-  padding: 0 7px;
-  border: 1px solid var(--atlas-accent);
-  border-radius: 3px;
-  background: var(--atlas-accent);
-  color: var(--atlas-accent-fg);
-  font-size: 11px;
-  cursor: pointer;
-}
-
-.atlas-journal__switcher-add:disabled {
-  opacity: 0.5;
-  cursor: default;
+  border-radius: 0;
+  color: var(--atlas-muted);
 }
