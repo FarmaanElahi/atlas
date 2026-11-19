@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import type { MatchingPolicy, ParseResult } from "@atlas/core/lib/journal/types";
+  import type { ParseResult } from "@atlas/core/lib/journal/types";
 
   interface Props {
     accounts: { id: string; accountId: string }[];
@@ -18,7 +18,6 @@
   let busy = $state(false);
   let error = $state<string | null>(null);
   let committed = $state<{ inserted: number; duplicates: number; trades: number } | null>(null);
-  let policy = $state<MatchingPolicy>("fifo");
 
   const journalApi = () => window.atlasJournal;
 
@@ -94,17 +93,7 @@
         errors: $state.snapshot(parsed.errors),
         totalRows: parsed.totalRows,
       });
-      // Grouping filters on the account record id, not the client id.
-      const accounts = await api.listAccounts();
-      const account = accounts.find((item) => item.accountId === accountId.trim());
-      const grouped = account
-        ? await api.importExecutions(account.id, policy)
-        : { created: 0, skipped: 0 };
-      committed = {
-        inserted: result.inserted,
-        duplicates: result.duplicates,
-        trades: grouped.created,
-      };
+      committed = { inserted: result.inserted, duplicates: result.duplicates, trades: 0 };
     } catch (cause) {
       error = cause instanceof Error ? cause.message : String(cause);
     } finally {
@@ -169,19 +158,6 @@
                 ? "Existing account."
                 : "A new account will be created."}
           </span>
-        </label>
-
-        <label class="atlas-journal__field">
-          <span class="atlas-journal__field-label">Matching</span>
-          <select
-            class="atlas-journal__input"
-            value={policy}
-            onchange={(event) => (policy = event.currentTarget.value as MatchingPolicy)}
-          >
-            <option value="fifo">FIFO</option>
-            <option value="lifo">LIFO</option>
-            <option value="wavg">Weighted average</option>
-          </select>
         </label>
 
         <label class="atlas-journal__field">

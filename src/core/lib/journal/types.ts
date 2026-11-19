@@ -15,6 +15,8 @@ export interface Journal {
   id: string;
   name: string;
   createdAt: number;
+  /** fifo, lifo, or wavg. Journal-level, applied on every read. */
+  policy: MatchingPolicy;
 }
 
 export interface BrokerAccount {

@@ -3,7 +3,9 @@ import { LedgerStore } from "./ledger";
 import { ExecutionStore } from "./store";
 import { StorageExecutionPersistence } from "./storage-executions";
 import { StorageJournalPersistence } from "./storage-persistence";
-import { importedTrades } from "./grouping";
+import { projectTrades } from "./projection";
+import { summarizeTrade, totalsOf } from "./trade";
+import type { TradeSortField } from "./trade";
 import { getAdapter } from "./adapters";
 import type {
   BrokerAccount,
@@ -90,33 +92,50 @@ export class JournalApi {
   }
 
   async listTrades(query: TradeListQuery = {}): Promise<TradePage> {
-    return this.ledger.listTrades(query);
+    const { journal } = await this.ledger.state();
+    const [executions, manual] = await Promise.all([
+      this.executions.listExecutions(),
+      this.ledger.listManualTrades(),
+    ]);
+
+    const projected = projectTrades({ journal, executions, manualTrades: manual });
+    const needle = query.symbol?.trim().toLowerCase() ?? "";
+
+    const filtered = projected.filter((trade) => {
+      if (query.direction && trade.direction !== query.direction) return false;
+      if (query.tag && !trade.tags.includes(query.tag)) return false;
+      if (needle && !trade.symbol.tradingSymbol.toLowerCase().includes(needle)) return false;
+      return true;
+    });
+
+    const summaries = filtered.map((trade) => summarizeTrade(trade));
+    const withStatus = query.status
+      ? summaries.filter((summary) => summary.status === query.status)
+      : summaries;
+
+    const field = query.sort?.field ?? "openedAt";
+    const descending = query.sort?.descending ?? true;
+    const sorted = [...withStatus].sort((a, b) => {
+      const order = compareSummaries(a, b, field);
+      return descending ? -order : order;
+    });
+
+    const offset = Math.max(0, query.offset ?? 0);
+    const limit = query.limit === undefined ? sorted.length : Math.max(0, query.limit);
+
+    return {
+      trades: sorted.slice(offset, offset + limit),
+      totals: totalsOf(withStatus),
+      total: sorted.length,
+    };
   }
 
   async getTrade(id: string): Promise<TradeSummary | null> {
     return this.ledger.getTrade(id);
   }
 
-  /**
-   * Groups an account's fills into trades with the matching engines and stores
-   * them. Idempotent: re-importing the same fills creates nothing new.
-   */
-  async importExecutions(
-    accountId: string,
-    policy: MatchingPolicy,
-  ): Promise<{ created: number; skipped: number }> {
-    const { journal } = await this.ledger.state();
-    const executions = await this.executions.listExecutions({ accountIds: [accountId] });
-    const trades = importedTrades(executions, journal.id, policy);
-    return this.ledger.addTrades(trades);
-  }
-
-  async mergeTrades(ids: string[]): Promise<TradeSummary> {
-    return this.ledger.mergeTrades(ids);
-  }
-
-  async splitTrade(id: string, fillIds: string[]): Promise<[TradeSummary, TradeSummary]> {
-    return this.ledger.splitTrade(id, fillIds);
+  async setPolicy(policy: MatchingPolicy): Promise<Journal> {
+    return this.ledger.setPolicy(policy);
   }
 
   // --- The separate import path ---
@@ -158,4 +177,28 @@ export class JournalApi {
   dispose(): void {
     // Nothing to tear down: the client owns no listeners.
   }
+}
+
+function summarySortValue(summary: TradeSummary, field: TradeSortField): number | string {
+  switch (field) {
+    case "openedAt":
+      return summary.openedAt;
+    case "symbol":
+      return summary.trade.symbol.tradingSymbol;
+    case "direction":
+      return summary.trade.direction;
+    case "netPnl":
+      return summary.netPnl;
+    case "returnPct":
+      return summary.returnPct;
+    case "durationMs":
+      return summary.durationMs ?? Number.MAX_SAFE_INTEGER;
+  }
+}
+
+function compareSummaries(a: TradeSummary, b: TradeSummary, field: TradeSortField): number {
+  const left = summarySortValue(a, field);
+  const right = summarySortValue(b, field);
+  if (typeof left === "number" && typeof right === "number") return left - right;
+  return String(left).localeCompare(String(right));
 }

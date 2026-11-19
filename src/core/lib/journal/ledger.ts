@@ -7,7 +7,7 @@ import type {
   TradeSortField,
   TradeSummary,
 } from "./trade";
-import type { Journal, JournalMeta } from "./types";
+import type { Journal, JournalMeta, MatchingPolicy } from "./types";
 
 /** The journal and trade half of the store; executions stay in the worker. */
 export interface LedgerPersistence {
@@ -83,6 +83,7 @@ export class LedgerStore {
       id: nextId("journal", this.now()),
       name: trimmed,
       createdAt: this.now(),
+      policy: "fifo",
     };
 
     await this.persistence.putJournal(journal);
@@ -93,6 +94,15 @@ export class LedgerStore {
     });
 
     return journal;
+  }
+
+  async setPolicy(policy: MatchingPolicy): Promise<Journal> {
+    const { journal } = await this.ensureJournal();
+    if (journal.policy === policy) return journal;
+
+    const updated: Journal = { ...journal, policy };
+    await this.persistence.putJournal(updated);
+    return updated;
   }
 
   async setActiveJournal(id: string): Promise<void> {
@@ -138,6 +148,11 @@ export class LedgerStore {
       totals: totalsOf(withStatus),
       total: sorted.length,
     };
+  }
+
+  async listManualTrades(): Promise<Trade[]> {
+    const { journal } = await this.ensureJournal();
+    return this.persistence.listTrades(journal.id);
   }
 
   async getTrade(id: string): Promise<TradeSummary | null> {
@@ -303,6 +318,7 @@ export class LedgerStore {
       id: nextId("journal", this.now()),
       name: "Default",
       createdAt: this.now(),
+      policy: "fifo",
     };
 
     await this.persistence.putJournal(journal);

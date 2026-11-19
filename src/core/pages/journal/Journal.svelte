@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import type { Trade, TradePage } from "@atlas/core/lib/journal/trade";
+  import type { MatchingPolicy } from "@atlas/core/lib/journal/types";
   import { JOURNAL_SETTINGS_KEY } from "@atlas/core/lib/journal/protocol";
   import ImportDialog from "./ImportDialog.svelte";
   import JournalExecutions from "./JournalExecutions.svelte";
@@ -23,6 +24,7 @@
   let journalName = $state("Journal");
   let journals = $state<{ id: string; name: string }[]>([]);
   let activeJournalId = $state("");
+  let policy = $state<MatchingPolicy>("fifo");
   let switcherOpen = $state(false);
   let createOpen = $state(false);
   let overflowOpen = $state(false);
@@ -95,6 +97,7 @@
       const state = await api.state();
       journalName = state.journal.name;
       activeJournalId = state.journal.id;
+      policy = state.journal.policy;
       journals = state.journals.map((journal) => ({ id: journal.id, name: journal.name }));
       accounts = state.accounts.map((account) => ({
         id: account.id,
@@ -146,6 +149,19 @@
     editorOpen = false;
     editing = null;
     void refresh();
+  }
+
+  async function changePolicy(next: MatchingPolicy): Promise<void> {
+    const api = journalApi();
+    if (!api || next === policy) return;
+
+    policy = next;
+    try {
+      await api.setPolicy(next);
+      await refresh();
+    } catch (cause) {
+      error = cause instanceof Error ? cause.message : String(cause);
+    }
   }
 
   async function switchJournal(id: string): Promise<void> {
@@ -209,6 +225,17 @@
     </div>
 
     <div class="atlas-watchlist__header-actions">
+      <select
+        class="atlas-journal__policy"
+        aria-label="Matching policy"
+        value={policy}
+        onchange={(event) => void changePolicy(event.currentTarget.value as MatchingPolicy)}
+      >
+        <option value="fifo">FIFO</option>
+        <option value="lifo">LIFO</option>
+        <option value="wavg">WAVG</option>
+      </select>
+
       <button
         class="atlas-watchlist__header-action"
         type="button"

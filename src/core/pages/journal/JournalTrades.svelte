@@ -140,7 +140,8 @@
               title="Open trade"
               onclick={(event) => {
                 event.stopPropagation();
-                onEdit(summary.trade);
+                if (summary.trade.source === "manual") onEdit(summary.trade);
+                else toggle(summary);
               }}
             >
               <span class="atlas-journal__symbol">{summary.trade.symbol.tradingSymbol}</span>
