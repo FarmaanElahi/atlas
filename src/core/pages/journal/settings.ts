@@ -4,6 +4,7 @@ import type { TradeListQuery } from "@atlas/core/lib/journal/trade";
 export const JOURNAL_SETTINGS_VERSION = 2;
 
 export type JournalTab = "trades" | "executions";
+export type JournalPeriod = "1w" | "1m" | "3m" | "6m" | "1y" | "ytd" | "all";
 
 export interface JournalSettings {
   version: number;
@@ -13,6 +14,7 @@ export interface JournalSettings {
   /** Case-insensitive symbol filter; empty means no filter. */
   symbolFilter: string;
   tab: JournalTab;
+  period: JournalPeriod;
 }
 
 export const DEFAULT_SETTINGS: JournalSettings = {
@@ -21,7 +23,14 @@ export const DEFAULT_SETTINGS: JournalSettings = {
   sortDescending: true,
   symbolFilter: "",
   tab: "trades",
+  period: "all",
 };
+
+const PERIODS: readonly JournalPeriod[] = ["1w", "1m", "3m", "6m", "1y", "ytd", "all"];
+
+function isPeriod(value: unknown): value is JournalPeriod {
+  return typeof value === "string" && (PERIODS as readonly string[]).includes(value);
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -48,6 +57,7 @@ export function parseSettings(raw: unknown): JournalSettings {
         : DEFAULT_SETTINGS.sortDescending,
     symbolFilter: typeof raw.symbolFilter === "string" ? raw.symbolFilter : "",
     tab: raw.tab === "executions" ? "executions" : "trades",
+    period: isPeriod(raw.period) ? raw.period : "all",
   };
 }
 

@@ -4372,3 +4372,28 @@
   accent-color: var(--atlas-accent);
   cursor: pointer;
 }
+
+.atlas-journal__periods {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 2px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--atlas-border);
+  overflow-x: auto;
+}
+
+.atlas-journal__period {
+  padding: 6px 8px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--atlas-muted);
+  font-size: 10.5px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.atlas-journal__period.is-active {
+  border-bottom-color: var(--atlas-fg);
+  color: var(--atlas-fg);
+}

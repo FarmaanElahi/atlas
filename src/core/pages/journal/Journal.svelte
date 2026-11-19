@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
-  import type { Trade, TradePage } from "@atlas/core/lib/journal/trade";
+  import type { Trade, TradePage, TradeSummary } from "@atlas/core/lib/journal/trade";
   import type { MatchingPolicy } from "@atlas/core/lib/journal/types";
   import { JOURNAL_SETTINGS_KEY } from "@atlas/core/lib/journal/protocol";
   import ImportDialog from "./ImportDialog.svelte";
@@ -14,6 +14,7 @@
     DEFAULT_SETTINGS,
     parseSettings,
     toTradeQuery,
+    type JournalPeriod,
     type JournalSettings,
     type JournalTab,
   } from "./settings";
@@ -42,6 +43,61 @@
   let editing = $state<Trade | null>(null);
   let importOpen = $state(false);
 
+  const PERIODS: { key: JournalPeriod; label: string }[] = [
+    { key: "1w", label: "1W" },
+    { key: "1m", label: "1M" },
+    { key: "3m", label: "3M" },
+    { key: "6m", label: "6M" },
+    { key: "1y", label: "1Y" },
+    { key: "ytd", label: "YTD" },
+    { key: "all", label: "All" },
+  ];
+
+  function periodStart(key: JournalPeriod, now = Date.now()): number | null {
+    if (key === "all") return null;
+    const date = new Date(now);
+    if (key === "ytd") return Date.UTC(date.getUTCFullYear(), 0, 1);
+    const days =
+      key === "1w" ? 7 : key === "1m" ? 30 : key === "3m" ? 90 : key === "6m" ? 180 : 365;
+    return now - days * 24 * 60 * 60 * 1000;
+  }
+
+  let visibleTrades = $derived.by(() => {
+    const start = periodStart(settings.period);
+    if (start === null) return page.trades;
+    return page.trades.filter((summary) => summary.openedAt >= start);
+  });
+
+  let metrics = $derived.by(() => {
+    const closed = visibleTrades.filter((summary) => summary.status !== "open");
+    const wins = closed.filter((summary) => summary.status === "win").length;
+    const realized = visibleTrades.reduce((total, summary) => total + summary.netPnl, 0);
+    const unrealized = visibleTrades.reduce((total, summary) => total + (markOf(summary) ?? 0), 0);
+    const anyMark = visibleTrades.some(
+      (summary) => summary.status === "open" && markOf(summary) !== null,
+    );
+
+    return {
+      realized: Math.round(realized * 100) / 100,
+      unrealized: anyMark ? Math.round(unrealized * 100) / 100 : null,
+      winRate: closed.length > 0 ? (wins / closed.length) * 100 : 0,
+      count: visibleTrades.length,
+      open: visibleTrades.filter((summary) => summary.status === "open").length,
+    };
+  });
+
+  function markOf(summary: TradeSummary): number | null {
+    const price = prices.get(priceKey(summary.trade.symbol));
+    if (price === undefined) return null;
+    const sign = summary.trade.direction === "long" ? 1 : -1;
+    return Math.round((price - summary.avgEntryPrice) * summary.openQuantity * sign * 100) / 100;
+  }
+
+  function setPeriod(period: JournalPeriod): void {
+    settings = { ...settings, period };
+    void persist();
+  }
+
   const journalApi = () => window.atlasJournal;
   const storageApi = () => window.atlasStorage;
 
@@ -53,23 +109,6 @@
   function priceKey(symbol: { exchange: string; tradingSymbol: string }): string {
     return `${symbol.exchange}:${symbol.tradingSymbol}`;
   }
-
-  let unrealizedTotal = $derived.by(() => {
-    let total = 0;
-    let priced = false;
-
-    for (const summary of page.trades) {
-      if (summary.status !== "open") continue;
-      const price = prices.get(priceKey(summary.trade.symbol));
-      if (price === undefined) continue;
-
-      const sign = summary.trade.direction === "long" ? 1 : -1;
-      total += (price - summary.avgEntryPrice) * summary.openQuantity * sign;
-      priced = true;
-    }
-
-    return priced ? Math.round(total * 100) / 100 : null;
-  });
 
   $effect(() => {
     const wanted = new Set(
@@ -414,46 +453,65 @@
   {:else if status === "loading"}
     <div class="atlas-watchlist__state">Loading journal…</div>
   {:else if settings.tab === "trades"}
+    <div class="atlas-journal__periods" role="tablist" aria-label="Period">
+      {#each PERIODS as item (item.key)}
+        <button
+          class="atlas-journal__period"
+          class:is-active={settings.period === item.key}
+          type="button"
+          role="tab"
+          aria-selected={settings.period === item.key}
+          onclick={() => setPeriod(item.key)}
+        >
+          {item.label}
+        </button>
+      {/each}
+    </div>
+
     <div class="atlas-journal__metrics">
       <div class="atlas-journal__metric">
         <span class="atlas-journal__metric-label">Realised</span>
         <span
           class="atlas-journal__metric-value"
-          data-tone={page.totals.netPnl === 0 ? "flat" : page.totals.netPnl > 0 ? "up" : "down"}
+          data-tone={metrics.realized === 0 ? "flat" : metrics.realized > 0 ? "up" : "down"}
         >
-          {page.totals.netPnl >= 0 ? "+" : ""}{page.totals.netPnl.toFixed(2)}
+          {metrics.realized >= 0 ? "+" : ""}{metrics.realized.toFixed(2)}
         </span>
       </div>
       <div class="atlas-journal__metric">
         <span class="atlas-journal__metric-label">Unrealised</span>
         <span
           class="atlas-journal__metric-value"
-          data-tone={unrealizedTotal === null
+          data-tone={metrics.unrealized === null
             ? "flat"
-            : unrealizedTotal > 0
+            : metrics.unrealized > 0
               ? "up"
-              : unrealizedTotal < 0
+              : metrics.unrealized < 0
                 ? "down"
                 : "flat"}
         >
-          {unrealizedTotal === null
+          {metrics.unrealized === null
             ? "—"
-            : `${unrealizedTotal > 0 ? "+" : ""}${unrealizedTotal.toFixed(2)}`}
+            : `${metrics.unrealized > 0 ? "+" : ""}${metrics.unrealized.toFixed(2)}`}
         </span>
       </div>
 
       <div class="atlas-journal__metric">
         <span class="atlas-journal__metric-label">Win rate</span>
-        <span class="atlas-journal__metric-value">{page.totals.winRate.toFixed(0)}%</span>
+        <span class="atlas-journal__metric-value">{metrics.winRate.toFixed(0)}%</span>
       </div>
       <div class="atlas-journal__metric">
         <span class="atlas-journal__metric-label">Trades</span>
-        <span class="atlas-journal__metric-value">{page.totals.count}</span>
+        <span class="atlas-journal__metric-value">{metrics.count}</span>
       </div>
     </div>
 
     <JournalTrades
-      {page}
+      page={{
+        trades: visibleTrades,
+        totals: page.totals,
+        total: visibleTrades.length,
+      }}
       {layout}
       {busy}
       sortColumn={settings.sortColumn}
