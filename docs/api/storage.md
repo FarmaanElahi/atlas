@@ -82,17 +82,18 @@ type StorageChanges = Record<string, StorageChange>;
 - Requests are matched by a generated id, so concurrent operations do not
   collide.
 - Keys are not namespaced automatically. Atlas callers use the `atlas.` prefix,
-  for example `atlas.favorites.v1` or `atlas.indicators.v1`.
+  for example `atlas.watchlist.v1.<host>.favorites` or `atlas.indicators.v1`.
 
 ## Change subscriptions
 
 `subscribe` returns an unsubscribe function. The listener receives changes from
-the `sync` storage area, including writes from this page and from other
-extension contexts or tabs.
+both `sync` and `local`, including writes from this page, other extension
+contexts, and the service worker.
 
 - A newly created key has no `oldValue`.
 - A removed key has no `newValue`.
-- Events carry `area`, so a consumer can ignore the area it does not own.
+- The bridge tags every event with its area; the page callback currently
+  receives the combined changes map.
 - Subscriptions receive changes after registration only; read the current value
   with `get` on mount.
 - The callback receives the whole changes object. Consumers filter for the keys
@@ -112,5 +113,5 @@ at `document_start`. Both live for the page lifetime.
 - An initial snapshot from `subscribe`; callers use `get` first.
 - Per-key subscription registration; listeners filter the changes object.
 - Encryption or secret storage.
-- The indicator store migration; indicators still use their interim
-  `localStorage` adapter.
+- Moving indicators out of `localStorage`; that migration belongs to the
+  backup delivery, not the Storage API.
