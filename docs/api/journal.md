@@ -314,21 +314,17 @@ expanded panel draws that one fill. Repeating the same click clears the markers.
   `Entry` or `Exit`. Short trades need no special case; the arrow follows the
   fill side.
 - The chart switches to the trade's symbol when it is showing another one, then
-  frames the fills with a ten-percent pad (five-minute floor, one-day cap). The
-  host clamps a short window to a minimum bar count, so the settled range is
-  nudged earlier until the first label is not clipped.
+  frames the fills with a ten-percent pad (five-minute floor, one-day cap).
 - Every draw command clears what is on the chart first, then draws the requested
   set. Repeating the same command clears instead of redrawing, so a symbol click or
   an execution click toggles.
-- The host drops execution shapes and jumps the view to the latest bars when the
-  interval changes. Atlas listens to `onIntervalChanged`, redraws the current
-  selection from the stored timestamps, and frames it again.
+- The host drops execution shapes when the interval changes. Atlas does not track
+  the timeframe; clicking the trade or fill again redraws them.
 - Shapes come from `createExecutionShape()` and are removed with the shape's own
   `remove()` on the next draw command or page teardown. User drawings are never
   touched.
-- The host surface is `createExecutionShape`, `setVisibleRange`,
-  `getVisibleRange`, `onVisibleRangeChanged`, and `onDataLoaded` on
-  `window.__atlas_tv.activeChart()`.
+- The host surface is `createExecutionShape`, `setSymbol`, and
+  `setVisibleRange` on `window.__atlas_tv.activeChart()`.
 
 ## Storage and transport
 

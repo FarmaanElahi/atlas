@@ -124,10 +124,7 @@ export interface ChartApi {
   symbol?: () => string | null;
   setSymbol?: (symbol: string) => Promise<void>;
   onSymbolChanged?: () => ChartSubscription;
-  onDataLoaded?: () => ChartSubscription;
-  onVisibleRangeChanged?: () => ChartSubscription;
   createExecutionShape?: () => Promise<ExecutionShapeApi>;
-  removeEntity?: (entityId: string) => void;
   getVisibleRange?: () => { from: number; to: number };
   setVisibleRange?: (
     range: { from: number; to: number },
