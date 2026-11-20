@@ -202,8 +202,10 @@ One widget-bar page, **Journal**.
   journal, import tradebook, Execution, Columns, select trades).
 - **Trades** — period strip (1W, 1M, 3M, 6M, 1Y, YTD, All), realised and
   unrealised totals, table, row expansion into entry/exit fills. Clicking a
-  symbol marks its fills on the active chart and frames them; the chart switches
-  symbol when needed. The visible
+  symbol marks every fill on the active chart and frames them; clicking one entry
+  or exit row marks just that fill. Repeating the click clears the markers, and
+  every draw command clears the previous set first. The chart switches symbol when
+  needed. The visible
   columns are chosen under Columns; the symbol always shows, and a set wider than
   the panel scrolls sideways rather than dropping a column. A manual trade
   opens in the editor; an imported trade is read-only apart from merge and split,

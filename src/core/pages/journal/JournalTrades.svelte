@@ -28,6 +28,7 @@
     onEdit: (trade: Trade) => void;
     onReload: () => Promise<void>;
     onFocusTrade: (trade: Trade) => void;
+    onFocusFill: (trade: Trade, fillId: string) => void;
     selectable: boolean;
     visibleColumns: JournalColumnId[] | null;
   }
@@ -43,6 +44,7 @@
     onEdit,
     onReload,
     onFocusTrade,
+    onFocusFill,
     selectable,
     visibleColumns,
   }: Props = $props();
@@ -321,7 +323,19 @@
               </div>
 
               {#each entryFills(summary.trade) as fill (fill.id)}
-                <div class="atlas-journal__leg" role="row">
+                <div
+                  class="atlas-journal__leg is-focusable"
+                  role="row"
+                  tabindex="0"
+                  title="Mark this fill on the chart"
+                  onclick={() => onFocusFill(summary.trade, fill.id)}
+                  onkeydown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      onFocusFill(summary.trade, fill.id);
+                    }
+                  }}
+                >
                   <span class="atlas-journal__leg-kind">Entry</span>
                   <span class="atlas-journal__leg-side" data-side={fill.side}>
                     {fill.side === "buy" ? "Buy" : "Sell"}
@@ -333,7 +347,19 @@
               {/each}
 
               {#each exitFills(summary.trade) as fill (fill.id)}
-                <div class="atlas-journal__leg" role="row">
+                <div
+                  class="atlas-journal__leg is-focusable"
+                  role="row"
+                  tabindex="0"
+                  title="Mark this fill on the chart"
+                  onclick={() => onFocusFill(summary.trade, fill.id)}
+                  onkeydown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      onFocusFill(summary.trade, fill.id);
+                    }
+                  }}
+                >
                   <span class="atlas-journal__leg-kind">Exit</span>
                   <span class="atlas-journal__leg-side" data-side={fill.side}>
                     {fill.side === "buy" ? "Buy" : "Sell"}

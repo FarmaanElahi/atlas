@@ -303,7 +303,8 @@ from flat to flat; a sign flip starts the next one.
 
 ### Chart markers
 
-Clicking a trade's symbol draws the trade on the active chart.
+Clicking a trade's symbol draws every fill; clicking an entry or exit row in the
+expanded panel draws that one fill. Repeating the same click clears the markers.
 
 - One host execution shape per fill: buy up and green, sell down and red, labelled
   `@price Side quantity` (for example `@62.55 Buy 4,000`). The tooltip adds
@@ -313,8 +314,11 @@ Clicking a trade's symbol draws the trade on the active chart.
   frames the fills with a ten-percent pad (five-minute floor, one-day cap). The
   host clamps a short window to a minimum bar count, so the settled range is
   nudged earlier until the first label is not clipped.
+- Every draw command clears what is on the chart first, then draws the requested
+  set. Repeating the same command clears instead of redrawing, so a symbol click or
+  an execution click toggles.
 - Shapes come from `createExecutionShape()` and are removed with the shape's own
-  `remove()` on the next symbol click or page teardown. User drawings are never
+  `remove()` on the next draw command or page teardown. User drawings are never
   touched.
 - The host surface is `createExecutionShape`, `setVisibleRange`,
   `getVisibleRange`, `onVisibleRangeChanged`, and `onDataLoaded` on

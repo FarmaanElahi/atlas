@@ -1,12 +1,18 @@
 import type { ChartApi, ExecutionShapeApi } from "@atlas/types/chart";
-import { markersForTrade, rangeForTrade } from "./chart-markers";
+import { markersForTrade, rangeForMarkers, type ChartMarker } from "./chart-markers";
 import type { Trade } from "./trade";
+
+export type FocusResult = "drawn" | "cleared" | "unsupported";
+
+type Selection =
+  { kind: "trade"; tradeId: string } | { kind: "fill"; tradeId: string; fillId: string };
 
 /**
  * Execution shapes Atlas created. Kept module-wide because one page owns one
  * chart and these markers are never part of the saved selection.
  */
 let owned: ExecutionShapeApi[] = [];
+let selection: Selection | null = null;
 
 export function clearChartMarkers(): void {
   for (const shape of owned) {
@@ -18,6 +24,7 @@ export function clearChartMarkers(): void {
     }
   }
   owned = [];
+  selection = null;
 }
 
 export interface FocusChartOptions {
@@ -25,19 +32,45 @@ export interface FocusChartOptions {
   hostSymbol: string;
 }
 
-/**
- * Draws a trade's fills on the active chart, switching the symbol when needed.
- * Returns false when the host chart exposes no execution-shape API.
- */
+/** Marks every fill of the trade. A second click on the same trade clears it. */
 export async function focusTradeOnChart(
   trade: Trade,
+  options: FocusChartOptions,
+): Promise<FocusResult> {
+  return focus({ kind: "trade", tradeId: trade.id }, markersForTrade(trade), options);
+}
+
+/** Marks one fill. A second click on the same fill clears everything. */
+export async function focusFillOnChart(
+  trade: Trade,
+  fillId: string,
+  options: FocusChartOptions,
+): Promise<FocusResult> {
+  const markers = markersForTrade(trade).filter((marker) => marker.fillId === fillId);
+  if (markers.length === 0) return "unsupported";
+
+  return focus({ kind: "fill", tradeId: trade.id, fillId }, markers, options);
+}
+
+/**
+ * One path for every draw command: it clears whatever is on the chart, then
+ * draws the requested markers. A repeated command clears instead of redrawing.
+ */
+async function focus(
+  next: Selection,
+  markers: ChartMarker[],
   { chart, hostSymbol }: FocusChartOptions,
-): Promise<boolean> {
+): Promise<FocusResult> {
   const create = chart.createExecutionShape;
-  if (!create || !chart.setVisibleRange) return false;
+  if (!create || !chart.setVisibleRange) return "unsupported";
+
+  if (selection && sameSelection(selection, next)) {
+    clearChartMarkers();
+    return "cleared";
+  }
 
   if (chart.symbol?.() !== hostSymbol) {
-    if (!chart.setSymbol) return false;
+    if (!chart.setSymbol) return "unsupported";
     const loaded = nextDataLoad(chart);
     await chart.setSymbol(hostSymbol);
     await loaded;
@@ -45,7 +78,7 @@ export async function focusTradeOnChart(
 
   clearChartMarkers();
 
-  for (const marker of markersForTrade(trade)) {
+  for (const marker of markers) {
     try {
       const shape = await create.call(chart);
       shape.setText(marker.text);
@@ -63,26 +96,34 @@ export async function focusTradeOnChart(
     }
   }
 
-  const range = rangeForTrade(trade);
-  if (range) frameTrade(chart, trade, range);
+  selection = next;
 
-  return true;
+  const range = rangeForMarkers(markers);
+  if (range) frame(chart, markers, range);
+
+  return "drawn";
+}
+
+function sameSelection(a: Selection, b: Selection): boolean {
+  if (a.tradeId !== b.tradeId) return false;
+  if (a.kind === "trade" && b.kind === "trade") return true;
+  return a.kind === "fill" && b.kind === "fill" && a.fillId === b.fillId;
 }
 
 /**
- * Frames the trade once the host has settled on a range. A short request is
+ * Frames the markers once the host has settled on a range. A short request is
  * clamped to a minimum bar count, which can leave the first shape flush against
  * the left edge where its label is clipped, so the settled range is nudged
- * earlier until the fills sit inside.
+ * earlier until the markers sit inside.
  */
-function frameTrade(chart: ChartApi, trade: Trade, range: { from: number; to: number }): void {
+function frame(chart: ChartApi, markers: ChartMarker[], range: { from: number; to: number }): void {
   const subscription = chart.onVisibleRangeChanged?.();
   const subscribe = subscription?.subscribe;
 
   const adjust = () => {
     const actual = chart.getVisibleRange?.();
     if (!actual) return;
-    const shift = shiftEarlier(actual, trade);
+    const shift = shiftEarlier(actual, markers);
     if (shift > 0) {
       chart.setVisibleRange?.({ from: actual.from - shift, to: actual.to - shift });
     }
@@ -114,8 +155,8 @@ function frameTrade(chart: ChartApi, trade: Trade, range: { from: number; to: nu
   guard.timer = setTimeout(done, 3000);
 }
 
-function shiftEarlier(actual: { from: number; to: number }, trade: Trade): number {
-  const times = trade.fills.map((fill) => Math.floor(fill.at / 1000));
+function shiftEarlier(actual: { from: number; to: number }, markers: ChartMarker[]): number {
+  const times = markers.map((marker) => marker.time);
   const first = Math.min(...times);
   const last = Math.max(...times);
   const span = actual.to - actual.from;

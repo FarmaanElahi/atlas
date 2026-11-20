@@ -2,9 +2,14 @@
   import { onDestroy, onMount } from "svelte";
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
   import type { Trade, TradePage, TradeSummary } from "@atlas/core/lib/journal/trade";
+  import type { ChartApi } from "@atlas/types/chart";
   import type { MatchingPolicy } from "@atlas/core/lib/journal/types";
   import { JOURNAL_SETTINGS_KEY } from "@atlas/core/lib/journal/protocol";
-  import { clearChartMarkers, focusTradeOnChart } from "@atlas/core/lib/journal/chart-focus";
+  import {
+    clearChartMarkers,
+    focusFillOnChart,
+    focusTradeOnChart,
+  } from "@atlas/core/lib/journal/chart-focus";
   import ImportDialog from "./ImportDialog.svelte";
   import JournalExecutions from "./JournalExecutions.svelte";
   import JournalCreateDialog from "./JournalCreateDialog.svelte";
@@ -143,27 +148,49 @@
 
   const journalApi = () => window.atlasJournal;
 
-  async function focusTrade(trade: Trade): Promise<void> {
+  async function chartTarget(
+    trade: Trade,
+  ): Promise<{ chart: ChartApi; hostSymbol: string } | null> {
     chartNote = null;
 
     const chart = window.__atlas_tv?.activeChart?.();
     if (!chart) {
       chartNote = "No active chart to mark.";
-      return;
+      return null;
     }
 
     const resolved = await window.atlasPlatformSymbols?.resolve(trade.symbol);
     if (!resolved) {
       chartNote = `${trade.symbol.tradingSymbol} is not available on this chart.`;
-      return;
+      return null;
     }
 
+    return { chart, hostSymbol: resolved.hostSymbol };
+  }
+
+  async function focusTrade(trade: Trade): Promise<void> {
+    const target = await chartTarget(trade);
+    if (!target) return;
+
     try {
-      const drawn = await focusTradeOnChart(trade, { chart, hostSymbol: resolved.hostSymbol });
-      if (!drawn) chartNote = "This chart cannot draw markers.";
+      const result = await focusTradeOnChart(trade, target);
+      if (result === "unsupported") chartNote = "This chart cannot draw execution markers.";
     } catch (cause) {
       console.warn("[atlas:journal] Could not mark the trade", cause);
       chartNote = "Could not mark the trade on the chart.";
+    }
+  }
+
+  async function focusFill(trade: Trade, fillId: string): Promise<void> {
+    const target = await chartTarget(trade);
+    if (!target) return;
+
+    try {
+      const result = await focusFillOnChart(trade, fillId, target);
+      if (result === "unsupported") chartNote = "This chart cannot draw execution markers.";
+    } catch (cause) {
+      console.warn("[atlas:journal] Could not mark the fill", cause);
+      chartNote = "Could not mark the fill on the chart.";
     }
   }
   const storageApi = () => window.atlasStorage;
@@ -708,6 +735,7 @@
       onNew={openNew}
       onEdit={openEdit}
       onFocusTrade={focusTrade}
+      onFocusFill={focusFill}
       onReload={refresh}
     />
   {:else}

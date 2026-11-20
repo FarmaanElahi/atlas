@@ -4412,3 +4412,11 @@
   color: var(--atlas-muted);
   font-size: 10.5px;
 }
+
+.atlas-journal__leg.is-focusable {
+  cursor: pointer;
+}
+
+.atlas-journal__leg.is-focusable:hover {
+  background: var(--atlas-hover);
+}

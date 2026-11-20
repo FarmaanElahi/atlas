@@ -49,11 +49,13 @@ export function markersForTrade(trade: Trade): ChartMarker[] {
   });
 }
 
-/** A trade window with breathing room, in seconds. */
-export function rangeForTrade(trade: Trade): { from: number; to: number } | null {
-  if (trade.fills.length === 0) return null;
+/** A marker window with breathing room, in seconds. */
+export function rangeForMarkers(
+  markers: readonly ChartMarker[],
+): { from: number; to: number } | null {
+  if (markers.length === 0) return null;
 
-  const times = trade.fills.map((fill) => fill.at);
+  const times = markers.map((marker) => marker.time * 1000);
   const first = Math.min(...times);
   const last = Math.max(...times);
   const pad = Math.min(Math.max((last - first) * 0.1, MIN_PAD_MS), MAX_PAD_MS);
@@ -62,4 +64,8 @@ export function rangeForTrade(trade: Trade): { from: number; to: number } | null
     from: Math.floor((first - pad) / 1000),
     to: Math.ceil((last + pad) / 1000),
   };
+}
+
+export function rangeForTrade(trade: Trade): { from: number; to: number } | null {
+  return rangeForMarkers(markersForTrade(trade));
 }
