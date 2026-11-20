@@ -106,10 +106,33 @@ export interface ChartSubscription {
   unsubscribe?: (context: unknown, callback: () => void) => void;
 }
 
+export interface ChartPoint {
+  /** Seconds, as the host time axis expects. */
+  time: number;
+  price: number;
+}
+
+export interface ChartShapeOptions {
+  shape: string;
+  text?: string;
+  overrides?: Record<string, unknown>;
+  lock?: boolean;
+  disableSelection?: boolean;
+  disableSave?: boolean;
+  zOrder?: "top" | "bottom";
+}
+
 export interface ChartApi {
   symbol?: () => string | null;
   setSymbol?: (symbol: string) => Promise<void>;
   onSymbolChanged?: () => ChartSubscription;
+  onDataLoaded?: () => ChartSubscription;
+  createShape?: (point: ChartPoint, options: ChartShapeOptions) => string | null;
+  removeEntity?: (entityId: string) => void;
+  setVisibleRange?: (
+    range: { from: number; to: number },
+    options?: { percentRightMargin?: number },
+  ) => void;
 }
 
 export interface HostWidgetBarTab {

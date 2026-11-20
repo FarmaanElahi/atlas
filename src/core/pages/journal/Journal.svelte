@@ -4,6 +4,7 @@
   import type { Trade, TradePage, TradeSummary } from "@atlas/core/lib/journal/trade";
   import type { MatchingPolicy } from "@atlas/core/lib/journal/types";
   import { JOURNAL_SETTINGS_KEY } from "@atlas/core/lib/journal/protocol";
+  import { clearChartMarkers, focusTradeOnChart } from "@atlas/core/lib/journal/chart-focus";
   import ImportDialog from "./ImportDialog.svelte";
   import JournalExecutions from "./JournalExecutions.svelte";
   import JournalCreateDialog from "./JournalCreateDialog.svelte";
@@ -48,6 +49,7 @@
   let editorOpen = $state(false);
   let editing = $state<Trade | null>(null);
   let importOpen = $state(false);
+  let chartNote = $state<string | null>(null);
   let executionOpen = $state(false);
   let columnsOpen = $state(false);
 
@@ -140,6 +142,30 @@
   }
 
   const journalApi = () => window.atlasJournal;
+
+  async function focusTrade(trade: Trade): Promise<void> {
+    chartNote = null;
+
+    const chart = window.__atlas_tv?.activeChart?.();
+    if (!chart) {
+      chartNote = "No active chart to mark.";
+      return;
+    }
+
+    const resolved = await window.atlasPlatformSymbols?.resolve(trade.symbol);
+    if (!resolved) {
+      chartNote = `${trade.symbol.tradingSymbol} is not available on this chart.`;
+      return;
+    }
+
+    try {
+      const drawn = await focusTradeOnChart(trade, { chart, hostSymbol: resolved.hostSymbol });
+      if (!drawn) chartNote = "This chart cannot draw markers.";
+    } catch (cause) {
+      console.warn("[atlas:journal] Could not mark the trade", cause);
+      chartNote = "Could not mark the trade on the chart.";
+    }
+  }
   const storageApi = () => window.atlasStorage;
 
   // Live marks for open positions, keyed by platform symbol.
@@ -246,6 +272,7 @@
     return () => {
       observer?.disconnect();
       document.removeEventListener("pointerdown", onPointerDown);
+      clearChartMarkers(window.__atlas_tv?.activeChart?.());
     };
   });
 
@@ -598,6 +625,10 @@
     </div>
   </header>
 
+  {#if chartNote}
+    <div class="atlas-journal__notice">{chartNote}</div>
+  {/if}
+
   {#if status === "error"}
     <div class="atlas-watchlist__state is-empty">
       <span>{error ?? "Could not load the journal."}</span>
@@ -676,6 +707,7 @@
       onSort={sortBy}
       onNew={openNew}
       onEdit={openEdit}
+      onFocusTrade={focusTrade}
       onReload={refresh}
     />
   {:else}

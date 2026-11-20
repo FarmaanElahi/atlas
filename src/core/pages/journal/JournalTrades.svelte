@@ -27,6 +27,7 @@
     onNew: () => void;
     onEdit: (trade: Trade) => void;
     onReload: () => Promise<void>;
+    onFocusTrade: (trade: Trade) => void;
     selectable: boolean;
     visibleColumns: JournalColumnId[] | null;
   }
@@ -41,6 +42,7 @@
     onNew,
     onEdit,
     onReload,
+    onFocusTrade,
     selectable,
     visibleColumns,
   }: Props = $props();
@@ -264,11 +266,11 @@
                 <button
                   class="atlas-journal__symbol-button"
                   type="button"
-                  title="Open trade"
+                  title="Mark on chart"
                   onclick={(event) => {
                     event.stopPropagation();
-                    if (summary.trade.source === "manual") onEdit(summary.trade);
-                    else toggle(summary);
+                    onFocusTrade(summary.trade);
+                    if (expandedKey !== summary.trade.id) toggle(summary);
                   }}
                 >
                   <span class="atlas-journal__symbol">{summary.trade.symbol.tradingSymbol}</span>

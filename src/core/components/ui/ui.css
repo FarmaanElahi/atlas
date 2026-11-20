@@ -4404,3 +4404,11 @@
   border-bottom-color: var(--atlas-fg);
   color: var(--atlas-fg);
 }
+
+.atlas-journal__notice {
+  flex: 0 0 auto;
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--atlas-border);
+  color: var(--atlas-muted);
+  font-size: 10.5px;
+}
