@@ -310,7 +310,7 @@ expanded panel draws that one fill. Repeating the same click clears the markers.
   the same clock time is used at every interval. On a coarser interval, fills that
   share a bar keep their own prices on that bar.
 - One host execution shape per fill: buy up and green, sell down and red, labelled
-  `@price Side quantity` (for example `@62.55 Buy 4,000`). The tooltip adds
+  `Side quantity at price` (for example `Buy 4,000 at 62.55`). The tooltip adds
   `Entry` or `Exit`. Short trades need no special case; the arrow follows the
   fill side.
 - The chart switches to the trade's symbol when it is showing another one, then

@@ -45,7 +45,7 @@ describe("markersForTrade", () => {
     const markers = markersForTrade(trade({ fills }));
     expect(markers.map((marker) => marker.side)).toEqual(["buy", "sell"]);
     expect(markers.map((marker) => marker.role)).toEqual(["entry", "exit"]);
-    expect(markers.map((marker) => marker.text)).toEqual(["@100 Buy 10", "@110 Sell 10"]);
+    expect(markers.map((marker) => marker.text)).toEqual(["Buy 10 at 100", "Sell 10 at 110"]);
     expect(markers[0]?.time).toBe(60);
   });
 
@@ -58,7 +58,7 @@ describe("markersForTrade", () => {
     const markers = markersForTrade(trade({ direction: "short", fills }));
     expect(markers.map((marker) => marker.side)).toEqual(["sell", "buy"]);
     expect(markers.map((marker) => marker.role)).toEqual(["entry", "exit"]);
-    expect(markers.map((marker) => marker.text)).toEqual(["@110 Sell 10", "@100 Buy 10"]);
+    expect(markers.map((marker) => marker.text)).toEqual(["Sell 10 at 110", "Buy 10 at 100"]);
   });
 
   it("marks every fill when a trade scales in and out", () => {

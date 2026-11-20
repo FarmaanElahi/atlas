@@ -43,8 +43,8 @@ export function markersForTrade(trade: Trade): ChartMarker[] {
       side: fill.side,
       role,
       color: fill.side === "buy" ? BUY_COLOR : SELL_COLOR,
-      text: `@${formatNumber(fill.price)} ${side} ${formatNumber(fill.quantity)}`,
-      tooltip: `${role === "entry" ? "Entry" : "Exit"} · @${formatNumber(fill.price)} ${side} ${formatNumber(fill.quantity)}`,
+      text: `${side} ${formatNumber(fill.quantity)} at ${formatNumber(fill.price)}`,
+      tooltip: `${role === "entry" ? "Entry" : "Exit"} · ${side} ${formatNumber(fill.quantity)} at ${formatNumber(fill.price)}`,
     };
   });
 }

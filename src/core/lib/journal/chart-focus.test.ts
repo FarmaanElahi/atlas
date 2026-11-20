@@ -125,10 +125,10 @@ describe("focusTradeOnChart", () => {
 
     expect(result).toBe("drawn");
     expect(fake.shapes).toHaveLength(2);
-    expect(fake.shapes[0]?.calls).toContain("text:@100 Buy 10");
-    expect(fake.shapes[0]?.calls).toContain("tooltip:Entry · @100 Buy 10");
+    expect(fake.shapes[0]?.calls).toContain("text:Buy 10 at 100");
+    expect(fake.shapes[0]?.calls).toContain("tooltip:Entry · Buy 10 at 100");
     expect(fake.shapes[0]?.calls).toContain("direction:buy");
-    expect(fake.shapes[1]?.calls).toContain("text:@110 Sell 10");
+    expect(fake.shapes[1]?.calls).toContain("text:Sell 10 at 110");
     expect(fake.shapes[1]?.calls).toContain("direction:sell");
     expect(ranges).toHaveLength(1);
   });
@@ -208,7 +208,7 @@ describe("focusFillOnChart", () => {
 
     expect(result).toBe("drawn");
     expect(fake.shapes).toHaveLength(1);
-    expect(fake.shapes[0]?.calls).toContain("text:@110 Sell 10");
+    expect(fake.shapes[0]?.calls).toContain("text:Sell 10 at 110");
   });
 
   it("clears on a second click on the same fill", async () => {
