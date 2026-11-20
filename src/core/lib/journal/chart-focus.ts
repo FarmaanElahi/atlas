@@ -18,9 +18,16 @@ let activeMarkers: ChartMarker[] = [];
 let intervalWatch: { chart: ChartApi; stop: () => void } | null = null;
 
 export function clearChartMarkers(): void {
+  stopIntervalWatch();
   removeShapes();
   selection = null;
   activeMarkers = [];
+}
+
+/** Nothing is showing, so the interval listener must not outlive the markers. */
+function stopIntervalWatch(): void {
+  intervalWatch?.stop();
+  intervalWatch = null;
 }
 
 function removeShapes(): void {
@@ -132,7 +139,7 @@ function watchIntervals(
   create: NonNullable<ChartApi["createExecutionShape"]>,
 ): void {
   if (intervalWatch?.chart === chart) return;
-  intervalWatch?.stop();
+  stopIntervalWatch();
 
   const subscription = chart.onIntervalChanged?.();
   const subscribe = subscription?.subscribe;

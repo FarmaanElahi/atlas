@@ -52,6 +52,7 @@ interface FakeChart {
   shapes: FakeShape[];
   symbol: () => string;
   fireInterval: () => void;
+  intervalSubscribed: () => boolean;
 }
 
 function fakeChart(symbol = "NSE:INFY", overrides: Partial<ChartApi> = {}): FakeChart {
@@ -119,6 +120,7 @@ function fakeChart(symbol = "NSE:INFY", overrides: Partial<ChartApi> = {}): Fake
     shapes,
     symbol: () => current,
     fireInterval: () => intervalHandler?.(),
+    intervalSubscribed: () => intervalHandler !== null,
   };
 }
 
@@ -202,6 +204,37 @@ describe("focusTradeOnChart", () => {
     expect(fake.shapes[3]?.removed).toBe(false);
   });
 
+  it("stops listening to intervals when the markers clear", async () => {
+    const fake = fakeChart("NSE:RELIANCE");
+    await focusTradeOnChart(roundTrip(), { chart: fake.chart, ...target });
+    expect(fake.intervalSubscribed()).toBe(true);
+
+    await focusTradeOnChart(roundTrip(), { chart: fake.chart, ...target });
+
+    expect(fake.intervalSubscribed()).toBe(false);
+  });
+
+  it("starts listening again on the next draw", async () => {
+    const fake = fakeChart("NSE:RELIANCE");
+    await focusTradeOnChart(roundTrip(), { chart: fake.chart, ...target });
+    await focusTradeOnChart(roundTrip(), { chart: fake.chart, ...target });
+    expect(fake.intervalSubscribed()).toBe(false);
+
+    await focusTradeOnChart(roundTrip(), { chart: fake.chart, ...target });
+    expect(fake.intervalSubscribed()).toBe(true);
+  });
+
+  it("moves the listener when the chart instance changes", async () => {
+    const first = fakeChart("NSE:RELIANCE");
+    const second = fakeChart("NSE:RELIANCE");
+
+    await focusTradeOnChart(roundTrip("trade-a"), { chart: first.chart, ...target });
+    await focusTradeOnChart(roundTrip("trade-b"), { chart: second.chart, ...target });
+
+    expect(first.intervalSubscribed()).toBe(false);
+    expect(second.intervalSubscribed()).toBe(true);
+  });
+
   it("stays cleared after the interval changes", async () => {
     const fake = fakeChart("NSE:RELIANCE");
     await focusTradeOnChart(roundTrip(), { chart: fake.chart, ...target });
@@ -280,8 +313,11 @@ describe("clearChartMarkers", () => {
     const fake = fakeChart("NSE:RELIANCE");
     await focusTradeOnChart(roundTrip(), { chart: fake.chart, ...target });
 
+    expect(fake.intervalSubscribed()).toBe(true);
+
     clearChartMarkers();
     expect(fake.shapes.every((shape) => shape.removed)).toBe(true);
+    expect(fake.intervalSubscribed()).toBe(false);
 
     clearChartMarkers();
     expect(fake.shapes.every((shape) => shape.removed)).toBe(true);
