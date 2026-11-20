@@ -14,12 +14,13 @@ import { SymbolsApi } from "@atlas/core/lib/symbols/symbols";
 import { WatchList } from "@atlas/core/lib/watchlist/watchlist";
 import { installTradingViewCapture, onChartWidget } from "@atlas/core/patch/tradingview";
 
+const storageApi = new StorageApi();
+window.atlasStorage = storageApi;
+
 installIndicatorInjection();
 installIndicatorLabels();
 installTradingViewCapture();
 
-const storageApi = new StorageApi();
-window.atlasStorage = storageApi;
 window.atlasChartInk = new ChartInkApi(storageApi);
 window.atlasEarnings = new EarningsApi();
 window.atlasHalalStocks = new HalalStockApi();

@@ -8,6 +8,7 @@ import {
   EARNINGS_ICON,
   IPO_ICON,
   JOURNAL_ICON,
+  MIGRATION_ICON,
   PINE_JS_ICON,
   SCANNER_ICON,
   WATCHLIST_ICON,
@@ -15,6 +16,7 @@ import {
 import Ipo from "./ipo/Ipo.svelte";
 import Indicators from "./indicators/Indicators.svelte";
 import Journal from "./journal/Journal.svelte";
+import Migration from "./migration/Migration.svelte";
 import Watchlist from "./watchlist/Watchlist.svelte";
 
 function page(
@@ -42,4 +44,6 @@ export const pages: WidgetDefinition[] = [
   page("ipo", "IPO", IPO_ICON, Ipo),
   page("journal", "Journal", JOURNAL_ICON, Journal),
   page("indicators", "Indicators", PINE_JS_ICON, Indicators),
+  // Temporary: removed with the migration page once every device has moved.
+  page("migration", "Migration", MIGRATION_ICON, Migration),
 ];

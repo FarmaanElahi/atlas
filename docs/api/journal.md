@@ -351,7 +351,7 @@ The service worker is not in this path.
   any of these changes no stored fact.
 
 Page settings — sort, filters, active tab, period, columns — live under
-`atlas.journal.v1.settings` in `chrome.storage.sync` through the
+`atlas.journal.v1.settings` in `chrome.storage.local` through the
 [Storage API](storage.md). The two ledgers stay in local.
 
 ## Widget behavior

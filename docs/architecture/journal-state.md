@@ -184,8 +184,8 @@ Both records carry `version`. A shape change bumps it and migrates on read, not
 by rewriting the page while it runs.
 
 Page settings (`atlas.journal.v1.settings`) are a separate key in
-`chrome.storage.sync`, not in either ledger. They are preferences, not journal
-state, and Chrome sync carries them.
+`chrome.storage.local`, not in either ledger. They are preferences, not journal
+state.
 
 ## State ownership
 

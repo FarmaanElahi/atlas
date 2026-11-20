@@ -37,7 +37,7 @@ MAIN world
          ▼
 Isolated content script
   installPageBridgeHandler
-    ├─ storage: chrome.storage.sync
+    ├─ storage: chrome.storage.local
     └─ background: requestBackground
          │  chrome.runtime.sendMessage: atlas:background:request
          ▼
@@ -167,7 +167,7 @@ The handler:
 - Does not validate feature-specific fields. That stays in the feature handler.
 
 Use `postPageEvent(type, payload)` to send a feature-owned change event to the
-MAIN world. Storage uses this for `chrome.storage.sync` changes; Earnings uses it
+MAIN world. Storage uses this for `chrome.storage.local` changes; Earnings uses it
 for cache writes from the service worker.
 
 ## Runtime bridge
@@ -236,13 +236,13 @@ Storage is the minimal page-bridge-only consumer:
 window.atlasStorage
   → PageBridgeClient (atlas:storage:request)
   → content script
-  → chrome.storage.sync
+  → chrome.storage.local
   → atlas:storage:response
 ```
 
 - `StorageApi` uses `PageBridgeClient` with `atlas:storage:*`.
 - `installStorageBridge` uses `installPageBridgeHandler` and calls
-  `chrome.storage.sync` directly.
+  `chrome.storage.local` directly.
 - `atlas:storage:changed` carries `chrome.storage.onChanged` changes.
 - It does not use the service worker.
 

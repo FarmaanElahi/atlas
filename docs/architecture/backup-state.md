@@ -44,10 +44,9 @@ The service worker is the only writer of backup state. Pages never call Drive.
 
 ## What is backed up
 
-| Area  | Keys                                                                                                                                         |
-| ----- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| sync  | `atlas.watchlist.v1.*`, `atlas.chartink.v1.*`, `atlas.ipo.v1.*`, `atlas.journal.v1.settings`                                                 |
-| local | `atlas.journal.v2.ledger`, `atlas.journal.v2.executions` (with `raw` stripped), `atlas.indicators.v1` (after the move out of `localStorage`) |
+| Keys                                                                                                                                                                                                |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `atlas.watchlist.v1.*`, `atlas.chartink.v1.*`, `atlas.ipo.v1.*`, `atlas.journal.v1.settings`, `atlas.journal.v2.ledger`, `atlas.journal.v2.executions` (with `raw` stripped), `atlas.indicators.v1` |
 
 Excluded:
 
@@ -60,17 +59,13 @@ Excluded:
 - Any key not matched by the allowlist, including future keys until this
   document names them.
 
-Nothing moves between storage areas for this feature. The 13 sync keys stay in
-sync because they already live there and Chrome sync carries them within its
-quota. The journal stays in local because it cannot fit in sync's 100 KB total or
-8 KB per item. Indicators are the one exception: they move from
-`window.localStorage` to `chrome.storage.local` because the service worker
-cannot read a page's `localStorage`. The backup is the portability layer, not a
-storage migration.
+Every allowlisted key is local. The one-click migration moved the former sync
+keys and the indicator scripts into `chrome.storage.local`, and the sync area is
+empty. The backup reads local only.
 
 ## Bundle
 
-One file per backup, one key per entry, area tag preserved:
+One file per backup, one entry per key:
 
 ```ts
 interface BackupFile {
@@ -78,7 +73,7 @@ interface BackupFile {
   createdAt: number;
   kind: "auto" | "manual" | "pre-restore";
   appVersion: string;
-  keys: { area: "sync" | "local"; key: string; value: unknown }[];
+  keys: Record<string, unknown>;
 }
 ```
 
@@ -174,26 +169,32 @@ These are the test names.
 - Back up now writes one bundle; the list shows it; an eighth backup prunes the
   oldest.
 - Daily schedule: a run older than 24 hours fires on start; a fresh one does not.
-- Restore a backup: pre-restore appears, local and sync keys return to the
-  chosen date, a journal created after the backup is removed, pages refresh.
+- Restore a backup: pre-restore appears, local keys return to the chosen date, a
+  journal created after the backup is removed, pages refresh.
 - Disconnect keeps the files; erase deletes them and disconnects.
 - A revoked token shows Reconnect; the previous backup is intact.
 
 ## Migration
 
-- No sync-to-local migration. The 13 keys stay where they are.
-- Indicators move from `window.localStorage` to `chrome.storage.local` under
-  `atlas.indicators.v1`; the old value is copied once and left in place until the
-  reader no longer needs it.
+- **One-click migration, done.** A temporary widget-bar page copies every
+  `chrome.storage.sync` key and the indicator scripts into local, verifies each
+  copy, writes `atlas.migration.v1.storage`, and removes the sync originals. The
+  bridge reads that marker to choose the default area; after it exists, every
+  caller uses local.
+- The migration page, the `migrate()` method, and the sync default are temporary.
+  They are deleted once every device has moved; the default then becomes
+  unconditionally local.
+- Indicators now live in `chrome.storage.local` under `atlas.indicators.v1`; the
+  old `localStorage` value is removed after a verified copy.
 - No manifest `key` yet. The first OAuth client targets today's unpacked
   extension ID. The store build later gets a fixed key and restores from a
   Drive backup into the new ID; the backup is the migration path.
 
 ## Delivery
 
-1. **Storage truth** — move indicators to local, fix the change-event area and
-   the stale storage test, and correct the documents that still claim journal
-   settings are local or that the bridge forwards sync only.
+1. **Storage local (done)** — migration page, marker, indicators, and the
+   default-area switch. Delete the page and `migrate()` after verification, then
+   hardcode local as the default.
 2. **Drive client** — OAuth in the worker, `appDataFolder`, upload, download,
    delete, schema envelope, with a fake `fetch` test suite.
 3. **Backup engine** — allowlist reader, bundle builder, schedule alarm,
@@ -207,12 +208,15 @@ These are the test names.
 
 Two-way sync, change feeds, merges, conflict copies, tombstones, per-key Drive
 files, real-time uploads, automatic restore, encryption, raw CSV in backups,
-cache keys in backups, account email display, and the sync-to-local migration.
+cache keys in backups, and account email display.
 
 ## Decided
 
 - **Backup and restore** (chosen) over two-way sync: single client, no merge, no
   conflicts.
+- **All data local** (chosen) over split sync/local areas: one storage path, one
+  backup reader, and no sync quota for the journal. The one-click migration moved
+  the old sync keys once.
 - **One bundle** (chosen) over one file per key: restore is whole-state.
 - **Newest seven** (chosen): a bounded history that always includes the
   pre-restore copy.

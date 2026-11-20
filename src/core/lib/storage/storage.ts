@@ -6,11 +6,12 @@ import {
   STORAGE_RESPONSE,
   type StorageArea,
   type StorageChanges,
+  type StorageMigrationReport,
   type StorageOperation,
 } from "./protocol";
 
 /**
- * Main-world client for the chrome.storage.sync bridge.
+ * Main-world client for the chrome.storage bridge.
  *
  * The MAIN world cannot access extension APIs, so requests are forwarded to the
  * isolated content script through window.postMessage.
@@ -65,6 +66,14 @@ export class StorageApi {
     await this.bridge.request({ op: "remove", key, area: options.area } satisfies StoragePayload);
   }
 
+  /**
+   * One-click move of every sync key and the indicator scripts into local.
+   * Temporary: removed once every device has migrated.
+   */
+  async migrate(): Promise<StorageMigrationReport> {
+    return this.bridge.request<StorageMigrationReport>({ op: "migrate" } satisfies StoragePayload);
+  }
+
   dispose(): void {
     this.bridge.dispose();
     this.listeners.clear();
@@ -72,13 +81,16 @@ export class StorageApi {
 }
 
 export interface StorageOptions {
-  /** Defaults to `sync`, which is what every pre-journal caller wants. */
+  /**
+   * Defaults to `local` after the one-click migration, `sync` before it. The
+   * bridge resolves the default from the migration marker.
+   */
   area?: StorageArea;
 }
 
 interface StoragePayload extends Record<string, unknown> {
   op: StorageOperation;
-  key: string;
+  key?: string;
   area?: StorageArea;
   value?: unknown;
 }

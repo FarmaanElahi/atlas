@@ -65,7 +65,7 @@ Broker page
 │  └─ findWidgetBar discovery
 │
 ├─ content.js — isolated world, document_start
-│  ├─ page bridge for chrome.storage.sync and chrome.storage.local
+│  ├─ page bridge for chrome.storage.local and the legacy sync migration
 │  ├─ ChartInk bridge → background service worker
 │  ├─ IPO bridge → background service worker
 │  ├─ Halal stocks bridge → background service worker
@@ -89,6 +89,8 @@ Broker page
          ├─ ChartInk page
          ├─ IPO page
          ├─ Journal page
+         ├─ Backup page
+         ├─ Migration page (temporary)
          └─ Indicators editor
 ```
 
@@ -104,10 +106,11 @@ access and `findWidgetBar()` connect the two.
   go through the isolated content-script bridge.
 - Cross-origin HTTP belongs to the extension service worker. The page and
   content script never fetch NSE directly.
-- Journal data lives in `chrome.storage.local` under `atlas.journal.v2.*`.
-  Settings, watchlists, ChartInk, and IPO use `chrome.storage.sync`. No trade or
-  execution row is written to the broker page's origin or to disk outside
-  extension storage. Google Drive holds a backup bundle, not a live copy.
+- All Atlas data lives in `chrome.storage.local` after the one-click migration:
+  journal ledgers under `atlas.journal.v2.*`, and the former sync keys alongside
+  them. No trade or execution row is written to the broker page's origin or to
+  disk outside extension storage. Google Drive holds a backup bundle, not a live
+  copy.
 - Host coordination is event-driven; no polling timers. One-shot timers are
   limited to named timeout, debounce, or transient-UI duties, never as a race
   workaround.
@@ -153,6 +156,6 @@ access and `findWidgetBar()` connect the two.
   [docs/architecture/backup-state.md](architecture/backup-state.md)
 - Backup contract and page actions:
   [docs/api/backup.md](api/backup.md)
-- Storage bridge and `sync`/`local` contract:
+- Storage bridge, the local default, and the migration marker:
   [docs/api/storage.md](api/storage.md)
 - Repository instructions and commands: [AGENTS.md](../AGENTS.md)

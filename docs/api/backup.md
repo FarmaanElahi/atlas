@@ -72,12 +72,11 @@ interface BackupApi {
 
 ## What is backed up
 
-Every user-authored key, tagged with its storage area:
+Every user-authored key, all in `chrome.storage.local`:
 
-| Area  | Keys                                                                                                                                         |
-| ----- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| sync  | `atlas.watchlist.v1.*`, `atlas.chartink.v1.*`, `atlas.ipo.v1.*`, `atlas.journal.v1.settings`                                                 |
-| local | `atlas.journal.v2.ledger`, `atlas.journal.v2.executions` (with `raw` stripped), `atlas.indicators.v1` (after the move out of `localStorage`) |
+| Keys                                                                                                                                                                                                |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `atlas.watchlist.v1.*`, `atlas.chartink.v1.*`, `atlas.ipo.v1.*`, `atlas.journal.v1.settings`, `atlas.journal.v2.ledger`, `atlas.journal.v2.executions` (with `raw` stripped), `atlas.indicators.v1` |
 
 Excluded: `atlas.earnings.v1.cache`, `atlas.halal.v1.rows`, the backup's own
 metadata (`atlas.backup.v1.*`), and `raw` inside the executions key. Import

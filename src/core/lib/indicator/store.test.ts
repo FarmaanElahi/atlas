@@ -1,6 +1,6 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { INDICATOR_STORAGE_KEY, LocalIndicatorStore } from "./store";
+import { INDICATOR_STORAGE_KEY, StorageIndicatorStore } from "./store";
 
 const script = (id: string, name = id) => ({
   id,
@@ -10,18 +10,36 @@ const script = (id: string, name = id) => ({
   updatedAt: 1,
 });
 
-describe("LocalIndicatorStore", () => {
+function fakeStorage(): NonNullable<Window["atlasStorage"]> {
+  const values = new Map<string, unknown>();
+
+  return {
+    get: async <T>(key: string) => (values.has(key) ? (values.get(key) as T) : null),
+    set: async <T>(key: string, value: T) => {
+      values.set(key, value);
+    },
+    remove: async (key: string) => {
+      values.delete(key);
+    },
+  } as unknown as NonNullable<Window["atlasStorage"]>;
+}
+
+describe("StorageIndicatorStore", () => {
   beforeEach(() => {
-    window.localStorage.clear();
+    window.atlasStorage = fakeStorage();
+  });
+
+  afterEach(() => {
+    delete window.atlasStorage;
   });
 
   it("returns an empty list when nothing is stored", async () => {
-    const store = new LocalIndicatorStore();
+    const store = new StorageIndicatorStore();
     await expect(store.getAll()).resolves.toEqual([]);
   });
 
   it("saves and reads a script", async () => {
-    const store = new LocalIndicatorStore();
+    const store = new StorageIndicatorStore();
     const record = script("a", "Alpha");
 
     await store.save(record);
@@ -30,7 +48,7 @@ describe("LocalIndicatorStore", () => {
   });
 
   it("replaces an existing script by id", async () => {
-    const store = new LocalIndicatorStore();
+    const store = new StorageIndicatorStore();
     await store.save(script("a", "Alpha"));
     await store.save({
       ...script("a", "Alpha"),
@@ -43,7 +61,7 @@ describe("LocalIndicatorStore", () => {
   });
 
   it("deletes a script", async () => {
-    const store = new LocalIndicatorStore();
+    const store = new StorageIndicatorStore();
     await store.save(script("a"));
     await store.save(script("b"));
 
@@ -53,16 +71,9 @@ describe("LocalIndicatorStore", () => {
     expect(scripts.map((item) => item.id)).toEqual(["b"]);
   });
 
-  it("returns an empty list when stored data is corrupt", async () => {
-    window.localStorage.setItem(INDICATOR_STORAGE_KEY, "{");
-    const store = new LocalIndicatorStore();
-
-    await expect(store.getAll()).resolves.toEqual([]);
-  });
-
   it("returns an empty list when stored data is not an array", async () => {
-    window.localStorage.setItem(INDICATOR_STORAGE_KEY, "{}");
-    const store = new LocalIndicatorStore();
+    await window.atlasStorage?.set(INDICATOR_STORAGE_KEY, {});
+    const store = new StorageIndicatorStore();
 
     await expect(store.getAll()).resolves.toEqual([]);
   });

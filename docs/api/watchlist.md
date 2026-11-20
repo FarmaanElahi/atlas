@@ -25,7 +25,7 @@ once the chart widget is ready.
   `###` prefix marks a section divider.
 - The host owns host list contents, names, order, ids, and persistence.
 - Combo definitions and favorite pins are Atlas-owned and live in
-  `chrome.storage.sync`.
+  `chrome.storage.local`.
 - If the host API is missing, reads return `null` or empty and writes are no-ops.
 
 ## Unified list reads
@@ -237,7 +237,7 @@ interface ComboDefinition {
 
 - A combo holds only an ordered set of host list IDs.
 - Members must be existing host lists. Nested combos are rejected.
-- Combo definitions are stored in `chrome.storage.sync`; host symbol contents
+- Combo definitions are stored in `chrome.storage.local`; host symbol contents
   are never copied into storage.
 - The active combo can be renamed, re-membered, or deleted from the overflow
   menu. Saving an edit refreshes the combo in place and keeps it active.
@@ -252,7 +252,7 @@ setFavorites(ids: string[]): Promise<void>;
 ```
 
 A favorite is a pinned list or combo ID, not a symbol. Favorites are deduplicated
-and stored in `chrome.storage.sync`. Missing or deleted lists remain stored until
+and stored in `chrome.storage.local`. Missing or deleted lists remain stored until
 the caller removes them.
 
 The page shows favorites in a horizontal rail below the switcher. Each favorite
@@ -388,7 +388,7 @@ setLastColor(color): Promise<void>;
   list and adds it to the target. A missing color-named host list is created.
 - `setSymbolColor(symbol, null)` removes the symbol from all colored lists.
 - `getLastColor` / `setLastColor` persist the last color chosen in the UI. The
-  value is host-scoped and stored in sync storage.
+  value is host-scoped and stored in local storage.
 - The one-color rule is enforced by Atlas. Host-side memberships outside the API
   are not removed on read.
 
@@ -423,7 +423,7 @@ onFavoritesChanged(listener): () => void;
 
 - Host events proxy the native watchlist events.
 - Combo and favorite events come from the shared Storage API's real-time
-  `chrome.storage.sync` changes.
+  `chrome.storage.local` changes.
 - Every event method returns a cleanup function.
 
 The page applies each event only to what it affects:
@@ -466,7 +466,7 @@ updateSettings(patch): Promise<WatchlistSettings>;
 onSettingsChanged(listener): () => void;
 ```
 
-Settings are Atlas-owned, host-scoped, and stored in `chrome.storage.sync`.
+Settings are Atlas-owned, host-scoped, and stored in `chrome.storage.local`.
 `columns` controls the Last, Change, Change %, and Turnover columns independently.
 The header overflow menu has a `Show columns` section with a tick for every
 visible column; these settings apply to every watchlist for the host, not to an

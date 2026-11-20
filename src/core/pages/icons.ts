@@ -15,3 +15,6 @@ export const IPO_ICON =
 
 export const JOURNAL_ICON =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44"><path fill="currentColor" d="M13 8h18a2 2 0 0 1 2 2v24a2 2 0 0 1-2 2H13a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2Zm0 2v24h18V10H13Z"></path><path fill="currentColor" d="M17 15h10v2H17zM17 20h10v2H17zM17 25h6v2h-6z"></path><path fill="currentColor" d="M25 24h3v6h-3z"></path></svg>';
+
+export const MIGRATION_ICON =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44"><ellipse cx="22" cy="11" rx="10" ry="4" fill="none" stroke="currentColor" stroke-width="2.6"></ellipse><path d="M12 11v18c0 2.2 4.5 4 10 4s10-1.8 10-4V11" fill="none" stroke="currentColor" stroke-width="2.6"></path><path d="M22 18v13m0 0-4-4m4 4 4-4" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>';
