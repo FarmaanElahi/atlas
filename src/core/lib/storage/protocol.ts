@@ -3,6 +3,7 @@ export const STORAGE_RESPONSE = "atlas:storage:response";
 export const STORAGE_CHANGED = "atlas:storage:changed";
 
 export type StorageOperation = "get" | "set" | "remove";
+export type StorageArea = "sync" | "local";
 
 export interface StorageChange {
   oldValue?: unknown;
@@ -13,6 +14,7 @@ export type StorageChanges = Record<string, StorageChange>;
 
 export interface StorageChangedEvent {
   type: typeof STORAGE_CHANGED;
+  area: StorageArea;
   changes: StorageChanges;
 }
 
@@ -21,6 +23,7 @@ export interface StorageRequest {
   id: string;
   op: StorageOperation;
   key: string;
+  area?: StorageArea;
   value?: unknown;
 }
 
@@ -56,5 +59,14 @@ export function isStorageResponse(value: unknown): value is StorageResponse {
 }
 
 export function isStorageChanged(value: unknown): value is StorageChangedEvent {
-  return isRecord(value) && value.type === STORAGE_CHANGED && isRecord(value.changes);
+  return (
+    isRecord(value) &&
+    value.type === STORAGE_CHANGED &&
+    (value.area === "sync" || value.area === "local") &&
+    isRecord(value.changes)
+  );
+}
+
+export function isStorageArea(value: unknown): value is StorageArea {
+  return value === "sync" || value === "local";
 }

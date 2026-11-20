@@ -58,9 +58,11 @@ same top-level window.
 ## Contract
 
 ```ts
-get<T>(key: string): Promise<T | null>;
-set<T>(key: string, value: T): Promise<void>;
-remove(key: string): Promise<void>;
+get<T>(key: string, options?: { area?: StorageArea }): Promise<T | null>;
+set<T>(key: string, value: T, options?: { area?: StorageArea }): Promise<void>;
+remove(key: string, options?: { area?: StorageArea }): Promise<void>;
+
+type StorageArea = "sync" | "local";
 subscribe(listener: (changes: StorageChanges) => void): () => void;
 
 interface StorageChange {
@@ -71,8 +73,10 @@ interface StorageChange {
 type StorageChanges = Record<string, StorageChange>;
 ```
 
-- `chrome.storage.sync` values must be structured-cloneable and follow the
-  extension sync quota limits.
+- The default area is `sync`, which every pre-journal caller uses.
+- `area: "local"` targets `chrome.storage.local`: no per-item cap, 10 MB total,
+  raised by the `unlimitedStorage` permission this extension already holds.
+- Values must be structured-cloneable in either area.
 - A missing key resolves to `null`.
 - Storage errors reject the caller's promise with the bridge error message.
 - Requests are matched by a generated id, so concurrent operations do not
@@ -88,6 +92,7 @@ extension contexts or tabs.
 
 - A newly created key has no `oldValue`.
 - A removed key has no `newValue`.
+- Events carry `area`, so a consumer can ignore the area it does not own.
 - Subscriptions receive changes after registration only; read the current value
   with `get` on mount.
 - The callback receives the whole changes object. Consumers filter for the keys

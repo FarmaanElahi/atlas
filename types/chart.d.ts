@@ -106,10 +106,30 @@ export interface ChartSubscription {
   unsubscribe?: (context: unknown, callback: () => void) => void;
 }
 
+/** A host execution shape: an arrow with a text label and tooltip. */
+export interface ExecutionShapeApi {
+  setText(text: string): void;
+  setTooltip(tooltip: string): void;
+  setTextColor(color: string): void;
+  setArrowColor(color: string): void;
+  setDirection(direction: "buy" | "sell"): void;
+  setTime(time: number): void;
+  setPrice(price: number): void;
+  setArrowHeight(height: number): void;
+  setArrowSpacing(spacing: number): void;
+  remove(): void;
+}
+
 export interface ChartApi {
   symbol?: () => string | null;
   setSymbol?: (symbol: string) => Promise<void>;
   onSymbolChanged?: () => ChartSubscription;
+  createExecutionShape?: () => Promise<ExecutionShapeApi>;
+  getVisibleRange?: () => { from: number; to: number };
+  setVisibleRange?: (
+    range: { from: number; to: number },
+    options?: { percentRightMargin?: number },
+  ) => void;
 }
 
 export interface HostWidgetBarTab {

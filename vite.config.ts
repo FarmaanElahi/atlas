@@ -22,8 +22,10 @@ function escapeNonAscii(): Plugin {
     generateBundle(_options, bundle) {
       for (const item of Object.values(bundle)) {
         if (item.type !== "chunk") continue;
-        // Chrome's content-script loader rejects some non-ASCII code points.
-        // Escaping every UTF-16 unit is equivalent inside the generated JS.
+        // Chrome's content-script loader rejects some non-ASCII code points,
+        // including noncharacters such as U+FFFF that CodeMirror emits. Escaping
+        // every UTF-16 unit is equivalent inside the generated JS. This runs for
+        // development builds too: an unescaped dev bundle does not load at all.
         let escaped = "";
         for (const char of item.code) {
           const code = char.codePointAt(0) ?? 0;
@@ -53,7 +55,7 @@ function mainWorld(dev: boolean, outDir: string): Plugin {
         configFile: false,
         mode: dev ? "development" : "production",
         publicDir: false,
-        plugins: [svelte(), ...(dev ? [] : [escapeNonAscii()])],
+        plugins: [svelte(), escapeNonAscii()],
         resolve: { alias: atlasAliases },
         build: {
           outDir,
@@ -84,7 +86,7 @@ function backgroundWorld(dev: boolean, outDir: string): Plugin {
         configFile: false,
         mode: dev ? "development" : "production",
         publicDir: false,
-        plugins: [svelte(), ...(dev ? [] : [escapeNonAscii()])],
+        plugins: [svelte(), escapeNonAscii()],
         resolve: { alias: atlasAliases },
         build: {
           outDir,
@@ -124,7 +126,7 @@ export default defineConfig(({ mode }) => {
       mainWorld(dev, outDir),
       backgroundWorld(dev, outDir),
       manifestName(dev, outDir),
-      ...(dev ? [] : [escapeNonAscii()]),
+      escapeNonAscii(),
     ],
     resolve: { alias: atlasAliases },
     build: {
