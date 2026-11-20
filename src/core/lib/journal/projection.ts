@@ -137,9 +137,22 @@ export function projectTrades(input: ProjectionInput): Trade[] {
       if (!first) continue;
 
       const runs = matchLots(aggregateOrders(executions), input.journal.policy);
-      for (const run of runs) {
-        corrected.push(toTrade(input.journal, first.accountId, first.symbol, run));
-      }
+      if (runs.length === 0) continue;
+
+      // A correction names one trade. If its fills contain several flat runs,
+      // they are combined, because the trader said they belong together.
+      const combined =
+        runs.length === 1
+          ? runs[0]!
+          : {
+              direction: runs[0]!.direction,
+              fills: runs.flatMap((run) => run.fills),
+              realizedCost: runs.reduce((sum, run) => sum + run.realizedCost, 0),
+              openCost: runs.reduce((sum, run) => sum + run.openCost, 0),
+              openQuantity: runs.reduce((sum, run) => sum + run.openQuantity, 0),
+            };
+
+      corrected.push(toTrade(input.journal, first.accountId, first.symbol, combined));
     }
   }
 

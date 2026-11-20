@@ -151,11 +151,14 @@ interface Override {
 ```
 
 Applying: derived trades whose executions are entirely inside `executionIds` are
-dropped, then each group is derived as its own trade.
+dropped, then each group becomes exactly one trade. A group is one trade even when
+its fills go flat and reopen, because the trader said those fills belong together;
+splitting it back is a separate correction.
 
 Consequences:
 
-- **Merge** = claim the executions of two or more trades, one group.
+- **Merge** = claim the executions of two or more trades, one group. The result is
+  one trade, regardless of how many round trips the combined fills contain.
 - **Split** = claim one trade's executions, two groups.
 - Overrides key on **execution ids**, not trade ids, so a policy change or a new
   import cannot orphan a correction.

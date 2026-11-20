@@ -296,9 +296,10 @@ from flat to flat; a sign flip starts the next one.
   creates nothing. Grouping is idempotent.
 - Imported trades are `source: "imported"` and remember the account and the
   source execution ids on each fill. Hand-written trades stay `manual`.
-- **Merge** combines trades that share account, symbol, and direction. **Split**
-  separates chosen fills into a second trade. Both are corrections to the
-  machine's grouping, not edits to the fills.
+- **Merge** combines trades that share account, symbol, and direction into one
+  trade, even when the combined fills close and reopen in between. **Split**
+  separates chosen fills into a second trade. Both are corrections to the machine's
+  grouping, not edits to the fills.
 
 ## Storage and transport
 

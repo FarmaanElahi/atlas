@@ -116,4 +116,23 @@ describe("projectTrades overrides", () => {
     expect(trades).toHaveLength(2);
     expect(trades.every((trade) => trade.source === "imported")).toBe(true);
   });
+
+  it("keeps a merge as one trade when its fills form several flat runs", () => {
+    // Two round trips of the same symbol, sequential rather than overlapping.
+    // On their own they are two trades; a merge says the trader wants one.
+    const executions = [
+      fill({ side: "buy", quantity: 10, price: 100, at: 1_000, orderId: "e1" }),
+      fill({ side: "sell", quantity: 10, price: 110, at: 2_000, orderId: "x1" }),
+      fill({ side: "buy", quantity: 5, price: 120, at: 3_000, orderId: "e2" }),
+      fill({ side: "sell", quantity: 5, price: 130, at: 4_000, orderId: "x2" }),
+    ];
+    const ids = executions.map((execution) => execution.id);
+
+    const overrides = [{ id: "o1", journalId: "j1", executionIds: ids, groups: [ids] }];
+
+    const trades = projectTrades({ journal, executions, manualTrades: [], overrides });
+    expect(trades).toHaveLength(1);
+    expect(trades[0]?.fills).toHaveLength(4);
+    expect(trades[0]?.fills.reduce((sum, row) => sum + row.quantity, 0)).toBe(30);
+  });
 });
