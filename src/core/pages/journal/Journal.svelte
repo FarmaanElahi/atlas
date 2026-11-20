@@ -9,7 +9,13 @@
   import JournalCreateDialog from "./JournalCreateDialog.svelte";
   import JournalTrades from "./JournalTrades.svelte";
   import TradeEditor from "./TradeEditor.svelte";
-  import { layoutForWidth, type JournalColumnId, type JournalLayout } from "./columns";
+  import {
+    JOURNAL_COLUMNS,
+    columnsFor,
+    layoutForWidth,
+    type JournalColumnId,
+    type JournalLayout,
+  } from "./columns";
   import {
     DEFAULT_SETTINGS,
     parseSettings,
@@ -43,6 +49,7 @@
   let editing = $state<Trade | null>(null);
   let importOpen = $state(false);
   let executionOpen = $state(false);
+  let columnsOpen = $state(false);
 
   const POLICIES: { key: MatchingPolicy; label: string }[] = [
     { key: "fifo", label: "FIFO" },
@@ -52,6 +59,29 @@
 
   function policyLabel(key: MatchingPolicy): string {
     return POLICIES.find((item) => item.key === key)?.label ?? key.toUpperCase();
+  }
+
+  /** What the table shows right now: the saved choice, or the width's default. */
+  let visibleColumns = $derived(
+    settings.visibleColumns ?? columnsFor(layout).map((column) => column.id),
+  );
+
+  function toggleColumn(id: JournalColumnId): void {
+    if (id === "symbol") return;
+
+    const chosen = visibleColumns.includes(id)
+      ? visibleColumns.filter((column) => column !== id)
+      : [...visibleColumns, id];
+
+    settings = {
+      ...settings,
+      visibleColumns: JOURNAL_COLUMNS.filter((column) => chosen.includes(column.id)).map(
+        (column) => column.id,
+      ),
+      // A hidden column cannot show its sort arrow, so sorting falls back.
+      sortColumn: settings.sortColumn === id ? null : settings.sortColumn,
+    };
+    void persist();
   }
 
   const PERIODS: { key: JournalPeriod; label: string }[] = [
@@ -209,6 +239,7 @@
       if (root.querySelector(".atlas-watchlist__overflow-button")?.contains(target)) return;
       overflowOpen = false;
       executionOpen = false;
+      columnsOpen = false;
     };
     document.addEventListener("pointerdown", onPointerDown);
 
@@ -390,6 +421,7 @@
           onclick={() => {
             overflowOpen = !overflowOpen;
             executionOpen = false;
+            columnsOpen = false;
           }}
         >
           <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -435,7 +467,10 @@
               role="menuitem"
               aria-haspopup="menu"
               aria-expanded={executionOpen}
-              onclick={() => (executionOpen = !executionOpen)}
+              onclick={() => {
+                executionOpen = !executionOpen;
+                columnsOpen = false;
+              }}
             >
               <span class="atlas-watchlist__menu-title">Execution</span>
               <span class="atlas-journal__submenu-value">
@@ -460,6 +495,57 @@
                   >
                     <span class="atlas-watchlist__menu-title">{item.label}</span>
                     {#if policy === item.key}
+                      <svg class="atlas-watchlist__check" viewBox="0 0 12 12" aria-hidden="true">
+                        <path
+                          d="M2.5 6.5 5 9l4.5-6"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.5"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        ></path>
+                      </svg>
+                    {/if}
+                  </button>
+                {/each}
+              </div>
+            {/if}
+            <button
+              class="atlas-watchlist__menu-item atlas-watchlist__overflow-item"
+              type="button"
+              role="menuitem"
+              aria-haspopup="menu"
+              aria-expanded={columnsOpen}
+              onclick={() => {
+                columnsOpen = !columnsOpen;
+                executionOpen = false;
+              }}
+            >
+              <span class="atlas-watchlist__menu-title">Columns</span>
+              <span class="atlas-journal__submenu-value">
+                {visibleColumns.length}/{JOURNAL_COLUMNS.length}
+                <span
+                  class="atlas-journal__submenu-caret"
+                  class:is-open={columnsOpen}
+                  aria-hidden="true">▾</span
+                >
+              </span>
+            </button>
+            {#if columnsOpen}
+              <div class="atlas-journal__submenu" role="group" aria-label="Visible columns">
+                {#each JOURNAL_COLUMNS as column (column.id)}
+                  <button
+                    class="atlas-watchlist__menu-item atlas-journal__submenu-item"
+                    class:is-active={visibleColumns.includes(column.id)}
+                    type="button"
+                    role="menuitemcheckbox"
+                    aria-checked={visibleColumns.includes(column.id)}
+                    disabled={column.id === "symbol"}
+                    title={column.id === "symbol" ? "The symbol always shows" : undefined}
+                    onclick={() => toggleColumn(column.id)}
+                  >
+                    <span class="atlas-watchlist__menu-title">{column.label}</span>
+                    {#if visibleColumns.includes(column.id)}
                       <svg class="atlas-watchlist__check" viewBox="0 0 12 12" aria-hidden="true">
                         <path
                           d="M2.5 6.5 5 9l4.5-6"
@@ -585,6 +671,7 @@
       {busy}
       sortColumn={settings.sortColumn}
       sortDescending={settings.sortDescending}
+      visibleColumns={settings.visibleColumns}
       selectable={settings.selectMode}
       onSort={sortBy}
       onNew={openNew}

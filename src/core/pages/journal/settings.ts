@@ -17,6 +17,11 @@ export interface JournalSettings {
   period: JournalPeriod;
   /** Row checkboxes for merge and split. Off by default. */
   selectMode: boolean;
+  /**
+   * Visible table columns. `null` follows the panel width; an explicit list is
+   * the trader's choice and applies to every journal.
+   */
+  visibleColumns: JournalColumnId[] | null;
 }
 
 export const DEFAULT_SETTINGS: JournalSettings = {
@@ -27,6 +32,7 @@ export const DEFAULT_SETTINGS: JournalSettings = {
   tab: "trades",
   period: "all",
   selectMode: false,
+  visibleColumns: null,
 };
 
 const PERIODS: readonly JournalPeriod[] = ["1w", "1m", "3m", "6m", "1y", "ytd", "all"];
@@ -41,6 +47,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isColumnId(value: unknown): value is JournalColumnId {
   return typeof value === "string" && JOURNAL_COLUMNS.some((column) => column.id === value);
+}
+
+function parseColumns(value: unknown): JournalColumnId[] | null {
+  if (!Array.isArray(value)) return null;
+  const chosen = new Set(value.filter(isColumnId));
+  if (chosen.size === 0) return null;
+  // The symbol identifies the row, so it cannot be turned off.
+  return JOURNAL_COLUMNS.filter((column) => column.id === "symbol" || chosen.has(column.id)).map(
+    (column) => column.id,
+  );
 }
 
 /**
@@ -62,6 +78,7 @@ export function parseSettings(raw: unknown): JournalSettings {
     tab: raw.tab === "executions" ? "executions" : "trades",
     period: isPeriod(raw.period) ? raw.period : "all",
     selectMode: raw.selectMode === true,
+    visibleColumns: parseColumns(raw.visibleColumns),
   };
 }
 

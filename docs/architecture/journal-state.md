@@ -199,9 +199,11 @@ by rewriting the page while it runs.
 One widget-bar page, **Journal**.
 
 - Header: journal switcher, Trades/Executions tabs, add-trade icon, overflow (new
-  journal, import tradebook, Execution, select trades).
+  journal, import tradebook, Execution, Columns, select trades).
 - **Trades** — period strip (1W, 1M, 3M, 6M, 1Y, YTD, All), realised and
-  unrealised totals, table, row expansion into entry/exit fills. A manual trade
+  unrealised totals, table, row expansion into entry/exit fills. The visible
+  columns are chosen under Columns; the symbol always shows, and a set wider than
+  the panel scrolls sideways rather than dropping a column. A manual trade
   opens in the editor; an imported trade is read-only apart from merge and split,
   which live behind an overflow toggle so row checkboxes stay hidden by default.
 - **Executions** — the separate import path: fills by account, import history,
@@ -251,6 +253,8 @@ the execution ledger. Manual trades and overrides are kept.
 - Overrides for merge and split, persisted and keyed by execution ids.
 - Realised and unrealised totals, with live marks from the host quote feed.
 - Period filtering over openedAt, persisted with the page settings.
+- Column selection in the overflow, one preference shared by every journal and
+  saved with the page settings. With no explicit choice, the panel width decides.
 - Selection mode in the overflow, off by default.
 
 ## Out of scope

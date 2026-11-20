@@ -2,7 +2,12 @@
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
   import type { Trade, TradePage, TradeSummary } from "@atlas/core/lib/journal/trade";
   import { entryFills, exitFills } from "@atlas/core/lib/journal/trade";
-  import { columnsFor, sideLabel, type JournalColumnId, type JournalLayout } from "./columns";
+  import {
+    columnsForSelection,
+    sideLabel,
+    type JournalColumnId,
+    type JournalLayout,
+  } from "./columns";
   import {
     formatClock,
     formatDuration,
@@ -23,6 +28,7 @@
     onEdit: (trade: Trade) => void;
     onReload: () => Promise<void>;
     selectable: boolean;
+    visibleColumns: JournalColumnId[] | null;
   }
 
   let {
@@ -36,6 +42,7 @@
     onEdit,
     onReload,
     selectable,
+    visibleColumns,
   }: Props = $props();
 
   const selected = new SvelteSet<string>();
@@ -93,7 +100,8 @@
     }
   }
 
-  const columns = $derived(columnsFor(layout));
+  const columns = $derived(columnsForSelection(layout, visibleColumns));
+  const template = $derived(columns.map((column) => column.width).join(" "));
   let expandedKey = $state<string | null>(null);
 
   const logos = new SvelteMap<string, string | null>();
@@ -180,7 +188,7 @@
   class:is-compact={layout === "compact"}
   class:is-tiny={layout === "tiny"}
 >
-  <div class="atlas-journal__table-head" role="row">
+  <div class="atlas-journal__table-head" role="row" style:grid-template-columns={template}>
     {#each columns as column (column.id)}
       <button
         class="atlas-journal__column"
@@ -214,6 +222,7 @@
         <div
           class="atlas-journal__row is-clickable"
           role="row"
+          style:grid-template-columns={template}
           tabindex="0"
           onclick={() => toggle(summary)}
           onkeydown={(event) => {
@@ -223,82 +232,79 @@
             }
           }}
         >
-          <span class="atlas-journal__cell atlas-journal__cell--symbol">
-            {#if selectable && summary.trade.source === "imported"}
-              <input
-                class="atlas-journal__row-check"
-                type="checkbox"
-                aria-label="Select trade"
-                checked={selected.has(summary.trade.id)}
-                onclick={(event) => event.stopPropagation()}
-                onchange={(event) => {
-                  if (event.currentTarget.checked) selected.add(summary.trade.id);
-                  else selected.delete(summary.trade.id);
-                }}
-              />
-            {/if}
-            {#if logoFor(summary.trade)}
-              <img
-                class="atlas-watchlist__logo"
-                src={logoFor(summary.trade)}
-                alt=""
-                loading="lazy"
-                onerror={() => markLogoFailed(summary.trade)}
-              />
-            {:else}
-              <span class="atlas-watchlist__monogram" aria-hidden="true">
-                {summary.trade.symbol.tradingSymbol.charAt(0).toUpperCase()}
+          {#each columns as column (column.id)}
+            {#if column.id === "symbol"}
+              <span class="atlas-journal__cell atlas-journal__cell--symbol">
+                {#if selectable && summary.trade.source === "imported"}
+                  <input
+                    class="atlas-journal__row-check"
+                    type="checkbox"
+                    aria-label="Select trade"
+                    checked={selected.has(summary.trade.id)}
+                    onclick={(event) => event.stopPropagation()}
+                    onchange={(event) => {
+                      if (event.currentTarget.checked) selected.add(summary.trade.id);
+                      else selected.delete(summary.trade.id);
+                    }}
+                  />
+                {/if}
+                {#if logoFor(summary.trade)}
+                  <img
+                    class="atlas-watchlist__logo"
+                    src={logoFor(summary.trade)}
+                    alt=""
+                    loading="lazy"
+                    onerror={() => markLogoFailed(summary.trade)}
+                  />
+                {:else}
+                  <span class="atlas-watchlist__monogram" aria-hidden="true">
+                    {summary.trade.symbol.tradingSymbol.charAt(0).toUpperCase()}
+                  </span>
+                {/if}
+                <button
+                  class="atlas-journal__symbol-button"
+                  type="button"
+                  title="Open trade"
+                  onclick={(event) => {
+                    event.stopPropagation();
+                    if (summary.trade.source === "manual") onEdit(summary.trade);
+                    else toggle(summary);
+                  }}
+                >
+                  <span class="atlas-journal__symbol">{summary.trade.symbol.tradingSymbol}</span>
+                </button>
+              </span>
+            {:else if column.id === "side"}
+              <span
+                class="atlas-journal__cell atlas-journal__cell--side"
+                data-direction={summary.trade.direction}
+              >
+                {sideLabel(summary)}
+              </span>
+            {:else if column.id === "quantity"}
+              <span class="atlas-journal__cell is-right">{summary.entryQuantity}</span>
+            {:else if column.id === "avgEntryPrice"}
+              <span class="atlas-journal__cell is-right">{formatPrice(summary.avgEntryPrice)}</span>
+            {:else if column.id === "avgExitPrice"}
+              <span class="atlas-journal__cell is-right">{formatPrice(summary.avgExitPrice)}</span>
+            {:else if column.id === "netPnl"}
+              <span class="atlas-journal__cell is-right" data-tone={toneOf(summary.netPnl)}>
+                {formatSignedMoney(summary.netPnl)}
+              </span>
+            {:else if column.id === "returnPct"}
+              <span class="atlas-journal__cell is-right" data-tone={toneOf(summary.returnPct)}>
+                {formatSignedPercent(summary.returnPct)}
+              </span>
+            {:else if column.id === "duration"}
+              <span class="atlas-journal__cell is-right">
+                {#if summary.status === "open"}
+                  <span class="atlas-journal__open" title="Still open">open</span>
+                {:else}
+                  {formatDuration(summary.durationMs)}
+                {/if}
               </span>
             {/if}
-            <button
-              class="atlas-journal__symbol-button"
-              type="button"
-              title="Open trade"
-              onclick={(event) => {
-                event.stopPropagation();
-                if (summary.trade.source === "manual") onEdit(summary.trade);
-                else toggle(summary);
-              }}
-            >
-              <span class="atlas-journal__symbol">{summary.trade.symbol.tradingSymbol}</span>
-            </button>
-          </span>
-
-          {#if layout !== "tiny"}
-            <span
-              class="atlas-journal__cell atlas-journal__cell--side"
-              data-direction={summary.trade.direction}
-            >
-              {sideLabel(summary)}
-            </span>
-          {/if}
-
-          <span class="atlas-journal__cell is-right">{summary.entryQuantity}</span>
-
-          {#if layout === "full"}
-            <span class="atlas-journal__cell is-right">{formatPrice(summary.avgEntryPrice)}</span>
-            <span class="atlas-journal__cell is-right">{formatPrice(summary.avgExitPrice)}</span>
-          {/if}
-
-          <span class="atlas-journal__cell is-right" data-tone={toneOf(summary.netPnl)}>
-            {formatSignedMoney(summary.netPnl)}
-          </span>
-
-          {#if layout !== "tiny"}
-            <span class="atlas-journal__cell is-right" data-tone={toneOf(summary.returnPct)}>
-              {formatSignedPercent(summary.returnPct)}
-            </span>
-          {/if}
-
-          {#if layout === "full"}
-            <span class="atlas-journal__cell is-right">
-              {#if summary.status === "open"}
-                <span class="atlas-journal__open" title="Still open">open</span>
-              {:else}
-                {formatDuration(summary.durationMs)}
-              {/if}
-            </span>
-          {/if}
+          {/each}
         </div>
 
         {#if expandedKey === summary.trade.id}

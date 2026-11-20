@@ -518,6 +518,11 @@
   color: var(--atlas-accent);
 }
 
+.atlas-watchlist__menu-item:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 .atlas-watchlist__menu-item:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--atlas-accent) 60%, transparent);
   outline-offset: -2px;
@@ -3172,6 +3177,7 @@
 /* Journal */
 
 .atlas-journal__header {
+  position: relative;
   display: flex;
   flex: 0 0 auto;
   flex-wrap: nowrap;
@@ -3205,6 +3211,12 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+}
+
+/* Anchor the overflow to the header, not the 30px button, so the menu stays
+   inside the panel instead of opening under the chart and being clipped. */
+.atlas-journal .atlas-watchlist__overflow {
+  position: static;
 }
 
 .atlas-journal__submenu-value {
@@ -3371,6 +3383,8 @@
   flex: 1 1 auto;
   flex-direction: column;
   min-height: 0;
+  /* A chosen column set can be wider than a narrow widget bar. */
+  overflow-x: auto;
 }
 
 .atlas-journal__table-head,
@@ -3379,28 +3393,6 @@
   align-items: center;
   gap: 6px;
   padding: 0 6px 0 20px;
-}
-
-.atlas-journal__table.is-full.is-multi .atlas-journal__table-head,
-.atlas-journal__table.is-full.is-multi .atlas-journal__row {
-  grid-template-columns:
-    minmax(70px, 1.3fr) minmax(56px, 0.8fr) 42px 38px 56px 56px minmax(68px, 0.9fr)
-    52px 66px;
-}
-
-.atlas-journal__table.is-full .atlas-journal__table-head,
-.atlas-journal__table.is-full .atlas-journal__row {
-  grid-template-columns: minmax(70px, 1.3fr) 42px 38px 56px 56px minmax(68px, 0.9fr) 52px 66px;
-}
-
-.atlas-journal__table.is-compact .atlas-journal__table-head,
-.atlas-journal__table.is-compact .atlas-journal__row {
-  grid-template-columns: minmax(72px, 1.4fr) 36px 32px minmax(62px, 0.9fr) 58px;
-}
-
-.atlas-journal__table.is-tiny .atlas-journal__table-head,
-.atlas-journal__table.is-tiny .atlas-journal__row {
-  grid-template-columns: minmax(80px, 1fr) 34px minmax(64px, 0.9fr);
 }
 
 .atlas-journal__table-head {
