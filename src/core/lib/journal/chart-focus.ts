@@ -220,6 +220,7 @@ function frame(chart: ChartApi, markers: ChartMarker[], range: { from: number; t
 
   subscribe.call(subscription, null, done);
   chart.setVisibleRange?.(range, { percentRightMargin: 0.08 });
+  // One-shot guard: a range that does not change fires no event.
   guard.timer = setTimeout(done, 3000);
 }
 
