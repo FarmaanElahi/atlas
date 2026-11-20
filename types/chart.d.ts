@@ -106,20 +106,18 @@ export interface ChartSubscription {
   unsubscribe?: (context: unknown, callback: () => void) => void;
 }
 
-export interface ChartPoint {
-  /** Seconds, as the host time axis expects. */
-  time: number;
-  price: number;
-}
-
-export interface ChartShapeOptions {
-  shape: string;
-  text?: string;
-  overrides?: Record<string, unknown>;
-  lock?: boolean;
-  disableSelection?: boolean;
-  disableSave?: boolean;
-  zOrder?: "top" | "bottom";
+/** A host execution shape: an arrow with a text label and tooltip. */
+export interface ExecutionShapeApi {
+  setText(text: string): void;
+  setTooltip(tooltip: string): void;
+  setTextColor(color: string): void;
+  setArrowColor(color: string): void;
+  setDirection(direction: "buy" | "sell"): void;
+  setTime(time: number): void;
+  setPrice(price: number): void;
+  setArrowHeight(height: number): void;
+  setArrowSpacing(spacing: number): void;
+  remove(): void;
 }
 
 export interface ChartApi {
@@ -127,8 +125,10 @@ export interface ChartApi {
   setSymbol?: (symbol: string) => Promise<void>;
   onSymbolChanged?: () => ChartSubscription;
   onDataLoaded?: () => ChartSubscription;
-  createShape?: (point: ChartPoint, options: ChartShapeOptions) => string | null;
+  onVisibleRangeChanged?: () => ChartSubscription;
+  createExecutionShape?: () => Promise<ExecutionShapeApi>;
   removeEntity?: (entityId: string) => void;
+  getVisibleRange?: () => { from: number; to: number };
   setVisibleRange?: (
     range: { from: number; to: number },
     options?: { percentRightMargin?: number },

@@ -305,16 +305,19 @@ from flat to flat; a sign flip starts the next one.
 
 Clicking a trade's symbol draws the trade on the active chart.
 
-- One arrow per fill: buy up and green, sell down and red, labelled `E` for an
-  entry and `X` for an exit. Short trades need no special case; the arrow follows
-  the fill side.
+- One host execution shape per fill: buy up and green, sell down and red, labelled
+  `@price Side quantity` (for example `@62.55 Buy 4,000`). The tooltip adds
+  `Entry` or `Exit`. Short trades need no special case; the arrow follows the
+  fill side.
 - The chart switches to the trade's symbol when it is showing another one, then
-  frames the fills with a ten-percent pad (five-minute floor, one-day cap).
-- Shapes are created with `disableSave`, `disableSelection`, and `lock`, so they
-  never enter the saved chart layout and cannot be dragged.
-- Atlas removes only the entity ids it created, on the next symbol click, on page
-  teardown, or when the chart is gone. User drawings are never touched.
-- The host surface is `createShape`, `removeEntity`, and `setVisibleRange` on
+  frames the fills with a ten-percent pad (five-minute floor, one-day cap). The
+  host clamps a short window to a minimum bar count, so the settled range is
+  nudged earlier until the first label is not clipped.
+- Shapes come from `createExecutionShape()` and are removed with the shape's own
+  `remove()` on the next symbol click or page teardown. User drawings are never
+  touched.
+- The host surface is `createExecutionShape`, `setVisibleRange`,
+  `getVisibleRange`, `onVisibleRangeChanged`, and `onDataLoaded` on
   `window.__atlas_tv.activeChart()`.
 
 ## Storage and transport

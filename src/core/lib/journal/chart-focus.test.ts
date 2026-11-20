@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { clearChartMarkers, focusTradeOnChart } from "./chart-focus";
 import type { Trade, TradeFill } from "./trade";
-import type { ChartApi, ChartShapeOptions, ChartPoint } from "@atlas/types/chart";
+import type { ChartApi, ExecutionShapeApi } from "@atlas/types/chart";
 
 function fill(
   partial: Partial<TradeFill> & { side: TradeFill["side"]; quantity: number; price: number },
@@ -39,44 +39,78 @@ const roundTrip = () =>
     fill({ side: "sell", quantity: 10, price: 110, at: 120_000 }),
   ]);
 
+interface FakeShape extends ExecutionShapeApi {
+  calls: string[];
+  removed: boolean;
+}
+
 interface FakeChart {
   chart: ChartApi;
-  created: { point: ChartPoint; options: ChartShapeOptions }[];
-  removed: string[];
+  shapes: FakeShape[];
   symbol: () => string;
 }
 
 function fakeChart(symbol = "NSE:INFY", overrides: Partial<ChartApi> = {}): FakeChart {
   let current = symbol;
-  const created: FakeChart["created"] = [];
-  const removed: string[] = [];
+  const shapes: FakeShape[] = [];
 
   const chart: ChartApi = {
     symbol: () => current,
     setSymbol: async (next) => {
       current = next;
     },
-    createShape: (point, options) => {
-      created.push({ point, options });
-      return `entity-${created.length}`;
-    },
-    removeEntity: (id) => {
-      removed.push(id);
+    createExecutionShape: async () => {
+      const shape: FakeShape = {
+        calls: [],
+        removed: false,
+        setText: (text) => {
+          shape.calls.push(`text:${text}`);
+        },
+        setTooltip: (tooltip) => {
+          shape.calls.push(`tooltip:${tooltip}`);
+        },
+        setTextColor: (color) => {
+          shape.calls.push(`textColor:${color}`);
+        },
+        setArrowColor: (color) => {
+          shape.calls.push(`arrowColor:${color}`);
+        },
+        setDirection: (direction) => {
+          shape.calls.push(`direction:${direction}`);
+        },
+        setTime: (time) => {
+          shape.calls.push(`time:${time}`);
+        },
+        setPrice: (price) => {
+          shape.calls.push(`price:${price}`);
+        },
+        setArrowHeight: (height) => {
+          shape.calls.push(`height:${height}`);
+        },
+        setArrowSpacing: (spacing) => {
+          shape.calls.push(`spacing:${spacing}`);
+        },
+        remove: () => {
+          shape.removed = true;
+        },
+      };
+      shapes.push(shape);
+      return shape;
     },
     setVisibleRange: () => {},
     ...overrides,
   };
 
-  return { chart, created, removed, symbol: () => current };
+  return { chart, shapes, symbol: () => current };
 }
 
 beforeEach(() => {
   // `owned` is module state; each test starts with no markers of its own.
-  clearChartMarkers(null);
+  clearChartMarkers();
 });
 
 describe("focusTradeOnChart", () => {
-  it("draws one arrow per fill and frames the trade", async () => {
+  it("draws one execution shape per fill with price, side, and quantity", async () => {
     const fake = fakeChart("NSE:RELIANCE");
     const ranges: { from: number; to: number }[] = [];
     fake.chart.setVisibleRange = (range) => ranges.push(range);
@@ -87,10 +121,13 @@ describe("focusTradeOnChart", () => {
     });
 
     expect(drawn).toBe(true);
-    expect(fake.created.map((entry) => entry.options.shape)).toEqual(["arrow_up", "arrow_down"]);
-    expect(fake.created.map((entry) => entry.options.text)).toEqual(["E", "X"]);
-    expect(fake.created[0]?.options.disableSave).toBe(true);
-    expect(fake.created[0]?.options.lock).toBe(true);
+    expect(fake.shapes).toHaveLength(2);
+    expect(fake.shapes[0]?.calls).toContain("text:@100 Buy 10");
+    expect(fake.shapes[0]?.calls).toContain("tooltip:Entry · @100 Buy 10");
+    expect(fake.shapes[0]?.calls).toContain("direction:buy");
+    expect(fake.shapes[1]?.calls).toContain("text:@110 Sell 10");
+    expect(fake.shapes[1]?.calls).toContain("direction:sell");
+    expect(fake.shapes[0]?.calls).toContain("height:32");
     expect(ranges).toHaveLength(1);
   });
 
@@ -111,18 +148,43 @@ describe("focusTradeOnChart", () => {
     expect(switches).toBe(1);
   });
 
-  it("replaces its own markers and leaves foreign entities alone", async () => {
+  it("removes its own shapes on the next click", async () => {
     const fake = fakeChart("NSE:RELIANCE");
 
     await focusTradeOnChart(roundTrip(), { chart: fake.chart, hostSymbol: "NSE:RELIANCE" });
     await focusTradeOnChart(roundTrip(), { chart: fake.chart, hostSymbol: "NSE:RELIANCE" });
 
-    expect(fake.removed).toEqual(["entity-1", "entity-2"]);
-    expect(fake.created).toHaveLength(4);
+    expect(fake.shapes).toHaveLength(4);
+    expect(fake.shapes[0]?.removed).toBe(true);
+    expect(fake.shapes[1]?.removed).toBe(true);
+    expect(fake.shapes[2]?.removed).toBe(false);
+    expect(fake.shapes[3]?.removed).toBe(false);
   });
 
-  it("reports false when the chart cannot draw shapes", async () => {
-    const fake = fakeChart("NSE:RELIANCE", { createShape: undefined });
+  it("slides a host-clamped window earlier so the first label is not clipped", async () => {
+    const fake = fakeChart("NSE:RELIANCE");
+    const ranges: { from: number; to: number }[] = [];
+    let actual = { from: 0, to: 0 };
+
+    fake.chart.setVisibleRange = (range) => {
+      ranges.push(range);
+      // The host clamps a short window to two days, anchored at the request.
+      if (ranges.length === 1) actual = { from: range.from, to: range.from + 172_800 };
+    };
+    fake.chart.getVisibleRange = () => actual;
+
+    await focusTradeOnChart(roundTrip(), { chart: fake.chart, hostSymbol: "NSE:RELIANCE" });
+
+    const span = 172_800;
+    expect(ranges).toHaveLength(2);
+    expect(ranges[1]?.from).toBeLessThan(ranges[0]?.from ?? 0);
+    expect((ranges[1]?.to ?? 0) - (ranges[1]?.from ?? 0)).toBe(span);
+    // The first fill now has a quarter of the window to its left.
+    expect(60 - (ranges[1]?.from ?? 0)).toBeGreaterThanOrEqual(Math.floor(span * 0.24));
+  });
+
+  it("reports false when the chart exposes no execution shapes", async () => {
+    const fake = fakeChart("NSE:RELIANCE", { createExecutionShape: undefined });
 
     const drawn = await focusTradeOnChart(roundTrip(), {
       chart: fake.chart,
@@ -130,19 +192,19 @@ describe("focusTradeOnChart", () => {
     });
 
     expect(drawn).toBe(false);
-    expect(fake.created).toHaveLength(0);
+    expect(fake.shapes).toHaveLength(0);
   });
 });
 
 describe("clearChartMarkers", () => {
-  it("removes only the ids it created", async () => {
+  it("removes only the shapes it created", async () => {
     const fake = fakeChart("NSE:RELIANCE");
     await focusTradeOnChart(roundTrip(), { chart: fake.chart, hostSymbol: "NSE:RELIANCE" });
 
-    clearChartMarkers(fake.chart);
-    expect(fake.removed).toEqual(["entity-1", "entity-2"]);
+    clearChartMarkers();
+    expect(fake.shapes.every((shape) => shape.removed)).toBe(true);
 
-    clearChartMarkers(fake.chart);
-    expect(fake.removed).toEqual(["entity-1", "entity-2"]);
+    clearChartMarkers();
+    expect(fake.shapes.every((shape) => shape.removed)).toBe(true);
   });
 });

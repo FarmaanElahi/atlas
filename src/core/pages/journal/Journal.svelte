@@ -272,7 +272,7 @@
     return () => {
       observer?.disconnect();
       document.removeEventListener("pointerdown", onPointerDown);
-      clearChartMarkers(window.__atlas_tv?.activeChart?.());
+      clearChartMarkers();
     };
   });
 
