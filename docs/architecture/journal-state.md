@@ -129,8 +129,9 @@ status    = open while it has remaining quantity, else win / loss / breakeven
 One policy per journal. Changing it re-derives the whole list on the next read.
 Nothing is rewritten and no migration runs.
 
-The policy selector lives in the journal header, beside the name. It is a
-setting, not a per-trade attribute.
+The policy is a setting on the journal, not a per-trade attribute. Its selector
+lives in the overflow menu under **Execution**, which shows the journal's current
+default beside the label.
 
 ## Merge and split
 
@@ -197,8 +198,8 @@ by rewriting the page while it runs.
 
 One widget-bar page, **Journal**.
 
-- Header: journal switcher, policy selector, add-trade icon, overflow (new journal,
-  import tradebook).
+- Header: journal switcher, Trades/Executions tabs, add-trade icon, overflow (new
+  journal, import tradebook, Execution, select trades).
 - **Trades** — period strip (1W, 1M, 3M, 6M, 1Y, YTD, All), realised and
   unrealised totals, table, row expansion into entry/exit fills. A manual trade
   opens in the editor; an imported trade is read-only apart from merge and split,
@@ -243,7 +244,8 @@ the execution ledger. Manual trades and overrides are kept.
 
 ## Implemented
 
-- Journals with a policy; policy selector in the header, re-derived on read.
+- Journals with a policy; the selector sits in the overflow under Execution, and
+  trades are re-derived on read.
 - Derived trades from executions via order aggregation and matched lots.
 - Manual trades stored and editable, never merged or split.
 - Overrides for merge and split, persisted and keyed by execution ids.

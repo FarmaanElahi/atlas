@@ -3207,24 +3207,38 @@
   gap: 6px;
 }
 
-.atlas-journal__policy {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  font-size: 9px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+.atlas-journal__submenu-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   color: var(--atlas-muted);
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
 }
 
-.atlas-journal__policy select {
-  height: 24px;
-  padding: 0 4px;
-  border: 1px solid var(--atlas-border);
-  border-radius: 3px;
-  background: var(--atlas-panel);
-  color: var(--atlas-fg);
-  font-size: 11px;
+.atlas-journal__submenu-caret {
+  font-size: 8px;
+  transition: transform 120ms ease;
+}
+
+.atlas-journal__submenu-caret.is-open {
+  transform: rotate(180deg);
+}
+
+.atlas-journal__submenu {
+  margin: 2px 0 2px 9px;
+  padding-left: 5px;
+  border-left: 1px solid var(--atlas-border);
+}
+
+.atlas-journal__submenu-item {
+  height: 26px;
+  color: var(--atlas-muted);
+  font-size: 12px;
+}
+
+.atlas-journal__submenu-item.is-active {
+  color: var(--atlas-accent);
 }
 
 .atlas-journal__filter {

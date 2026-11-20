@@ -42,6 +42,17 @@
   let editorOpen = $state(false);
   let editing = $state<Trade | null>(null);
   let importOpen = $state(false);
+  let executionOpen = $state(false);
+
+  const POLICIES: { key: MatchingPolicy; label: string }[] = [
+    { key: "fifo", label: "FIFO" },
+    { key: "lifo", label: "LIFO" },
+    { key: "wavg", label: "Weighted average" },
+  ];
+
+  function policyLabel(key: MatchingPolicy): string {
+    return POLICIES.find((item) => item.key === key)?.label ?? key.toUpperCase();
+  }
 
   const PERIODS: { key: JournalPeriod; label: string }[] = [
     { key: "1w", label: "1W" },
@@ -197,6 +208,7 @@
       if (!overflowOpen || !target || overflowMenu?.contains(target)) return;
       if (root.querySelector(".atlas-watchlist__overflow-button")?.contains(target)) return;
       overflowOpen = false;
+      executionOpen = false;
     };
     document.addEventListener("pointerdown", onPointerDown);
 
@@ -267,6 +279,12 @@
     editorOpen = false;
     editing = null;
     void refresh();
+  }
+
+  function choosePolicy(next: MatchingPolicy): void {
+    overflowOpen = false;
+    executionOpen = false;
+    void changePolicy(next);
   }
 
   async function changePolicy(next: MatchingPolicy): Promise<void> {
@@ -343,17 +361,6 @@
     </div>
 
     <div class="atlas-watchlist__header-actions">
-      <select
-        class="atlas-journal__policy"
-        aria-label="Matching policy"
-        value={policy}
-        onchange={(event) => void changePolicy(event.currentTarget.value as MatchingPolicy)}
-      >
-        <option value="fifo">FIFO</option>
-        <option value="lifo">LIFO</option>
-        <option value="wavg">WAVG</option>
-      </select>
-
       <button
         class="atlas-watchlist__header-action"
         type="button"
@@ -380,7 +387,10 @@
           aria-label="More journal actions"
           aria-haspopup="menu"
           aria-expanded={overflowOpen}
-          onclick={() => (overflowOpen = !overflowOpen)}
+          onclick={() => {
+            overflowOpen = !overflowOpen;
+            executionOpen = false;
+          }}
         >
           <svg viewBox="0 0 16 16" aria-hidden="true">
             <circle cx="3.2" cy="8" r="1.25" fill="currentColor"></circle>
@@ -418,6 +428,54 @@
             >
               Import tradebook
             </button>
+            <div class="atlas-watchlist__menu-divider"></div>
+            <button
+              class="atlas-watchlist__menu-item atlas-watchlist__overflow-item"
+              type="button"
+              role="menuitem"
+              aria-haspopup="menu"
+              aria-expanded={executionOpen}
+              onclick={() => (executionOpen = !executionOpen)}
+            >
+              <span class="atlas-watchlist__menu-title">Execution</span>
+              <span class="atlas-journal__submenu-value">
+                {policyLabel(policy)}
+                <span
+                  class="atlas-journal__submenu-caret"
+                  class:is-open={executionOpen}
+                  aria-hidden="true">▾</span
+                >
+              </span>
+            </button>
+            {#if executionOpen}
+              <div class="atlas-journal__submenu" role="group" aria-label="Execution matching">
+                {#each POLICIES as item (item.key)}
+                  <button
+                    class="atlas-watchlist__menu-item atlas-journal__submenu-item"
+                    class:is-active={policy === item.key}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={policy === item.key}
+                    onclick={() => choosePolicy(item.key)}
+                  >
+                    <span class="atlas-watchlist__menu-title">{item.label}</span>
+                    {#if policy === item.key}
+                      <svg class="atlas-watchlist__check" viewBox="0 0 12 12" aria-hidden="true">
+                        <path
+                          d="M2.5 6.5 5 9l4.5-6"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.5"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                        ></path>
+                      </svg>
+                    {/if}
+                  </button>
+                {/each}
+              </div>
+            {/if}
+            <div class="atlas-watchlist__menu-divider"></div>
             <button
               class="atlas-watchlist__menu-item atlas-watchlist__overflow-item"
               type="button"
