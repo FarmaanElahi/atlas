@@ -306,6 +306,9 @@ from flat to flat; a sign flip starts the next one.
 Clicking a trade's symbol draws every fill; clicking an entry or exit row in the
 expanded panel draws that one fill. Repeating the same click clears the markers.
 
+- Each shape is set with the fill's exact timestamp in seconds, not a bar index, so
+  the same clock time is used at every interval. On a coarser interval, fills that
+  share a bar keep their own prices on that bar.
 - One host execution shape per fill: buy up and green, sell down and red, labelled
   `@price Side quantity` (for example `@62.55 Buy 4,000`). The tooltip adds
   `Entry` or `Exit`. Short trades need no special case; the arrow follows the
@@ -317,6 +320,9 @@ expanded panel draws that one fill. Repeating the same click clears the markers.
 - Every draw command clears what is on the chart first, then draws the requested
   set. Repeating the same command clears instead of redrawing, so a symbol click or
   an execution click toggles.
+- The host drops execution shapes and jumps the view to the latest bars when the
+  interval changes. Atlas listens to `onIntervalChanged`, redraws the current
+  selection from the stored timestamps, and frames it again.
 - Shapes come from `createExecutionShape()` and are removed with the shape's own
   `remove()` on the next draw command or page teardown. User drawings are never
   touched.

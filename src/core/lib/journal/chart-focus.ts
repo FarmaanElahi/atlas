@@ -13,8 +13,17 @@ type Selection =
  */
 let owned: ExecutionShapeApi[] = [];
 let selection: Selection | null = null;
+/** What is showing now, so an interval change can redraw it. */
+let activeMarkers: ChartMarker[] = [];
+let intervalWatch: { chart: ChartApi; stop: () => void } | null = null;
 
 export function clearChartMarkers(): void {
+  removeShapes();
+  selection = null;
+  activeMarkers = [];
+}
+
+function removeShapes(): void {
   for (const shape of owned) {
     try {
       shape.remove();
@@ -24,7 +33,6 @@ export function clearChartMarkers(): void {
     }
   }
   owned = [];
-  selection = null;
 }
 
 export interface FocusChartOptions {
@@ -77,6 +85,24 @@ async function focus(
   }
 
   clearChartMarkers();
+  await drawShapes(chart, create, markers);
+
+  selection = next;
+  activeMarkers = markers;
+  watchIntervals(chart, create);
+
+  const range = rangeForMarkers(markers);
+  if (range) frame(chart, markers, range);
+
+  return "drawn";
+}
+
+async function drawShapes(
+  chart: ChartApi,
+  create: NonNullable<ChartApi["createExecutionShape"]>,
+  markers: ChartMarker[],
+): Promise<void> {
+  removeShapes();
 
   for (const marker of markers) {
     try {
@@ -95,13 +121,48 @@ async function focus(
       console.warn("[atlas:journal] Could not draw a chart marker", cause);
     }
   }
+}
 
-  selection = next;
+/**
+ * The host drops execution shapes when the interval changes. Redraw the current
+ * selection against the new bars, keeping its exact fill timestamps.
+ */
+function watchIntervals(
+  chart: ChartApi,
+  create: NonNullable<ChartApi["createExecutionShape"]>,
+): void {
+  if (intervalWatch?.chart === chart) return;
+  intervalWatch?.stop();
 
-  const range = rangeForMarkers(markers);
-  if (range) frame(chart, markers, range);
+  const subscription = chart.onIntervalChanged?.();
+  const subscribe = subscription?.subscribe;
+  if (!subscription || !subscribe) {
+    intervalWatch = null;
+    return;
+  }
 
-  return "drawn";
+  const redraw = () => {
+    if (activeMarkers.length === 0) return;
+
+    // The host also jumps the view to the latest bars on an interval change, so
+    // redraw and frame again; otherwise the shapes sit off-screen.
+    void drawShapes(chart, create, activeMarkers).then(() => {
+      const range = rangeForMarkers(activeMarkers);
+      if (range) frame(chart, activeMarkers, range);
+    });
+  };
+
+  subscribe.call(subscription, null, redraw);
+  intervalWatch = {
+    chart,
+    stop: () => {
+      try {
+        subscription.unsubscribe?.(null, redraw);
+      } catch {
+        // The host already closed the subscription with the chart teardown.
+      }
+    },
+  };
 }
 
 function sameSelection(a: Selection, b: Selection): boolean {
