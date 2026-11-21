@@ -1,7 +1,12 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { BACKUP_SETTINGS_KEY, BACKUP_STATE_KEY } from "@atlas/core/lib/backup/bundle";
-  import type { BackupEntry, BackupSchedule, BackupStatus } from "@atlas/core/lib/backup/types";
+  import type {
+    BackupEntry,
+    BackupFile,
+    BackupSchedule,
+    BackupStatus,
+  } from "@atlas/core/lib/backup/types";
 
   let status = $state<BackupStatus | null>(null);
   let entries = $state<BackupEntry[]>([]);
@@ -9,6 +14,9 @@
   let error = $state<string | null>(null);
   let pendingRestore = $state<string | null>(null);
   let confirmErase = $state(false);
+  let pendingImport = $state<BackupFile | null>(null);
+  let importName = $state("");
+  let fileMessage = $state<string | null>(null);
 
   const api = () => window.atlasBackup;
 
@@ -83,6 +91,69 @@
     error = null;
     try {
       await backup.setSchedule(schedule);
+      await refresh();
+    } catch (cause) {
+      error = cause instanceof Error ? cause.message : String(cause);
+    } finally {
+      busy = "idle";
+    }
+  }
+
+  async function exportFile(): Promise<void> {
+    const backup = api();
+    if (!backup) return;
+
+    busy = "load";
+    error = null;
+    fileMessage = null;
+    try {
+      const file = await backup.exportBundle();
+      const blob = new Blob([JSON.stringify(file, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `atlas-export-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      requestAnimationFrame(() => URL.revokeObjectURL(url));
+      fileMessage = `Exported ${Object.keys(file.keys).length} keys.`;
+    } catch (cause) {
+      error = cause instanceof Error ? cause.message : String(cause);
+    } finally {
+      busy = "idle";
+    }
+  }
+
+  async function chooseImport(event: Event): Promise<void> {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
+
+    try {
+      const parsed: unknown = JSON.parse(await file.text());
+      pendingImport = parsed as BackupFile;
+      importName = file.name;
+      fileMessage = null;
+      error = null;
+    } catch {
+      error = "That file is not valid JSON.";
+    }
+  }
+
+  async function confirmImport(): Promise<void> {
+    const backup = api();
+    if (!backup || !pendingImport) return;
+
+    const name = importName;
+    busy = "load";
+    error = null;
+    try {
+      await backup.importBundle(pendingImport);
+      pendingImport = null;
+      fileMessage = `Imported ${name}.`;
+      window.dispatchEvent(new Event("atlas:backup:restored"));
       await refresh();
     } catch (cause) {
       error = cause instanceof Error ? cause.message : String(cause);
@@ -266,6 +337,51 @@
           Erase cloud backup
         </button>
       {/if}
+    {/if}
+
+    <div class="atlas-backup__section">Local file</div>
+    <div class="atlas-backup__file-actions">
+      <button
+        class="atlas-backup__button"
+        type="button"
+        disabled={busy !== "idle"}
+        onclick={() => void exportFile()}
+      >
+        Export JSON
+      </button>
+      <label
+        class="atlas-backup__button atlas-backup__file-button"
+        class:is-disabled={busy !== "idle"}
+      >
+        Import JSON
+        <input
+          class="atlas-backup__file-input"
+          type="file"
+          accept=".json,application/json"
+          onchange={(event) => void chooseImport(event)}
+        />
+      </label>
+    </div>
+    {#if pendingImport}
+      <div class="atlas-backup__confirm">
+        <span>Import {importName}? This replaces the current Atlas data.</span>
+        <div class="atlas-backup__confirm-actions">
+          <button
+            class="atlas-backup__button"
+            type="button"
+            disabled={busy !== "idle"}
+            onclick={() => void confirmImport()}
+          >
+            {busy === "load" ? "Importing…" : "Import"}
+          </button>
+          <button class="atlas-backup__link" type="button" onclick={() => (pendingImport = null)}>
+            Cancel
+          </button>
+        </div>
+      </div>
+    {/if}
+    {#if fileMessage}
+      <p class="atlas-backup__note">{fileMessage}</p>
     {/if}
 
     {#if status?.lastError}

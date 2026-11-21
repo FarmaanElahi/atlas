@@ -4,9 +4,7 @@ import {
   STORAGE_CHANGED,
   STORAGE_REQUEST,
   STORAGE_RESPONSE,
-  type StorageArea,
   type StorageChanges,
-  type StorageMigrationReport,
   type StorageOperation,
 } from "./protocol";
 
@@ -45,33 +43,16 @@ export class StorageApi {
     };
   }
 
-  async get<T>(key: string, options: StorageOptions = {}): Promise<T | null> {
-    return this.bridge.request<T | null>({
-      op: "get",
-      key,
-      area: options.area,
-    } satisfies StoragePayload);
+  async get<T>(key: string): Promise<T | null> {
+    return this.bridge.request<T | null>({ op: "get", key } satisfies StoragePayload);
   }
 
-  async set<T>(key: string, value: T, options: StorageOptions = {}): Promise<void> {
-    await this.bridge.request({
-      op: "set",
-      key,
-      value,
-      area: options.area,
-    } satisfies StoragePayload);
+  async set<T>(key: string, value: T): Promise<void> {
+    await this.bridge.request({ op: "set", key, value } satisfies StoragePayload);
   }
 
-  async remove(key: string, options: StorageOptions = {}): Promise<void> {
-    await this.bridge.request({ op: "remove", key, area: options.area } satisfies StoragePayload);
-  }
-
-  /**
-   * One-click move of every sync key and the indicator scripts into local.
-   * Temporary: removed once every device has migrated.
-   */
-  async migrate(): Promise<StorageMigrationReport> {
-    return this.bridge.request<StorageMigrationReport>({ op: "migrate" } satisfies StoragePayload);
+  async remove(key: string): Promise<void> {
+    await this.bridge.request({ op: "remove", key } satisfies StoragePayload);
   }
 
   dispose(): void {
@@ -80,17 +61,8 @@ export class StorageApi {
   }
 }
 
-export interface StorageOptions {
-  /**
-   * Defaults to `local` after the one-click migration, `sync` before it. The
-   * bridge resolves the default from the migration marker.
-   */
-  area?: StorageArea;
-}
-
 interface StoragePayload extends Record<string, unknown> {
   op: StorageOperation;
-  key?: string;
-  area?: StorageArea;
+  key: string;
   value?: unknown;
 }

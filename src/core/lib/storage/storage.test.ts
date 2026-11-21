@@ -91,7 +91,7 @@ describe("StorageApi", () => {
     const unsubscribe = storage.subscribe(listener);
     const changes = { "atlas.test": { oldValue: null, newValue: { count: 1 } } };
 
-    window.postMessage({ type: STORAGE_CHANGED, area: "sync", changes }, window.location.origin);
+    window.postMessage({ type: STORAGE_CHANGED, area: "local", changes }, window.location.origin);
     await vi.waitFor(() => {
       expect(listener).toHaveBeenCalledWith(changes);
     });
@@ -100,7 +100,7 @@ describe("StorageApi", () => {
     window.postMessage(
       {
         type: STORAGE_CHANGED,
-        area: "sync",
+        area: "local",
         changes: { "atlas.test": { newValue: { count: 2 } } },
       },
       window.location.origin,

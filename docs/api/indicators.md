@@ -357,7 +357,6 @@ shared stylesheet is injected into the chart iframe.
 - removing failed studies from a chart
 - live updates across already-open charts
 - a public `window` API
-- migration of indicator persistence to the shared Storage API
 - multiple chart instances
 
 ## Build notes

@@ -132,18 +132,18 @@ export class StorageJournalPersistence implements LedgerPersistence {
 
   private read<T>(select: (record: LedgerRecord) => T): Promise<T> {
     return this.enqueue(async () => {
-      const raw = await this.storage.get<unknown>(JOURNAL_LEDGER_KEY, { area: "local" });
+      const raw = await this.storage.get<unknown>(JOURNAL_LEDGER_KEY);
       return select(parseRecord(raw));
     });
   }
 
   private mutate(change: (record: LedgerRecord) => void): Promise<void> {
     return this.enqueue(async () => {
-      const raw = await this.storage.get<unknown>(JOURNAL_LEDGER_KEY, { area: "local" });
+      const raw = await this.storage.get<unknown>(JOURNAL_LEDGER_KEY);
       const record = parseRecord(raw);
       change(record);
       record.meta = { ...record.meta, datasetVersion: record.meta.datasetVersion + 1 };
-      await this.storage.set(JOURNAL_LEDGER_KEY, record, { area: "local" });
+      await this.storage.set(JOURNAL_LEDGER_KEY, record);
     });
   }
 }

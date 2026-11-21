@@ -29,7 +29,7 @@ export class StorageIndicatorStore implements IndicatorStore {
   }
 
   async getAll(): Promise<IndicatorScript[]> {
-    const value = await this.storage().get<unknown>(INDICATOR_STORAGE_KEY, { area: "local" });
+    const value = await this.storage().get<unknown>(INDICATOR_STORAGE_KEY);
     return Array.isArray(value) ? (value as IndicatorScript[]) : [];
   }
 
@@ -39,13 +39,13 @@ export class StorageIndicatorStore implements IndicatorStore {
       ? scripts.map((item) => (item.id === script.id ? script : item))
       : [...scripts, script];
 
-    await this.storage().set(INDICATOR_STORAGE_KEY, next, { area: "local" });
+    await this.storage().set(INDICATOR_STORAGE_KEY, next);
   }
 
   async delete(id: string): Promise<void> {
     const scripts = await this.getAll();
     const next = scripts.filter((script) => script.id !== id);
-    await this.storage().set(INDICATOR_STORAGE_KEY, next, { area: "local" });
+    await this.storage().set(INDICATOR_STORAGE_KEY, next);
   }
 }
 
