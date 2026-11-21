@@ -23,6 +23,8 @@ export function isBackupRequest(value: unknown): value is BackupRequest {
       request.action === "schedule" ||
       request.action === "connect" ||
       request.action === "disconnect" ||
-      request.action === "erase")
+      request.action === "erase" ||
+      request.action === "export" ||
+      request.action === "import")
   );
 }

@@ -4582,3 +4582,28 @@
   color: var(--atlas-down);
   font-size: 11px;
 }
+
+.atlas-backup__file-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.atlas-backup__file-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.atlas-backup__file-button.is-disabled {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.atlas-backup__file-input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}

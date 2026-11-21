@@ -1,6 +1,6 @@
 import { PageBridgeClient } from "../bridge/page-bridge";
 import { BACKUP_REQUEST, BACKUP_RESPONSE, BACKUP_RPC_TIMEOUT_MS } from "./protocol";
-import type { BackupEntry, BackupSchedule, BackupStatus } from "./types";
+import type { BackupEntry, BackupFile, BackupSchedule, BackupStatus } from "./types";
 
 /** MAIN-world client for the Google Drive backup worker. */
 export class BackupApi {
@@ -41,6 +41,16 @@ export class BackupApi {
 
   eraseCloud(): Promise<void> {
     return this.bridge.request<void>({ action: "erase" });
+  }
+
+  /** Local file export; does not need Drive. */
+  exportBundle(): Promise<BackupFile> {
+    return this.bridge.request<BackupFile>({ action: "export" });
+  }
+
+  /** Local file import; replaces the allowlisted data, no Drive needed. */
+  importBundle(file: unknown): Promise<void> {
+    return this.bridge.request<void>({ action: "import", payload: { file } });
   }
 
   dispose(): void {

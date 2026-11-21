@@ -11,6 +11,7 @@ import {
 } from "@atlas/core/lib/backup/bundle";
 import type {
   BackupEntry,
+  BackupFile,
   BackupKind,
   BackupSchedule,
   BackupSettings,
@@ -93,6 +94,8 @@ export class BackupService {
     registerBackgroundHandler("backup/connect", () => this.connect());
     registerBackgroundHandler("backup/disconnect", () => this.disconnect());
     registerBackgroundHandler("backup/erase", () => this.eraseCloud());
+    registerBackgroundHandler("backup/export", () => this.exportBundle());
+    registerBackgroundHandler("backup/import", (payload) => this.importBundle(payload));
 
     chrome.alarms.create(BACKUP_ALARM, { periodInMinutes: ALARM_PERIOD_MINUTES });
     chrome.alarms.onAlarm.addListener((alarm) => {
@@ -182,6 +185,29 @@ export class BackupService {
     } catch {
       // Already disconnected; nothing to revoke.
     }
+  }
+
+  async exportBundle(): Promise<BackupFile> {
+    const values = await chrome.storage.local.get(null);
+    return buildBackupFile(values, "manual", Date.now(), chrome.runtime.getManifest().version);
+  }
+
+  async importBundle(payload: unknown): Promise<void> {
+    if (typeof payload !== "object" || payload === null) {
+      throw new Error("An Atlas JSON file is required.");
+    }
+
+    const file = parseBackupFile((payload as { file?: unknown }).file);
+    const allowed: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(file.keys)) {
+      if (isBackedUpKey(key)) allowed[key] = value;
+    }
+    if (Object.keys(allowed).length === 0) throw new Error("The file contains no Atlas data.");
+
+    const current = await chrome.storage.local.get(null);
+    const remove = Object.keys(current).filter((key) => isBackedUpKey(key) && !(key in allowed));
+    if (remove.length > 0) await chrome.storage.local.remove(remove);
+    await chrome.storage.local.set(allowed);
   }
 
   async eraseCloud(): Promise<void> {
