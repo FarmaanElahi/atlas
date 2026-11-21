@@ -192,10 +192,11 @@ Drive.
   method, and the marker-based default are deleted; the bridge reads and writes
   local only.
 - Indicators now live in `chrome.storage.local` under `atlas.indicators.v1`.
-- A fixed manifest `key` gives every build — dev, release, zip, and store — the
-  extension ID `cflpefookecanpclmmgedjkfghjbcplf`. Only the public key is
-  committed; the private key stays outside the repository. The OAuth client must
-  be a Chrome Extension client registered for that ID.
+- The fixed manifest key is **deferred to the stable release**, after the export
+  build. This export build stays path-derived so it can be extracted over the
+  existing extension folder, keeping that extension's ID and data. The JSON
+  export is the bridge to the new install; the key and the new OAuth client are
+  added back for the stable release.
 
 ## Delivery
 
@@ -231,7 +232,9 @@ cache keys in backups, and account email display.
   pre-restore copy.
 - **Daily on first wake** (chosen) over a fixed clock time: Chrome being closed
   must not skip a day.
-- **Fixed manifest key** (chosen) over per-folder IDs: one OAuth client works for
-  every build, and Drive backups line up with one stable extension ID.
+- **Fixed manifest key** (chosen, deferred to the stable release) over per-folder
+  IDs: one OAuth client works for every build, and Drive backups line up with one
+  stable extension ID. The export-only release stays path-derived so it can
+  update the existing install in place.
 - **No email scope** (chosen): connected state is enough.
 - **Never auto-restore** (chosen): a fresh profile offers the backup.

@@ -3,7 +3,6 @@
   "name": "Atlas",
   "version": "0.1.0",
   "description": "Chart-side toolkit for broker TradingView charts.",
-  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA1BlJe1sL4tnB7r1mM3bwmSyfp/6X2SMp0aT3fGKb57r4Ue5pqnBCVA4fD7FbQlG5Df4gJDUs3k12rutFl+HoUzFSwPPaJYbueZ4RTaMN0Flx1uAjNeE6vaj2nahfoDZV7JNi7TIUM92ynQIQ0RLjKZy36VGu0zzfb3m477JmiuYEkkzA6CZF1T0BWODLxKY332C4tAFiwOHGMxmBIRIbWwYt0QZauxv3DBljLVIgyGzR22y/NnfbP6LdR+CRAxSvPouOs8CQ3FOn59+8wMdA/TxS395vAqb8Lu5L/Nd/rVLpCY5jFNSTFU2LwG8qgBUy4y27/82nIyjO050Vr8KoTwIDAQAB",
   "minimum_chrome_version": "119",
   "permissions": ["storage", "alarms", "unlimitedStorage", "identity"],
   "host_permissions": [
@@ -33,7 +32,7 @@
     }
   ],
   "oauth2": {
-    "client_id": "847270465058-08gn2tqs28eugf00lqp5e1dfpi3c6rni.apps.googleusercontent.com",
+    "client_id": "847270465058-3fv9c288cgo8p8ho33hgkpvhngk9ucfl.apps.googleusercontent.com",
     "scopes": ["https://www.googleapis.com/auth/drive.appdata"]
   }
 }
