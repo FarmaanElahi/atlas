@@ -5,9 +5,9 @@ Status: **internal v1**
 Code:
 
 - `src/core/lib/storage/storage.ts` — MAIN-world client at `window.atlasStorage`
-- `src/core/lib/storage/protocol.ts` — message contract and migration types
+- `src/core/lib/storage/protocol.ts` — message contract
 - `src/core/lib/bridge/page-bridge.ts` — shared page transport mechanics
-- `src/content/storage/storage-bridge.ts` — isolated-world storage bridge and migration
+- `src/content/storage/storage-bridge.ts` — isolated-world storage bridge
 - `src/content/bridge/page-bridge.ts` — shared content-script transport handler
 - `public/manifest.json` — `storage` permission
 
@@ -20,9 +20,7 @@ The Storage API is a small key-value layer over `chrome.storage.local`. It is th
 shared persistence primitive for Atlas-owned state: watchlists, ChartInk, IPO,
 journal settings, and the journal ledgers.
 
-`chrome.storage.sync` remains readable only for the one-click migration. Once
-the migration marker exists, every caller defaults to local and the sync keys are
-gone.
+Every caller uses local. `chrome.storage.sync` is not read or written.
 
 ## Why a bridge
 
@@ -43,7 +41,7 @@ The two worlds communicate through the shared page bridge (see
 window.atlasStorage
   → atlas:storage:request
   → content script
-  → chrome.storage.local (sync until the migration marker exists)
+  → chrome.storage.local
   → atlas:storage:response
   → caller promise
 
@@ -61,21 +59,10 @@ window.
 ## Contract
 
 ```ts
-get<T>(key: string, options?: { area?: StorageArea }): Promise<T | null>;
-set<T>(key: string, value: T, options?: { area?: StorageArea }): Promise<void>;
-remove(key: string, options?: { area?: StorageArea }): Promise<void>;
-migrate(): Promise<StorageMigrationReport>;
-
-type StorageArea = "sync" | "local";
+get<T>(key: string): Promise<T | null>;
+set<T>(key: string, value: T): Promise<void>;
+remove(key: string): Promise<void>;
 subscribe(listener: (changes: StorageChanges) => void): () => void;
-
-interface StorageMigrationReport {
-  copied: number;
-  verified: number;
-  removed: number;
-  indicators: boolean;
-  skipped: string[];
-}
 
 interface StorageChange {
   oldValue?: unknown;
@@ -85,13 +72,7 @@ interface StorageChange {
 type StorageChanges = Record<string, StorageChange>;
 ```
 
-- The default area is `local` once `atlas.migration.v1.storage` exists in local;
-  before that it is `sync`. The bridge caches the answer and clears the cache
-  when the marker changes, so every tab follows.
-- `area: "local"` targets `chrome.storage.local`: no per-item cap, 10 MB total,
-  raised by the `unlimitedStorage` permission this extension already holds.
-- `area: "sync"` is legacy and used only by the migration and its tests.
-- Values must be structured-cloneable in either area.
+- Values must be structured-cloneable.
 - A missing key resolves to `null`.
 - Storage errors reject the caller's promise with the bridge error message.
 - Requests are matched by a generated id, so concurrent operations do not
@@ -99,28 +80,14 @@ type StorageChanges = Record<string, StorageChange>;
 - Keys are not namespaced automatically. Atlas callers use the `atlas.` prefix,
   for example `atlas.watchlist.v1.<host>.favorites` or `atlas.indicators.v1`.
 
-## One-click migration
-
-`migrate()` is temporary. It copies every key in `chrome.storage.sync` and the
-indicator scripts from `window.localStorage` into local, verifies each copy with a
-deep comparison, writes the marker, and then removes the sync originals. If any
-copy fails verification, it returns the skipped keys and leaves both the marker
-and the sync data untouched.
-
-The temporary **Migration** page in the widget bar calls this once per device.
-The page, `migrate()`, and the sync default are removed after every device has
-moved; the default then becomes unconditionally local.
-
 ## Change subscriptions
 
 `subscribe` returns an unsubscribe function. The listener receives changes from
-both `local` and the legacy `sync` area, including writes from this page, other
-extension contexts, and the service worker.
+`chrome.storage.local`, including writes from this page, other extension
+contexts, and the service worker.
 
 - A newly created key has no `oldValue`.
 - A removed key has no `newValue`.
-- The bridge tags every event with its area; the page callback currently
-  receives the combined changes map.
 - Subscriptions receive changes after registration only; read the current value
   with `get` on mount.
 - The callback receives the whole changes object. Consumers filter for the keys

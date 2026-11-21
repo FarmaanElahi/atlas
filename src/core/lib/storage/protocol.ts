@@ -2,26 +2,7 @@ export const STORAGE_REQUEST = "atlas:storage:request";
 export const STORAGE_RESPONSE = "atlas:storage:response";
 export const STORAGE_CHANGED = "atlas:storage:changed";
 
-export type StorageOperation = "get" | "set" | "remove" | "migrate";
-export type StorageArea = "sync" | "local";
-
-/** Written to local once the one-click move has verified everything. */
-export const STORAGE_MIGRATION_KEY = "atlas.migration.v1.storage";
-
-export interface StorageMigrationReport {
-  copied: number;
-  verified: number;
-  removed: number;
-  indicators: boolean;
-  skipped: string[];
-}
-
-export interface StorageMigrationMarker {
-  version: 1;
-  completedAt: number;
-  copied: number;
-  indicators: boolean;
-}
+export type StorageOperation = "get" | "set" | "remove";
 
 export interface StorageChange {
   oldValue?: unknown;
@@ -32,7 +13,7 @@ export type StorageChanges = Record<string, StorageChange>;
 
 export interface StorageChangedEvent {
   type: typeof STORAGE_CHANGED;
-  area: StorageArea;
+  area: "local";
   changes: StorageChanges;
 }
 
@@ -40,9 +21,7 @@ export interface StorageRequest {
   type: typeof STORAGE_REQUEST;
   id: string;
   op: StorageOperation;
-  /** Absent for the migrate operation. */
-  key?: string;
-  area?: StorageArea;
+  key: string;
   value?: unknown;
 }
 
@@ -69,7 +48,7 @@ export function isStorageRequest(value: unknown): value is StorageRequest {
 
   return (
     value.type === STORAGE_REQUEST &&
-    (value.op === "get" || value.op === "set" || value.op === "remove" || value.op === "migrate")
+    (value.op === "get" || value.op === "set" || value.op === "remove")
   );
 }
 
@@ -81,11 +60,7 @@ export function isStorageChanged(value: unknown): value is StorageChangedEvent {
   return (
     isRecord(value) &&
     value.type === STORAGE_CHANGED &&
-    (value.area === "sync" || value.area === "local") &&
+    value.area === "local" &&
     isRecord(value.changes)
   );
-}
-
-export function isStorageArea(value: unknown): value is StorageArea {
-  return value === "sync" || value === "local";
 }

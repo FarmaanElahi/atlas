@@ -136,17 +136,17 @@ export class StorageExecutionPersistence implements ExecutionPersistence {
 
   private read<T>(select: (record: ExecutionRecord) => T): Promise<T> {
     return this.enqueue(async () => {
-      const raw = await this.storage.get<unknown>(EXECUTION_LEDGER_KEY, { area: "local" });
+      const raw = await this.storage.get<unknown>(EXECUTION_LEDGER_KEY);
       return select(parseRecord(raw));
     });
   }
 
   private mutate(change: (record: ExecutionRecord) => void): Promise<void> {
     return this.enqueue(async () => {
-      const raw = await this.storage.get<unknown>(EXECUTION_LEDGER_KEY, { area: "local" });
+      const raw = await this.storage.get<unknown>(EXECUTION_LEDGER_KEY);
       const record = parseRecord(raw);
       change(record);
-      await this.storage.set(EXECUTION_LEDGER_KEY, record, { area: "local" });
+      await this.storage.set(EXECUTION_LEDGER_KEY, record);
     });
   }
 }

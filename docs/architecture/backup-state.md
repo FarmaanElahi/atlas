@@ -59,9 +59,9 @@ Excluded:
 - Any key not matched by the allowlist, including future keys until this
   document names them.
 
-Every allowlisted key is local. The one-click migration moved the former sync
-keys and the indicator scripts into `chrome.storage.local`, and the sync area is
-empty. The backup reads local only.
+Every allowlisted key is local in `chrome.storage.local`. The one-time move of
+the former sync keys and the indicator scripts is complete, and the sync area is
+no longer read. The backup reads local only.
 
 ## Bundle
 
@@ -186,25 +186,22 @@ Drive.
 
 ## Migration
 
-- **One-click migration, done.** A temporary widget-bar page copies every
-  `chrome.storage.sync` key and the indicator scripts into local, verifies each
-  copy, writes `atlas.migration.v1.storage`, and removes the sync originals. The
-  bridge reads that marker to choose the default area; after it exists, every
-  caller uses local.
-- The migration page, the `migrate()` method, and the sync default are temporary.
-  They are deleted once every device has moved; the default then becomes
-  unconditionally local.
-- Indicators now live in `chrome.storage.local` under `atlas.indicators.v1`; the
-  old `localStorage` value is removed after a verified copy.
-- No manifest `key` yet. The first OAuth client targets today's unpacked
-  extension ID. The store build later gets a fixed key and restores from a
-  Drive backup into the new ID; the backup is the migration path.
+- **One-time move, done and closed.** The former `chrome.storage.sync` keys and
+  the indicator scripts were copied into `chrome.storage.local`, verified, and
+  the sync originals removed. The temporary Migration page, the `migrate()`
+  method, and the marker-based default are deleted; the bridge reads and writes
+  local only.
+- Indicators now live in `chrome.storage.local` under `atlas.indicators.v1`.
+- A fixed manifest `key` gives every build — dev, release, zip, and store — the
+  extension ID `cflpefookecanpclmmgedjkfghjbcplf`. Only the public key is
+  committed; the private key stays outside the repository. The OAuth client must
+  be a Chrome Extension client registered for that ID.
 
 ## Delivery
 
-1. **Storage local** — done: migration page, marker, indicators, and the
-   default-area switch. Delete the page and `migrate()` after verification, then
-   hardcode local as the default.
+1. **Storage local** — done: every key and the indicator scripts are local, and
+   the bridge is local-only. The temporary migration page and `migrate()` were
+   removed after verification.
 2. **Drive client** — done: OAuth in the worker, `appDataFolder`, upload,
    download, delete, and the schema envelope.
 3. **Backup engine** — done: allowlist reader, bundle builder, hourly alarm,
@@ -227,14 +224,14 @@ cache keys in backups, and account email display.
 - **Backup and restore** (chosen) over two-way sync: single client, no merge, no
   conflicts.
 - **All data local** (chosen) over split sync/local areas: one storage path, one
-  backup reader, and no sync quota for the journal. The one-click migration moved
-  the old sync keys once.
+  backup reader, and no sync quota for the journal. The one-time move of the old
+  sync keys is complete, and the app no longer touches sync.
 - **One bundle** (chosen) over one file per key: restore is whole-state.
 - **Newest seven** (chosen): a bounded history that always includes the
   pre-restore copy.
 - **Daily on first wake** (chosen) over a fixed clock time: Chrome being closed
   must not skip a day.
-- **No manifest key now** (chosen): the first client targets the dev ID; the
-  store key comes with the restore path.
+- **Fixed manifest key** (chosen) over per-folder IDs: one OAuth client works for
+  every build, and Drive backups line up with one stable extension ID.
 - **No email scope** (chosen): connected state is enough.
 - **Never auto-restore** (chosen): a fresh profile offers the backup.

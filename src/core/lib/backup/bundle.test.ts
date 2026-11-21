@@ -23,7 +23,6 @@ describe("backup allowlist", () => {
     expect(isBackedUpKey("atlas.earnings.v1.cache")).toBe(false);
     expect(isBackedUpKey("atlas.halal.v1.rows")).toBe(false);
     expect(isBackedUpKey("atlas.backup.v1.state")).toBe(false);
-    expect(isBackedUpKey("atlas.migration.v1.storage")).toBe(false);
   });
 });
 
