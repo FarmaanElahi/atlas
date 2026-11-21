@@ -1,6 +1,6 @@
 # Backup state
 
-Status: **canonical target** — design approved, not implemented.
+Status: **canonical** — implemented in `feat/drive-backup`.
 
 Code follows this document; where they disagree, the document is wrong and must
 be changed in the same commit.
@@ -174,6 +174,11 @@ These are the test names.
 - Disconnect keeps the files; erase deletes them and disconnects.
 - A revoked token shows Reconnect; the previous backup is intact.
 
+Verified against the live Drive on 21 Nov 2026: connect, automatic backup on
+first connect, manual backup, restore with its pre-restore copy, and the daily /
+manual schedule toggle. Pruning past seven and disconnect/erase are covered by
+unit tests but were not exercised against Drive.
+
 ## Migration
 
 - **One-click migration, done.** A temporary widget-bar page copies every
@@ -192,17 +197,19 @@ These are the test names.
 
 ## Delivery
 
-1. **Storage local (done)** — migration page, marker, indicators, and the
+1. **Storage local** — done: migration page, marker, indicators, and the
    default-area switch. Delete the page and `migrate()` after verification, then
    hardcode local as the default.
-2. **Drive client** — OAuth in the worker, `appDataFolder`, upload, download,
-   delete, schema envelope, with a fake `fetch` test suite.
-3. **Backup engine** — allowlist reader, bundle builder, schedule alarm,
-   retention, state key, status.
-4. **Backup page** — bridge, status, Back up now, schedule, list, connect,
-   disconnect, erase.
-5. **Restore** — pre-restore, full replacement, schema refusal, refresh event.
-6. **Acceptance** — the manual Chrome pass above, plus the docs update.
+2. **Drive client** — done: OAuth in the worker, `appDataFolder`, upload,
+   download, delete, and the schema envelope.
+3. **Backup engine** — done: allowlist reader, bundle builder, hourly alarm,
+   retention, state key, and status.
+4. **Backup page** — done: bridge, status, Back up now, schedule, list, connect,
+   disconnect, and erase.
+5. **Restore** — done: pre-restore, full replacement, schema refusal, and the
+   page refresh event.
+6. **Acceptance** — connect, auto/manual backup, restore, and schedule verified
+   in Chrome; the docs are current.
 
 ## Out of scope
 

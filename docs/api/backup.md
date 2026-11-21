@@ -1,6 +1,6 @@
 # Backup API
 
-Status: **internal v1** — design approved, not implemented.
+Status: **internal v1** — implemented in `feat/drive-backup`.
 
 Code:
 

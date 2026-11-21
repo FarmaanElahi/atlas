@@ -18,3 +18,6 @@ export const JOURNAL_ICON =
 
 export const MIGRATION_ICON =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44"><ellipse cx="22" cy="11" rx="10" ry="4" fill="none" stroke="currentColor" stroke-width="2.6"></ellipse><path d="M12 11v18c0 2.2 4.5 4 10 4s10-1.8 10-4V11" fill="none" stroke="currentColor" stroke-width="2.6"></path><path d="M22 18v13m0 0-4-4m4 4 4-4" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>';
+
+export const BACKUP_ICON =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44"><path d="M14 29h16a6 6 0 0 0 .8-11.9A9 9 0 0 0 13 18.5 5 5 0 0 0 14 29Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"></path><path d="M22 26V15m0 0-4 4m4-4 4 4" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>';

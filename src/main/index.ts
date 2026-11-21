@@ -1,5 +1,6 @@
 import { installFindWidgetBarDiscovery } from "@atlas/core/components/widget-bar/find-widget-bar";
 import { WidgetBar } from "@atlas/core/components/widget-bar/widgetbar";
+import { BackupApi } from "@atlas/core/lib/backup/backup";
 import { ChartInkApi } from "@atlas/core/lib/chartink/chartink";
 import { EarningsApi } from "@atlas/core/lib/earnings/earnings";
 import { HalalStockApi } from "@atlas/core/lib/halal/halal";
@@ -26,6 +27,7 @@ window.atlasEarnings = new EarningsApi();
 window.atlasHalalStocks = new HalalStockApi();
 window.atlasIpo = new IpoApi(storageApi);
 window.atlasJournal = new JournalApi(storageApi);
+window.atlasBackup = new BackupApi();
 
 onChartWidget((widget) => {
   window.atlasWatchlist = new WatchList(widget, storageApi);
