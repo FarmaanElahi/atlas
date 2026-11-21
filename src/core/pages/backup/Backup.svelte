@@ -147,10 +147,12 @@
     if (!backup || !pendingImport) return;
 
     const name = importName;
+    // A state proxy cannot cross the page bridge; snapshot before sending.
+    const file = $state.snapshot(pendingImport);
     busy = "load";
     error = null;
     try {
-      await backup.importBundle(pendingImport);
+      await backup.importBundle(file);
       pendingImport = null;
       fileMessage = `Imported ${name}.`;
       window.dispatchEvent(new Event("atlas:backup:restored"));
