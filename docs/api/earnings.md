@@ -130,12 +130,17 @@ script's storage-change relay.
 
 Two NSE endpoints, fetched by the service worker:
 
-- `GET https://www.nseindia.com/api/event-calendar` — filed board meetings from
+- `GET https://www.nseindia.in/api/event-calendar` — filed board meetings from
   yesterday through the next 45 days, filtered to notices whose purpose
   includes `Financial Results`.
-- `GET https://www.nseindia.com/api/corporate-announcements` — corporate
+- `GET https://www.nseindia.in/api/corporate-announcements` — corporate
   filings from the last three days through today, filtered to results
   announcements.
+
+NSE 301s `nseindia.com` to `nseindia.in`, so the worker calls the `.in` host
+directly. Both domains stay in `host_permissions`: an extension fetch that
+redirects to a host outside its permissions loses the CORS exemption, and NSE
+sends two `Access-Control-Allow-Origin` headers, which Chrome rejects.
 
 Rows marked cancelled, postponed, or rescheduled are dropped. A calendar row
 becomes `announced` when a results filing for the same ticker lands within three

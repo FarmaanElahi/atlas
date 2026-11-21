@@ -130,6 +130,21 @@ describe("EarningsService", () => {
     expect(local.set).toHaveBeenCalled();
   });
 
+  it("requests the canonical nseindia.in host", async () => {
+    const service = new EarningsService();
+
+    await service.read({ force: true });
+
+    const urls = fetchMock.mock.calls.map(([url]) => String(url));
+    expect(urls).toContainEqual(
+      expect.stringContaining("https://www.nseindia.in/api/event-calendar"),
+    );
+    expect(urls).toContainEqual(
+      expect.stringContaining("https://www.nseindia.in/api/corporate-announcements"),
+    );
+    expect(urls.every((url) => !url.includes("nseindia.com"))).toBe(true);
+  });
+
   it("throws on a cold-start failure with no cache", async () => {
     fetchMock.mockRejectedValue(new Error("NSE down"));
     const service = new EarningsService();

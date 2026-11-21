@@ -6,8 +6,8 @@
   "minimum_chrome_version": "119",
   "permissions": ["storage", "alarms", "unlimitedStorage", "identity"],
   "host_permissions": [
-    "*://www.nseindia.com/*",
-    "*://nseindia.com/*",
+    "*://*.nseindia.com/*",
+    "*://*.nseindia.in/*",
     "https://chartink.com/*",
     "https://zamzam-capital.com/*",
     "https://excell-final-worker.saif-ace.workers.dev/*",
