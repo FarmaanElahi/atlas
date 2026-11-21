@@ -176,8 +176,13 @@ These are the test names.
 
 Verified against the live Drive on 21 Nov 2026: connect, automatic backup on
 first connect, manual backup, restore with its pre-restore copy, and the daily /
-manual schedule toggle. Pruning past seven and disconnect/erase are covered by
-unit tests but were not exercised against Drive.
+manual schedule toggle. A deeper rollback added a temporary manual trade (buy 10
+at 100, sell 10 at 110), took the ledger from 35 to 36 trades, then restored the
+pre-test bundle: the count returned to 35, the temporary trade disappeared, and
+the imported PARACABLES entry (`Buy 4,000` at 62.55) and exit (`Sell 4,000` at
+62.21) stayed byte-identical in the expanded table. Pruning past seven and
+disconnect/erase are covered by unit tests but were not exercised against
+Drive.
 
 ## Migration
 
