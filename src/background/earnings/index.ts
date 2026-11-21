@@ -20,9 +20,12 @@ const FETCH_TIMEOUT_MS = 20_000;
 const WARM_UP_TIMEOUT_MS = 10_000;
 const ANNOUNCEMENT_LOOKBACK_DAYS = 3;
 
-const NSE_CALENDAR_URL = "https://www.nseindia.com/api/event-calendar";
-const NSE_ANNOUNCEMENTS_URL = "https://www.nseindia.com/api/corporate-announcements";
-const NSE_HOME_URL = "https://www.nseindia.com/";
+// NSE serves these endpoints from nseindia.in and 301s the .com host. Fetching
+// the canonical host avoids a redirect to a host the manifest does not cover,
+// which would drop the extension's CORS exemption.
+const NSE_CALENDAR_URL = "https://www.nseindia.in/api/event-calendar";
+const NSE_ANNOUNCEMENTS_URL = "https://www.nseindia.in/api/corporate-announcements";
+const NSE_HOME_URL = "https://www.nseindia.in/";
 
 function toNseParamDate(dateKey: string): string {
   const [year, month, day] = dateKey.split("-");
