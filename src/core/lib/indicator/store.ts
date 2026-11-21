@@ -18,21 +18,19 @@ export interface IndicatorStore {
 export const INDICATOR_STORAGE_KEY = "atlas.indicators.v1";
 
 /**
- * Interim store. The API is async so it can move to the shared Storage API
- * without changing callers; do not depend on synchronous reads.
+ * Indicator scripts live in `chrome.storage.local` with the rest of the data.
+ * The API is async; callers never read storage synchronously.
  */
-export class LocalIndicatorStore implements IndicatorStore {
-  async getAll(): Promise<IndicatorScript[]> {
-    const raw = window.localStorage.getItem(INDICATOR_STORAGE_KEY);
-    if (!raw) return [];
+export class StorageIndicatorStore implements IndicatorStore {
+  private storage(): NonNullable<Window["atlasStorage"]> {
+    const storage = window.atlasStorage;
+    if (!storage) throw new Error("Storage is not available.");
+    return storage;
+  }
 
-    try {
-      const parsed = JSON.parse(raw) as IndicatorScript[];
-      return Array.isArray(parsed) ? parsed : [];
-    } catch (error) {
-      console.warn("[atlas:indicators] Could not read scripts:", error);
-      return [];
-    }
+  async getAll(): Promise<IndicatorScript[]> {
+    const value = await this.storage().get<unknown>(INDICATOR_STORAGE_KEY, { area: "local" });
+    return Array.isArray(value) ? (value as IndicatorScript[]) : [];
   }
 
   async save(script: IndicatorScript): Promise<void> {
@@ -41,14 +39,14 @@ export class LocalIndicatorStore implements IndicatorStore {
       ? scripts.map((item) => (item.id === script.id ? script : item))
       : [...scripts, script];
 
-    window.localStorage.setItem(INDICATOR_STORAGE_KEY, JSON.stringify(next));
+    await this.storage().set(INDICATOR_STORAGE_KEY, next, { area: "local" });
   }
 
   async delete(id: string): Promise<void> {
     const scripts = await this.getAll();
     const next = scripts.filter((script) => script.id !== id);
-    window.localStorage.setItem(INDICATOR_STORAGE_KEY, JSON.stringify(next));
+    await this.storage().set(INDICATOR_STORAGE_KEY, next, { area: "local" });
   }
 }
 
-export const indicatorStore = new LocalIndicatorStore();
+export const indicatorStore = new StorageIndicatorStore();

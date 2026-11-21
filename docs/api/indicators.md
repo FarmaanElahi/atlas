@@ -58,13 +58,12 @@ interface IndicatorStore {
 }
 ```
 
-The store API is asynchronous even though the interim adapter is `localStorage`. The shared
-[Storage API](storage.md) now provides the `chrome.storage.sync` backend; the indicator store still
-needs to migrate to it without changing the editor or injector.
+The store API is asynchronous. Scripts live in `chrome.storage.local` through the shared
+[Storage API](storage.md), so the service worker can back them up with the rest of the data.
 
-The interim adapter stores one JSON array under `atlas.indicators.v1`. A corrupt or unreadable store
-returns an empty list and logs; the chart still starts with the host's indicators. There is no
-compile-result store.
+The store holds one JSON array under `atlas.indicators.v1`. A corrupt or unreadable store returns an
+empty list and logs; the chart still starts with the host's indicators. There is no compile-result
+store.
 
 ### Study factory
 
@@ -334,9 +333,9 @@ shared stylesheet is injected into the chart iframe.
   compiling it in the chart. A separate checker would duplicate the contract and still miss runtime
   behavior. Broken scripts save, are skipped, and log to the console; the chart is the source of
   truth.
-- **Interim asynchronous store.** The shared Storage API now exists, but indicator persistence has
-  not migrated yet. The async interface matches that adapter; the `localStorage` adapter is
-  replaceable without touching the editor or injector.
+- **Local asynchronous store.** Indicator persistence uses the shared Storage API over
+  `chrome.storage.local`; the async interface keeps the editor and injector independent of the
+  transport.
 - **Fresh template per New.** Each New generates a new UUID, study ID, unique default name, and
   template, so two new scripts cannot share a default identity or stale editor text.
 - **Failed studies are left alone.** Removing a study from a live chart is a host-internal operation

@@ -168,8 +168,8 @@ Consequences:
 
 ## Storage
 
-`chrome.storage.local`, through the existing Storage API. No IndexedDB, no
-service worker, no bridge.
+`chrome.storage.local`, through the existing Storage API and its page bridge.
+No IndexedDB and no service worker in the write path.
 
 | Key                           | Holds                                  |
 | ----------------------------- | -------------------------------------- |
@@ -182,6 +182,10 @@ operations through one queue so a read-modify-write cannot interleave.
 
 Both records carry `version`. A shape change bumps it and migrates on read, not
 by rewriting the page while it runs.
+
+Page settings (`atlas.journal.v1.settings`) are a separate key in
+`chrome.storage.local`, not in either ledger. They are preferences, not journal
+state.
 
 ## State ownership
 

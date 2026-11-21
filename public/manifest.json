@@ -4,14 +4,16 @@
   "version": "0.1.0",
   "description": "Chart-side toolkit for broker TradingView charts.",
   "minimum_chrome_version": "119",
-  "permissions": ["storage", "alarms", "unlimitedStorage"],
+  "permissions": ["storage", "alarms", "unlimitedStorage", "identity"],
   "host_permissions": [
     "*://www.nseindia.com/*",
     "*://nseindia.com/*",
     "https://chartink.com/*",
     "https://zamzam-capital.com/*",
     "https://excell-final-worker.saif-ace.workers.dev/*",
-    "https://scanner.tradingview.com/*"
+    "https://scanner.tradingview.com/*",
+    "https://www.googleapis.com/*",
+    "https://oauth2.googleapis.com/*"
   ],
   "background": {
     "service_worker": "background.js"
@@ -28,5 +30,9 @@
       "run_at": "document_start",
       "world": "MAIN"
     }
-  ]
+  ],
+  "oauth2": {
+    "client_id": "847270465058-3fv9c288cgo8p8ho33hgkpvhngk9ucfl.apps.googleusercontent.com",
+    "scopes": ["https://www.googleapis.com/auth/drive.appdata"]
+  }
 }

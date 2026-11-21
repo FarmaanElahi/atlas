@@ -296,9 +296,13 @@
     };
     document.addEventListener("pointerdown", onPointerDown);
 
+    const onRestored = () => void refresh();
+    window.addEventListener("atlas:backup:restored", onRestored);
+
     return () => {
       observer?.disconnect();
       document.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("atlas:backup:restored", onRestored);
       clearChartMarkers();
     };
   });

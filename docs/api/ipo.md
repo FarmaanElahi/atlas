@@ -73,7 +73,7 @@ class IpoApi {
 ```
 
 The range defaults to 7 days and is stored in
-`chrome.storage.sync` under `atlas.ipo.v1.range`. The page fetches immediately
+`chrome.storage.local` under `atlas.ipo.v1.range`. The page fetches immediately
 after the saved range loads. Changing the range persists it and refreshes the
 table.
 

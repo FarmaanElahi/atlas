@@ -4420,3 +4420,238 @@
 .atlas-journal__leg.is-focusable:hover {
   background: var(--atlas-hover);
 }
+
+.atlas-migration__title {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.atlas-migration__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 10px;
+  overflow: auto;
+  padding: 12px;
+}
+
+.atlas-migration__note {
+  margin: 0;
+  color: var(--atlas-muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.atlas-migration__note code {
+  font-size: 10.5px;
+}
+
+.atlas-migration__done {
+  padding: 8px;
+  border: 1px solid var(--atlas-border);
+  border-radius: 4px;
+  font-size: 11px;
+}
+
+.atlas-migration__button {
+  height: 30px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--atlas-accent);
+  color: #fff;
+  font: 600 12px var(--atlas-font);
+  cursor: pointer;
+}
+
+.atlas-migration__button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.atlas-migration__error {
+  color: var(--atlas-down);
+  font-size: 11px;
+}
+
+.atlas-migration__report {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid var(--atlas-border);
+  border-radius: 4px;
+  font-size: 11px;
+}
+
+.atlas-migration__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.atlas-migration__row--warn {
+  color: var(--atlas-down);
+}
+
+.atlas-backup__title {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.atlas-backup__body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 10px;
+  overflow: auto;
+  padding: 12px;
+}
+
+.atlas-backup__note {
+  margin: 0;
+  color: var(--atlas-muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.atlas-backup__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+}
+
+.atlas-backup__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.atlas-backup__actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.atlas-backup__button {
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--atlas-accent);
+  color: #fff;
+  font: 600 12px var(--atlas-font);
+  cursor: pointer;
+}
+
+.atlas-backup__button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.atlas-backup__button--danger {
+  background: var(--atlas-down);
+}
+
+.atlas-backup__link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--atlas-accent);
+  font: 500 11px var(--atlas-font);
+  cursor: pointer;
+}
+
+.atlas-backup__link:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.atlas-backup__link--danger {
+  align-self: flex-start;
+  color: var(--atlas-down);
+}
+
+.atlas-backup__schedule {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+}
+
+.atlas-backup__chip {
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--atlas-border);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--atlas-muted);
+  font: 500 10.5px var(--atlas-font);
+  cursor: pointer;
+}
+
+.atlas-backup__chip.is-active {
+  border-color: var(--atlas-accent);
+  color: var(--atlas-accent);
+}
+
+.atlas-backup__section {
+  margin-top: 6px;
+  color: var(--atlas-muted);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.atlas-backup__list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.atlas-backup__entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--atlas-border);
+  border-radius: 4px;
+  font-size: 11px;
+}
+
+.atlas-backup__entry-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.atlas-backup__meta {
+  color: var(--atlas-muted);
+  font-size: 10px;
+}
+
+.atlas-backup__confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--atlas-border);
+  border-radius: 4px;
+  font-size: 11px;
+}
+
+.atlas-backup__confirm-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.atlas-backup__error {
+  color: var(--atlas-down);
+  font-size: 11px;
+}

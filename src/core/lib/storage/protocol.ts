@@ -2,8 +2,26 @@ export const STORAGE_REQUEST = "atlas:storage:request";
 export const STORAGE_RESPONSE = "atlas:storage:response";
 export const STORAGE_CHANGED = "atlas:storage:changed";
 
-export type StorageOperation = "get" | "set" | "remove";
+export type StorageOperation = "get" | "set" | "remove" | "migrate";
 export type StorageArea = "sync" | "local";
+
+/** Written to local once the one-click move has verified everything. */
+export const STORAGE_MIGRATION_KEY = "atlas.migration.v1.storage";
+
+export interface StorageMigrationReport {
+  copied: number;
+  verified: number;
+  removed: number;
+  indicators: boolean;
+  skipped: string[];
+}
+
+export interface StorageMigrationMarker {
+  version: 1;
+  completedAt: number;
+  copied: number;
+  indicators: boolean;
+}
 
 export interface StorageChange {
   oldValue?: unknown;
@@ -22,7 +40,8 @@ export interface StorageRequest {
   type: typeof STORAGE_REQUEST;
   id: string;
   op: StorageOperation;
-  key: string;
+  /** Absent for the migrate operation. */
+  key?: string;
   area?: StorageArea;
   value?: unknown;
 }
@@ -50,7 +69,7 @@ export function isStorageRequest(value: unknown): value is StorageRequest {
 
   return (
     value.type === STORAGE_REQUEST &&
-    (value.op === "get" || value.op === "set" || value.op === "remove")
+    (value.op === "get" || value.op === "set" || value.op === "remove" || value.op === "migrate")
   );
 }
 

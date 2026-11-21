@@ -1,3 +1,4 @@
+import { installBackup } from "./backup";
 import { installChartInk } from "./chartink";
 import { installEarnings } from "./earnings";
 import { installHalal } from "./halal";
@@ -9,3 +10,4 @@ installEarnings();
 installChartInk();
 installHalal();
 installIpo();
+installBackup();
