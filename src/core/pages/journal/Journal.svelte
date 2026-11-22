@@ -2,7 +2,7 @@
   import { onDestroy, onMount } from "svelte";
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
   import type { Trade, TradePage, TradeSummary } from "@atlas/core/lib/journal/trade";
-  import { markToMarket } from "@atlas/core/lib/journal/trade";
+  import { isTradeInPeriod, markToMarket } from "@atlas/core/lib/journal/trade";
   import type { ChartApi } from "@atlas/types/chart";
   import type { BrokerAccount, MatchingPolicy } from "@atlas/core/lib/journal/types";
   import type { CapitalSummary } from "@atlas/core/lib/journal/performance";
@@ -115,8 +115,9 @@
 
   let visibleTrades = $derived.by(() => {
     const start = periodStart(settings.period);
-    if (start === null) return page.trades;
-    return page.trades.filter((summary) => summary.openedAt >= start);
+    return start === null
+      ? page.trades
+      : page.trades.filter((summary) => isTradeInPeriod(summary, start));
   });
 
   let openPositions = $derived(page.trades.filter((summary) => summary.status === "open").length);

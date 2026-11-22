@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CapitalEntry } from "./capital";
 import { summarizeCapital } from "./performance";
 import {
+  isTradeInPeriod,
   markToMarket,
   summarizeTrade,
   totalsOf,
@@ -171,6 +172,14 @@ describe("trade calculations", () => {
     expect(totals.avgWin).toBe(6_960);
     expect(totals.avgLoss).toBe(-100);
     expect(totals.totalR).toBe(3.72);
+  });
+
+  it("assigns a trade to the period it closed in, or opened in while open", () => {
+    expect(isTradeInPeriod(longClosed, START + 3 * DAY)).toBe(true);
+    expect(isTradeInPeriod(longClosed, START + 5 * DAY)).toBe(false);
+    expect(isTradeInPeriod(shortOpen, START + 4 * DAY)).toBe(true);
+    expect(isTradeInPeriod(shortOpen, START + 6 * DAY)).toBe(false);
+    expect(isTradeInPeriod(shortOpen, null)).toBe(true);
   });
 
   it("marks the open quantity in both directions", () => {

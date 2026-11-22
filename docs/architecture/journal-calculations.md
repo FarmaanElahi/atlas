@@ -131,6 +131,9 @@ unit base at 100.
 | `ytd`  | January 1 UTC  | `settings.test.ts` |
 | `all`  | no start       | `settings.test.ts` |
 
+`isTradeInPeriod` assigns a closed trade to the period it closed in and an open
+trade to the period it opened in; tested in `calculations.test.ts`.
+
 ### Display formatting — `src/core/pages/journal/format.ts`
 
 Money, signed money, price, percent, duration, timestamp, clock, tone, and the

@@ -233,6 +233,12 @@ export function summarizeTrades(trades: readonly Trade[]): TradeTotals {
   return totalsOf(trades.map((trade) => summarizeTrade(trade)));
 }
 
+/** Closed trades belong to the period they closed in; open trades by opening. */
+export function isTradeInPeriod(summary: TradeSummary, since: number | null): boolean {
+  if (since === null) return true;
+  return (summary.closedAt ?? summary.openedAt) >= since;
+}
+
 /** Mark-to-market P&L for the open quantity at one price. */
 export function markToMarket(summary: TradeSummary, price: number): number | null {
   if (summary.openQuantity <= EPSILON || !Number.isFinite(price)) return null;

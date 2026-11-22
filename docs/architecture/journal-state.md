@@ -340,7 +340,8 @@ never silently reassigned, and new entries require a journal account.
 - Manual trades stored and editable, never merged or split.
 - Overrides for merge and split, persisted and keyed by execution ids.
 - Realised and unrealised totals, with live marks from the host quote feed.
-- Period filtering over openedAt, persisted with the page settings.
+- Period filtering uses `closedAt` for closed trades and `openedAt` for open
+  trades, persisted with the page settings.
 - Column selection in the overflow, one preference shared by every journal and
   saved with the page settings. With no explicit choice, the panel width decides.
 - Selection mode in the overflow, off by default.
