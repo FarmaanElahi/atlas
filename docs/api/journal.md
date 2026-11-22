@@ -588,11 +588,12 @@ One page in the host widget bar, titled **Journal**, with two tabs.
 - **Executions** — journal accounts, their fills, import history, and account
   removal.
 
-The period strip includes presets (1W, 1M, 3M, 6M, 1Y, YTD, All) plus an
-always-visible From/To range selector. The selector uses IST date-time inputs;
-applying one filters both the table and the performance strip to that inclusive
-range. The period ends at the selected To time, not at today, when the range is
-in the past.
+The period strip holds the presets (1W, 1M, 3M, 6M, 1Y, YTD, All), with a
+range control on the right. The control opens From/To IST date-time inputs and
+stays collapsed otherwise. Applying a range filters both the table and the
+performance strip to that inclusive range, and the control then reads
+**Custom**. Custom is never listed with the presets. The period ends at the
+selected To time, not at today, when the range is in the past.
 
 The performance strip uses the terminal metric format for the selected period:
 

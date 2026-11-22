@@ -75,6 +75,7 @@
   let chartNote = $state<string | null>(null);
   let executionOpen = $state(false);
   let columnsOpen = $state(false);
+  let customOpen = $state(false);
   let customFromDraft = $state("");
   let customToDraft = $state("");
   let customError = $state<string | null>(null);
@@ -152,29 +153,39 @@
     return value.length === 10 ? `${value}T${endOfDay ? "23:59" : "00:00"}` : value;
   }
 
-  function syncRangeDrafts(period: JournalPeriod): void {
-    if (period === "custom") {
-      customFromDraft = inputValue(settings.customFrom, false);
-      customToDraft = inputValue(settings.customTo, true);
-      return;
-    }
-    if (period === "all") {
-      customFromDraft = "";
-      customToDraft = "";
-      return;
-    }
-
-    const range = periodRange(period, "", "", Date.now());
-    customFromDraft = toIstInputValue(range.since ?? Date.now());
-    customToDraft = toIstInputValue(range.until);
-  }
-
   function setPeriod(period: JournalPeriod): void {
     settings = { ...settings, period };
+    customOpen = false;
     customError = null;
-    syncRangeDrafts(period);
     void persist();
     void refreshPerformance();
+  }
+
+  function openCustom(): void {
+    customError = null;
+    if (customOpen) {
+      customOpen = false;
+      return;
+    }
+
+    if (settings.period === "custom") {
+      customFromDraft = inputValue(settings.customFrom, false);
+      customToDraft = inputValue(settings.customTo, true);
+    } else {
+      const range =
+        settings.period === "all"
+          ? periodRange("custom", "", "", Date.now())
+          : periodRange(settings.period, "", "", Date.now());
+      customFromDraft = toIstInputValue(range.since ?? Date.now());
+      customToDraft = toIstInputValue(range.until);
+    }
+    customOpen = true;
+  }
+
+  function customRangeLabel(): string {
+    const from = settings.customFrom.replace("T", " ");
+    const to = settings.customTo.replace("T", " ");
+    return `${from} – ${to}`;
   }
 
   function applyRange(): void {
@@ -193,6 +204,7 @@
       customFrom: customFromDraft,
       customTo: customToDraft,
     };
+    customOpen = false;
     customError = null;
     void persist();
     void refreshPerformance();
@@ -375,7 +387,6 @@
       try {
         const stored = await storageApi()?.get<unknown>(JOURNAL_SETTINGS_KEY);
         settings = parseSettings(stored);
-        syncRangeDrafts(settings.period);
         await refresh();
       } catch (cause) {
         status = "error";
@@ -839,60 +850,95 @@
   {:else if status === "loading"}
     <div class="atlas-watchlist__state">Loading journal…</div>
   {:else if settings.tab === "trades"}
-    <div class="atlas-journal__periods" role="tablist" aria-label="Period">
-      {#each PERIODS as item (item.key)}
-        <button
-          class="atlas-journal__period"
-          class:is-active={settings.period === item.key}
-          type="button"
-          role="tab"
-          aria-selected={settings.period === item.key}
-          onclick={() => setPeriod(item.key)}
-        >
-          {item.label}
-        </button>
-      {/each}
+    <div class="atlas-journal__periodbar">
+      <div class="atlas-journal__periods" role="tablist" aria-label="Period">
+        {#each PERIODS as item (item.key)}
+          <button
+            class="atlas-journal__period"
+            class:is-active={settings.period === item.key}
+            type="button"
+            role="tab"
+            aria-selected={settings.period === item.key}
+            onclick={() => setPeriod(item.key)}
+          >
+            {item.label}
+          </button>
+        {/each}
+      </div>
+
+      <!-- A range is not a preset: it appears as "Custom" only once applied. -->
+      <button
+        class="atlas-journal__range"
+        class:is-active={settings.period === "custom"}
+        type="button"
+        aria-expanded={customOpen}
+        title={settings.period === "custom"
+          ? `Custom range ${customRangeLabel()}`
+          : "Select a custom time range"}
+        onclick={openCustom}
+      >
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <rect
+            x="2"
+            y="3.5"
+            width="12"
+            height="10.5"
+            rx="1.5"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.2"
+          ></rect>
+          <path
+            d="M2 6.75h12M5.5 2.25v2.5M10.5 2.25v2.5"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.2"
+            stroke-linecap="round"
+          ></path>
+        </svg>
+        <span>{settings.period === "custom" ? "Custom" : "Range"}</span>
+      </button>
     </div>
 
-    <div
-      class="atlas-journal__custom-range"
-      class:is-active={settings.period === "custom"}
-      role="group"
-      aria-label="Custom date range"
-    >
-      <label>
-        <span>From</span>
-        <input
-          class="atlas-journal__input"
-          type="datetime-local"
-          bind:value={customFromDraft}
-          max={customToDraft || today}
-        />
-      </label>
-      <label>
-        <span>To</span>
-        <input
-          class="atlas-journal__input"
-          type="datetime-local"
-          bind:value={customToDraft}
-          min={customFromDraft}
-          max={today}
-        />
-      </label>
-      <div class="atlas-journal__custom-actions">
-        {#if settings.period === "custom"}
-          <button class="atlas-journal__link" type="button" onclick={() => setPeriod("all")}>
-            Clear
+    {#if customOpen}
+      <div class="atlas-journal__custom-range" role="group" aria-label="Custom time range">
+        <label>
+          <span>From</span>
+          <input
+            class="atlas-journal__input"
+            type="datetime-local"
+            bind:value={customFromDraft}
+            max={customToDraft || today}
+          />
+        </label>
+        <label>
+          <span>To</span>
+          <input
+            class="atlas-journal__input"
+            type="datetime-local"
+            bind:value={customToDraft}
+            min={customFromDraft}
+            max={today}
+          />
+        </label>
+        <div class="atlas-journal__custom-actions">
+          {#if settings.period === "custom"}
+            <button class="atlas-journal__link" type="button" onclick={() => setPeriod("all")}>
+              Clear
+            </button>
+          {/if}
+          <button class="atlas-journal__link" type="button" onclick={() => (customOpen = false)}>
+            Cancel
           </button>
+          <button class="atlas-journal__primary" type="button" onclick={applyRange}>
+            Apply range
+          </button>
+        </div>
+        {#if customError}
+          <p class="atlas-journal__dialog-error" role="alert">{customError}</p>
         {/if}
-        <button class="atlas-journal__primary" type="button" onclick={applyRange}>
-          Apply range
-        </button>
       </div>
-      {#if customError}
-        <p class="atlas-journal__dialog-error" role="alert">{customError}</p>
-      {/if}
-    </div>
+    {/if}
 
     <div class="atlas-journal__performance">
       {#if capitalSummary?.hasCapital}

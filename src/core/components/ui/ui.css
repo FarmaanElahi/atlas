@@ -4446,12 +4446,21 @@
   cursor: pointer;
 }
 
-.atlas-journal__periods {
+.atlas-journal__periodbar {
   display: flex;
   flex: 0 0 auto;
+  align-items: stretch;
+  gap: 4px;
+  padding-right: 4px;
+  border-bottom: 1px solid var(--atlas-border);
+}
+
+.atlas-journal__periods {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
   gap: 2px;
   padding: 0 8px;
-  border-bottom: 1px solid var(--atlas-border);
   overflow-x: auto;
 }
 
@@ -4469,6 +4478,36 @@
 .atlas-journal__period.is-active {
   border-bottom-color: var(--atlas-fg);
   color: var(--atlas-fg);
+}
+
+.atlas-journal__range {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  padding: 0 6px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--atlas-muted);
+  font-size: 10.5px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.atlas-journal__range:hover {
+  color: var(--atlas-fg);
+}
+
+.atlas-journal__range.is-active {
+  border-bottom-color: var(--atlas-accent);
+  color: var(--atlas-accent);
+}
+
+.atlas-journal__range svg {
+  width: 12px;
+  height: 12px;
 }
 
 .atlas-journal__notice {
@@ -5096,11 +5135,6 @@ button.atlas-journal__stat:hover {
 }
 
 /* Custom journal period. */
-.atlas-journal__custom-range.is-active {
-  border-bottom-color: color-mix(in srgb, var(--atlas-accent) 55%, var(--atlas-border));
-  background: color-mix(in srgb, var(--atlas-accent) 5%, var(--atlas-panel));
-}
-
 .atlas-journal__custom-range {
   display: flex;
   flex-wrap: wrap;

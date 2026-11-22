@@ -343,7 +343,8 @@ never silently reassigned, and new entries require a journal account.
 - Period filtering uses `closedAt` for closed trades and `openedAt` for open
   trades, persisted with the page settings. Presets are rolling from now; a
   custom range uses inclusive IST From/To date-times and ends exactly at To
-  (date-only To means 23:59).
+  (date-only To means 23:59). A custom range is not a preset: the range control
+  sits on the right, opens on demand, and reads **Custom** once applied.
 - Column selection in the overflow, one preference shared by every journal and
   saved with the page settings. With no explicit choice, the panel width decides.
 - Selection mode in the overflow, off by default.

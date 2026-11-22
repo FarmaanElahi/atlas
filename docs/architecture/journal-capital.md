@@ -155,8 +155,9 @@ XIRR   = the r where NPV(r) = 0
 
 ### Periods
 
-The Journal period selector (`1W`, `1M`, `3M`, `6M`, `1Y`, `YTD`, `All`) and an
-always-visible From/To time range drive the performance strip.
+The Journal period selector (`1W`, `1M`, `3M`, `6M`, `1Y`, `YTD`, `All`) drives
+the performance strip. A collapsed range control on the right opens From/To
+IST date-time inputs and marks itself **Custom** once a range is applied.
 
 - Period return uses the last NAV snapshot at or before the period start, and
   the last snapshot at or before the period end. A preset ends at now; a custom
