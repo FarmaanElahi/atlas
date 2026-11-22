@@ -1,5 +1,6 @@
 import { summarizeTrade, totalsOf } from "./trade";
 import type { TradeOverrideRecord } from "./projection";
+import type { CapitalEntry, CapitalInput } from "./capital";
 import type {
   Trade,
   TradeInput,
@@ -27,6 +28,10 @@ export interface LedgerPersistence {
   listOverrides(journalId: string): Promise<TradeOverrideRecord[]>;
   putOverride(override: TradeOverrideRecord): Promise<void>;
   deleteOverride(id: string): Promise<void>;
+
+  listCapital(journalId: string): Promise<CapitalEntry[]>;
+  putCapital(entry: CapitalEntry): Promise<void>;
+  deleteCapital(id: string): Promise<void>;
 }
 
 export interface LedgerState {
@@ -165,6 +170,58 @@ export class LedgerStore {
 
   async deleteOverride(id: string): Promise<void> {
     await this.persistence.deleteOverride(id);
+  }
+
+  async listCapital(): Promise<CapitalEntry[]> {
+    const { journal } = await this.ensureJournal();
+    return this.persistence.listCapital(journal.id);
+  }
+
+  /**
+   * Records one capital event. The starting balance must be the first event:
+   * a second one would silently reset NAV and erase the return history.
+   */
+  async addCapital(input: CapitalInput): Promise<CapitalEntry> {
+    const { journal } = await this.ensureJournal();
+    const eventType = input.eventType;
+
+    if (!Number.isFinite(input.amount)) throw new Error("Enter a valid amount.");
+    if (!Number.isFinite(input.at)) throw new Error("Enter a valid date.");
+
+    if (eventType === "carried_forward_pnl") {
+      if (input.amount === 0) throw new Error("Carried-forward P&L cannot be zero.");
+    } else if (input.amount <= 0) {
+      throw new Error("Enter an amount greater than zero.");
+    }
+
+    const existing = await this.persistence.listCapital(journal.id);
+    const initial = existing.find((entry) => entry.eventType === "initial_balance");
+
+    if (eventType === "initial_balance" && existing.length > 0) {
+      throw new Error("Starting capital is already recorded. Delete it first to replace it.");
+    }
+    if (eventType !== "initial_balance" && initial && input.at < initial.at) {
+      throw new Error("That date is before the starting balance.");
+    }
+
+    const at = Math.round(input.at);
+    const entry: CapitalEntry = {
+      id: nextId("capital", at),
+      journalId: journal.id,
+      accountId: input.accountId ?? null,
+      eventType,
+      amount: eventType === "carried_forward_pnl" ? input.amount : Math.abs(input.amount),
+      at,
+      notes: input.notes.trim(),
+      createdAt: this.now(),
+    };
+
+    await this.persistence.putCapital(entry);
+    return entry;
+  }
+
+  async deleteCapital(id: string): Promise<void> {
+    await this.persistence.deleteCapital(id);
   }
 
   async listManualTrades(): Promise<Trade[]> {

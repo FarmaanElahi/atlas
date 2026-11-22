@@ -3,18 +3,21 @@
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
   import type { Trade, TradePage, TradeSummary } from "@atlas/core/lib/journal/trade";
   import type { ChartApi } from "@atlas/types/chart";
-  import type { MatchingPolicy } from "@atlas/core/lib/journal/types";
+  import type { BrokerAccount, MatchingPolicy } from "@atlas/core/lib/journal/types";
+  import type { CapitalSummary } from "@atlas/core/lib/journal/performance";
   import { JOURNAL_SETTINGS_KEY } from "@atlas/core/lib/journal/protocol";
   import {
     clearChartMarkers,
     focusFillOnChart,
     focusTradeOnChart,
   } from "@atlas/core/lib/journal/chart-focus";
+  import CapitalDialog from "./CapitalDialog.svelte";
   import ImportDialog from "./ImportDialog.svelte";
   import JournalExecutions from "./JournalExecutions.svelte";
   import JournalCreateDialog from "./JournalCreateDialog.svelte";
   import JournalTrades from "./JournalTrades.svelte";
   import TradeEditor from "./TradeEditor.svelte";
+  import { formatMoney, formatSignedMoney, formatSignedPercent, toneOf } from "./format";
   import {
     JOURNAL_COLUMNS,
     columnsFor,
@@ -43,7 +46,10 @@
   let createOpen = $state(false);
   let overflowOpen = $state(false);
   let overflowMenu = $state<HTMLDivElement>();
-  let accounts = $state<{ id: string; accountId: string }[]>([]);
+  let accounts = $state<BrokerAccount[]>([]);
+  let capitalSummary = $state<CapitalSummary | null>(null);
+  let capitalOpen = $state(false);
+  let performanceSequence = 0;
   let settings = $state<JournalSettings>({ ...DEFAULT_SETTINGS });
   let page = $state<TradePage>({
     trades: [],
@@ -144,9 +150,32 @@
   function setPeriod(period: JournalPeriod): void {
     settings = { ...settings, period };
     void persist();
+    void refreshPerformance();
+  }
+
+  function openCapital(): void {
+    overflowOpen = false;
+    capitalOpen = true;
   }
 
   const journalApi = () => window.atlasJournal;
+
+  async function refreshPerformance(): Promise<void> {
+    const api = journalApi();
+    if (!api) return;
+
+    const sequence = ++performanceSequence;
+    try {
+      const summary = await api.performance({
+        since: periodStart(settings.period),
+        now: Date.now(),
+      });
+      if (sequence === performanceSequence) capitalSummary = summary;
+    } catch (cause) {
+      // The trade table is still usable if performance cannot be computed.
+      console.warn("[atlas:journal] Could not load capital performance", cause);
+    }
+  }
 
   async function chartTarget(
     trade: Trade,
@@ -199,6 +228,8 @@
   const prices = new SvelteMap<string, number>();
   const quotes = new SvelteMap<string, () => void>();
   const resolving = new SvelteSet<string>();
+  // A symbol the host cannot resolve must not be retried by the effect loop.
+  const unavailable = new SvelteSet<string>();
 
   function priceKey(symbol: { exchange: string; tradingSymbol: string }): string {
     return `${symbol.exchange}:${symbol.tradingSymbol}`;
@@ -210,7 +241,7 @@
     );
 
     for (const key of wanted) {
-      if (quotes.has(key) || resolving.has(key)) continue;
+      if (quotes.has(key) || resolving.has(key) || unavailable.has(key)) continue;
       resolving.add(key);
       void subscribeQuote(key);
     }
@@ -229,13 +260,14 @@
 
     if (!platform || !feed || !summary) {
       resolving.delete(key);
+      unavailable.add(key);
       return;
     }
 
     try {
       const resolved = await platform.resolve(summary.trade.symbol);
       if (!resolved) {
-        resolving.delete(key);
+        unavailable.add(key);
         return;
       }
 
@@ -245,7 +277,8 @@
       });
       quotes.set(key, off);
     } catch {
-      // A symbol the host cannot quote simply stays unmarked.
+      // A symbol the host cannot quote stays unmarked, and is not retried.
+      unavailable.add(key);
     } finally {
       resolving.delete(key);
     }
@@ -318,11 +351,9 @@
       activeJournalId = state.journal.id;
       policy = state.journal.policy;
       journals = state.journals.map((journal) => ({ id: journal.id, name: journal.name }));
-      accounts = state.accounts.map((account) => ({
-        id: account.id,
-        accountId: account.accountId,
-      }));
+      accounts = state.accounts;
       page = await api.listTrades(toTradeQuery($state.snapshot(settings)));
+      await refreshPerformance();
       status = "ready";
       error = null;
     } catch (cause) {
@@ -453,6 +484,32 @@
       <button
         class="atlas-watchlist__header-action"
         type="button"
+        title="Capital ledger"
+        aria-label="Capital ledger"
+        onclick={openCapital}
+      >
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path
+            d="M2.5 4.5h9a2 2 0 0 1 2 2v5a1 1 0 0 1-1 1h-9a2 2 0 0 1-2-2v-7a1 1 0 0 1 1-1h8"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          ></path>
+          <path
+            d="M9.5 8.25h4v2.5h-4a1.25 1.25 0 0 1 0-2.5Z"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.2"
+            stroke-linejoin="round"
+          ></path>
+        </svg>
+      </button>
+
+      <button
+        class="atlas-watchlist__header-action"
+        type="button"
         title="New trade"
         aria-label="New trade"
         onclick={openNew}
@@ -506,6 +563,14 @@
               }}
             >
               New journal
+            </button>
+            <button
+              class="atlas-watchlist__menu-item atlas-watchlist__overflow-item"
+              type="button"
+              role="menuitem"
+              onclick={openCapital}
+            >
+              Capital ledger
             </button>
             <button
               class="atlas-watchlist__menu-item atlas-watchlist__overflow-item"
@@ -685,6 +750,78 @@
       {/each}
     </div>
 
+    <div class="atlas-journal__performance">
+      {#if capitalSummary?.hasCapital}
+        <button
+          class="atlas-journal__portfolio"
+          type="button"
+          title="Open the capital ledger"
+          onclick={openCapital}
+        >
+          <span class="atlas-journal__metric-label">Portfolio</span>
+          <span class="atlas-journal__portfolio-value">
+            {formatMoney(capitalSummary.allTime.currentCapital)}
+          </span>
+          <span class="atlas-journal__portfolio-sub">
+            NAV {capitalSummary.period.endingNav.toFixed(1)}
+          </span>
+        </button>
+
+        <div class="atlas-journal__metric">
+          <span class="atlas-journal__metric-label">NAV return</span>
+          <span
+            class="atlas-journal__metric-value"
+            data-tone={toneOf(capitalSummary.period.returnPct)}
+          >
+            {formatSignedPercent(capitalSummary.period.returnPct)}
+          </span>
+        </div>
+        <div class="atlas-journal__metric">
+          <span class="atlas-journal__metric-label">XIRR</span>
+          <span
+            class="atlas-journal__metric-value"
+            data-tone={capitalSummary.period.xirrPct === null
+              ? "flat"
+              : toneOf(capitalSummary.period.xirrPct)}
+          >
+            {capitalSummary.period.xirrPct === null
+              ? "—"
+              : formatSignedPercent(capitalSummary.period.xirrPct)}
+          </span>
+        </div>
+        <div class="atlas-journal__metric">
+          <span class="atlas-journal__metric-label">Net P&amp;L</span>
+          <span
+            class="atlas-journal__metric-value"
+            data-tone={toneOf(capitalSummary.period.netPnl)}
+          >
+            {formatSignedMoney(capitalSummary.period.netPnl)}
+          </span>
+        </div>
+        <div class="atlas-journal__metric">
+          <span class="atlas-journal__metric-label">Max DD</span>
+          <span class="atlas-journal__metric-value atlas-journal__metric-value--drawdown">
+            {capitalSummary.period.drawdownPct > 0
+              ? `-${capitalSummary.period.drawdownPct.toFixed(1)}%`
+              : "0.0%"}
+          </span>
+        </div>
+      {:else}
+        <button
+          class="atlas-journal__portfolio is-empty"
+          type="button"
+          title="Open the capital ledger"
+          onclick={openCapital}
+        >
+          <span class="atlas-journal__metric-label">Portfolio</span>
+          <span class="atlas-journal__portfolio-value">Set capital</span>
+        </button>
+        <span class="atlas-journal__performance-hint">
+          Add a starting balance to measure NAV return around deposits and withdrawals.
+        </span>
+      {/if}
+    </div>
+
     <div class="atlas-journal__metrics">
       <div class="atlas-journal__metric">
         <span class="atlas-journal__metric-label">Realised</span>
@@ -735,6 +872,7 @@
       sortDescending={settings.sortDescending}
       visibleColumns={settings.visibleColumns}
       selectable={settings.selectMode}
+      tradeMetrics={capitalSummary?.tradeMetrics ?? {}}
       onSort={sortBy}
       onNew={openNew}
       onEdit={openEdit}
@@ -763,5 +901,9 @@
 
   {#if importOpen}
     <ImportDialog {accounts} onClose={() => (importOpen = false)} {onImported} />
+  {/if}
+
+  {#if capitalOpen}
+    <CapitalDialog {accounts} onClose={() => (capitalOpen = false)} onChanged={refresh} />
   {/if}
 </div>

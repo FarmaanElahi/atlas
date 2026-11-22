@@ -1,6 +1,7 @@
 <script lang="ts">
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
   import type { Trade, TradePage, TradeSummary } from "@atlas/core/lib/journal/trade";
+  import type { TradePerformance } from "@atlas/core/lib/journal/performance";
   import { entryFills, exitFills } from "@atlas/core/lib/journal/trade";
   import {
     columnsForSelection,
@@ -11,6 +12,7 @@
   import {
     formatClock,
     formatDuration,
+    formatMoney,
     formatPrice,
     formatSignedMoney,
     formatSignedPercent,
@@ -31,6 +33,7 @@
     onFocusFill: (trade: Trade, fillId: string) => void;
     selectable: boolean;
     visibleColumns: JournalColumnId[] | null;
+    tradeMetrics: Record<string, TradePerformance>;
   }
 
   let {
@@ -47,6 +50,7 @@
     onFocusFill,
     selectable,
     visibleColumns,
+    tradeMetrics,
   }: Props = $props();
 
   const selected = new SvelteSet<string>();
@@ -107,6 +111,20 @@
   const columns = $derived(columnsForSelection(layout, visibleColumns));
   const template = $derived(columns.map((column) => column.width).join(" "));
   let expandedKey = $state<string | null>(null);
+
+  function metricOf(summary: TradeSummary): TradePerformance | undefined {
+    return tradeMetrics[summary.trade.id];
+  }
+
+  function allocationText(summary: TradeSummary): string {
+    const metrics = metricOf(summary);
+    return metrics ? `${metrics.allocationPct.toFixed(1)}%` : "—";
+  }
+
+  function rocText(summary: TradeSummary): string {
+    const metrics = metricOf(summary);
+    return metrics ? formatSignedPercent(metrics.rocPct) : "—";
+  }
 
   const logos = new SvelteMap<string, string | null>();
   const pending: Record<string, true> = {};
@@ -194,22 +212,33 @@
 >
   <div class="atlas-journal__table-head" role="row" style:grid-template-columns={template}>
     {#each columns as column (column.id)}
-      <button
-        class="atlas-journal__column"
-        class:is-right={column.align === "right"}
-        class:is-sorted={sortColumn === column.id}
-        type="button"
-        role="columnheader"
-        onclick={() => onSort(column.id)}
-        title={`Sort by ${column.label}`}
-      >
-        <span>{column.label}</span>
-        {#if sortColumn === column.id}
-          <span class="atlas-journal__sort-arrow" aria-hidden="true">
-            {sortDescending ? "↓" : "↑"}
-          </span>
-        {/if}
-      </button>
+      {#if column.sortField !== null}
+        <button
+          class="atlas-journal__column"
+          class:is-right={column.align === "right"}
+          class:is-sorted={sortColumn === column.id}
+          type="button"
+          role="columnheader"
+          onclick={() => onSort(column.id)}
+          title={`Sort by ${column.label}`}
+        >
+          <span>{column.label}</span>
+          {#if sortColumn === column.id}
+            <span class="atlas-journal__sort-arrow" aria-hidden="true">
+              {sortDescending ? "↓" : "↑"}
+            </span>
+          {/if}
+        </button>
+      {:else}
+        <span
+          class="atlas-journal__column"
+          class:is-right={column.align === "right"}
+          role="columnheader"
+          title={`${column.label} at entry; not sortable yet`}
+        >
+          <span>{column.label}</span>
+        </span>
+      {/if}
     {/each}
   </div>
 
@@ -298,6 +327,15 @@
             {:else if column.id === "returnPct"}
               <span class="atlas-journal__cell is-right" data-tone={toneOf(summary.returnPct)}>
                 {formatSignedPercent(summary.returnPct)}
+              </span>
+            {:else if column.id === "allocPct"}
+              <span class="atlas-journal__cell is-right">{allocationText(summary)}</span>
+            {:else if column.id === "rocPct"}
+              <span
+                class="atlas-journal__cell is-right"
+                data-tone={toneOf(metricOf(summary)?.rocPct ?? 0)}
+              >
+                {rocText(summary)}
               </span>
             {:else if column.id === "duration"}
               <span class="atlas-journal__cell is-right">
@@ -391,6 +429,16 @@
                 </span>
               </div>
             </div>
+
+            {#if metricOf(summary)}
+              <div class="atlas-journal__detail-group">
+                <span class="atlas-journal__detail-title">Portfolio</span>
+                <span class="atlas-journal__detail-notes">
+                  Capital at entry {formatMoney(metricOf(summary)?.capitalAtEntry ?? 0)} · Alloc
+                  {allocationText(summary)} · ROC {rocText(summary)}
+                </span>
+              </div>
+            {/if}
 
             {#if summary.trade.notes !== ""}
               <div class="atlas-journal__detail-group">

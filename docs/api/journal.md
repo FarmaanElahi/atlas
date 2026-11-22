@@ -5,6 +5,8 @@ Status: **internal v1**
 Code:
 
 - `src/core/lib/journal/types.ts` — `Trade`, `TradeFill`, `TradeSummary`, `Journal`, `BrokerAccount`
+- `src/core/lib/journal/capital.ts` — `CapitalEntry` and `CapitalEventType`
+- `src/core/lib/journal/performance.ts` — NAV unitization, TWR, XIRR, drawdown, allocation
 - `src/core/lib/journal/trade.ts` — derived quantities, P&L, return, R, and status
 - `src/core/lib/journal/journal.ts` — MAIN-world client at `window.atlasJournal`
 - `src/core/lib/journal/protocol.ts` — page-bridge channel, operations, database constants
@@ -129,6 +131,11 @@ interface JournalApi {
   listTrades(query?: TradeQuery): Promise<TradePage>;
   getTrade(id: string): Promise<TradeSummary | null>;
 
+  listCapital(): Promise<CapitalEntry[]>;
+  addCapital(input: CapitalInput): Promise<CapitalEntry>;
+  deleteCapital(id: string): Promise<void>;
+  performance(input?: PerformanceQuery): Promise<CapitalSummary>;
+
   addAccount(input: { broker: BrokerId; accountId: string }): Promise<BrokerAccount>;
   listAccounts(): Promise<BrokerAccount[]>;
 
@@ -221,6 +228,129 @@ Two rules that are easy to get wrong:
 - A trade whose entries total 100 and exits total 40 is **open**, even though it
   has a realised P&L. `netPnl` covers the 40, `openQuantity` is 60, and the
   status is `open`.
+
+## Capital ledger and NAV
+
+Trade P&L alone cannot answer "how did the portfolio perform?" when money is
+added or removed. The capital ledger supplies the denominator, and NAV
+unitization makes deposits and withdrawals neutral to the return.
+
+Full design: [Journal capital ledger and NAV performance](../architecture/journal-capital.md).
+
+```ts
+type CapitalEventType =
+  "initial_balance" | "deposit" | "withdrawal" | "charges" | "carried_forward_pnl";
+
+interface CapitalEntry {
+  id: string;
+  journalId: string;
+  accountId: string | null; // display only; NAV is journal-wide
+  eventType: CapitalEventType;
+  amount: number; // positive except carried_forward_pnl, which is signed
+  at: number;
+  notes: string;
+  createdAt: number;
+}
+
+interface CapitalInput {
+  eventType: CapitalEventType;
+  amount: number;
+  at: number;
+  notes: string;
+  accountId?: string | null;
+}
+
+interface PerformanceQuery {
+  since?: number | null; // period start; null/absent means all time
+  now?: number;
+}
+```
+
+NAV starts at 100 on the first funding entry. Units are the only derived
+quantity the capital ledger owns:
+
+```text
+initial_balance: capital = amount; units = amount / 100; NAV = 100
+deposit:         capital += amount; units += amount / NAV
+withdrawal:      capital −= amount; units −= amount / NAV
+charges:         capital −= amount; NAV = capital / units
+carried_forward: capital += signed amount; NAV = capital / units
+closed trade:    capital += netPnl; NAV = capital / units
+
+TWR return = end NAV / start NAV − 1
+drawdown   = (peak NAV − NAV) / peak NAV
+```
+
+Deposits and withdrawals therefore leave the return unchanged. Charges and P&L
+change NAV without changing the unit count. Drawdown is measured on NAV, not raw
+capital, so a deposit cannot hide it.
+
+`performance` also returns `xirrPct`, the annual money-weighted return from dated
+external flows. Deposits are negative cash flows, withdrawals positive, and
+closing equity positive. Charges and carried-forward P&L are performance, not
+external flows.
+
+```ts
+interface CapitalSummary {
+  hasCapital: boolean;
+  allTime: {
+    startingCapital: number;
+    currentCapital: number;
+    nav: number;
+    returnPct: number;
+    totalDeposits: number;
+    totalWithdrawals: number;
+    netInflows: number;
+    grossPnl: number;
+    tradeFees: number;
+    capitalCharges: number;
+    totalCharges: number;
+    carriedForwardPnl: number;
+    netPnl: number;
+    peakNav: number;
+    maxDrawdownPct: number;
+    currentDrawdownPct: number;
+    xirrPct: number | null;
+  };
+  period: {
+    startingCapital: number;
+    endingCapital: number;
+    startingNav: number;
+    endingNav: number;
+    returnPct: number;
+    netInflows: number;
+    grossPnl: number;
+    charges: number;
+    netPnl: number;
+    drawdownPct: number;
+    closedTrades: number;
+    winRate: number;
+    xirrPct: number | null;
+  };
+  tradeMetrics: Record<
+    string,
+    {
+      capitalAtEntry: number;
+      peakPositionValue: number;
+      allocationPct: number;
+      rocPct: number;
+    }
+  >;
+}
+```
+
+`performance` always covers the full active journal. A table filter must not
+change the denominator.
+
+- Only fully closed trades move NAV. Unrealised P&L stays in the separate
+  `Unrealised` metric.
+- A trade that closes before the first funding event is ignored for NAV.
+  `carried_forward_pnl` exists for history before Atlas.
+- One `initial_balance` per journal, and it must be the first event. Delete it
+  first to replace it.
+- XIRR is `null` when there is no positive and negative flow, when every flow
+  shares one date, or when the ledger spans less than 30 days. Annualising a few
+  days of flows produces meaningless numbers.
 
 ## Manual entry
 
@@ -331,10 +461,10 @@ expanded panel draws that one fill. Repeating the same click clears the markers.
 Both ledgers live in `chrome.storage.local`, reached from the page through the
 [Storage API](storage.md):
 
-| Key                           | Holds                                  |
-| ----------------------------- | -------------------------------------- |
-| `atlas.journal.v2.ledger`     | journals and trades                    |
-| `atlas.journal.v2.executions` | accounts, executions, imports, raw CSV |
+| Key                           | Holds                                       |
+| ----------------------------- | ------------------------------------------- |
+| `atlas.journal.v2.ledger`     | journals, trades, overrides, capital ledger |
+| `atlas.journal.v2.executions` | accounts, executions, imports, raw CSV      |
 
 Two keys, not one: a trade edit rewrites the trade ledger only, so it never
 touches megabytes of imported fills. Each key is written whole, which makes every
@@ -344,9 +474,10 @@ The service worker is not in this path.
 
 ## State ownership
 
-- **Persisted**: trades, fills inside them, journals; and separately, accounts,
-  executions, and import records.
-- **Derived**: every `TradeSummary` field and every total. Never written.
+- **Persisted**: trades, fills inside them, journals, and capital entries; and
+  separately, accounts, executions, and import records.
+- **Derived**: every `TradeSummary` field, every total, and every NAV, TWR,
+  XIRR, drawdown, allocation, and ROC value. Never written.
 - **Runtime**: the active journal id, the list query, and the open editor. Losing
   any of these changes no stored fact.
 
@@ -358,21 +489,30 @@ Page settings — sort, filters, active tab, period, columns — live under
 
 One page in the host widget bar, titled **Journal**, with two tabs.
 
-- **Trades** — totals, then a table of trades. Clicking a symbol expands the row
-  to its fills, grouped as Entry and Exit with quantity, price, and IST time.
-  An open trade labels the second group **Exit so far**.
+- **Trades** — a performance strip, totals, then a table of trades. Clicking a
+  symbol expands the row to its fills, grouped as Entry and Exit with quantity,
+  price, and IST time. An open trade labels the second group **Exit so far**.
 - **Imports** — the separate execution ledger and CSV import.
 
-Header: journal name, **New trade**, and on the Executions tab the Import action.
-The trade editor opens in an overlay inside the page.
+The performance strip shows Portfolio (current equity), NAV return, XIRR, Net
+P&L, and Max DD for the selected period. With no capital ledger it offers **Set
+capital** instead of zeroes.
+
+The header has **Capital ledger** (wallet), **New trade**, and on the Executions
+tab the Import action. The capital dialog records starting balance, deposits,
+withdrawals, charges, and carried-forward P&L; it shows five summary cards, a
+NAV/XIRR line, and the ledger history with delete.
 
 Column tiers, because the host bar is often about 330px wide:
 
-| Tier      | Width   | Columns                                                   |
-| --------- | ------- | --------------------------------------------------------- |
-| `full`    | ≥ 520px | Symbol, Side, Qty, Entry, Exit, Net P&L, Return, Duration |
-| `compact` | ≥ 300px | Symbol, Side, Qty, Net P&L, Return                        |
-| `tiny`    | < 300px | Symbol, Qty, Net P&L                                      |
+| Tier      | Width   | Columns                                                               |
+| --------- | ------- | --------------------------------------------------------------------- |
+| `full`    | ≥ 520px | Symbol, Side, Qty, Entry, Exit, Net P&L, Return, Alloc, ROC, Duration |
+| `compact` | ≥ 300px | Symbol, Side, Qty, Net P&L, Return                                    |
+| `tiny`    | < 300px | Symbol, Qty, Net P&L                                                  |
+
+Alloc and ROC are display-only; sorting by them is deferred. Their values and
+the capital-at-entry value also appear in the expanded row.
 
 The empty state offers **New trade**, not an import — the journal works without
 a broker.

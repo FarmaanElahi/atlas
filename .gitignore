@@ -2,6 +2,7 @@ node_modules/
 dist/
 bundle/
 .chrome-profile/
+.chrome-profile-cft/
 coverage/
 .tmp/
 .DS_Store

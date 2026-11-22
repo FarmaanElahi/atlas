@@ -50,4 +50,10 @@ describe("toTradeQuery", () => {
     expect(query.sort).toEqual({ field: "netPnl", descending: false });
     expect(query.symbol).toBe("infy");
   });
+
+  it("falls back to openedAt for a display-only column", () => {
+    const query = toTradeQuery({ ...DEFAULT_SETTINGS, sortColumn: "allocPct" });
+
+    expect(query.sort).toEqual({ field: "openedAt", descending: true });
+  });
 });

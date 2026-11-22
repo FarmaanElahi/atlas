@@ -4,9 +4,11 @@ import { ExecutionStore } from "./store";
 import { StorageExecutionPersistence } from "./storage-executions";
 import { StorageJournalPersistence } from "./storage-persistence";
 import { projectTrades } from "./projection";
+import { summarizeCapital, type CapitalSummary, type PerformanceInput } from "./performance";
 import { summarizeTrade, totalsOf } from "./trade";
 import type { TradeSortField } from "./trade";
 import { getAdapter } from "./adapters";
+import type { CapitalEntry, CapitalInput } from "./capital";
 import type {
   BrokerAccount,
   BrokerId,
@@ -75,6 +77,38 @@ export class JournalApi {
     return state.accounts;
   }
 
+  async listCapital(): Promise<CapitalEntry[]> {
+    return this.ledger.listCapital();
+  }
+
+  async addCapital(input: CapitalInput): Promise<CapitalEntry> {
+    return this.ledger.addCapital(input);
+  }
+
+  async deleteCapital(id: string): Promise<void> {
+    await this.ledger.deleteCapital(id);
+  }
+
+  /**
+   * NAV and capital-adjusted performance for the whole active journal. Trade
+   * filtering in the table does not narrow this: the denominator must always
+   * cover the full book.
+   */
+  async performance(input: Pick<PerformanceInput, "since" | "now"> = {}): Promise<CapitalSummary> {
+    const { journal } = await this.ledger.state();
+    const [entries, trades] = await Promise.all([
+      this.ledger.listCapital(),
+      this.projectedTrades(journal),
+    ]);
+
+    return summarizeCapital({
+      entries,
+      trades: trades.map((trade) => summarizeTrade(trade)),
+      since: input.since,
+      now: input.now,
+    });
+  }
+
   async addAccount(input: { broker: BrokerId; accountId: string }): Promise<BrokerAccount> {
     return this.executions.addAccount(input);
   }
@@ -93,13 +127,7 @@ export class JournalApi {
 
   async listTrades(query: TradeListQuery = {}): Promise<TradePage> {
     const { journal } = await this.ledger.state();
-    const [executions, manual, overrides] = await Promise.all([
-      this.executions.listExecutions(),
-      this.ledger.listManualTrades(),
-      this.ledger.listOverrides(journal.id),
-    ]);
-
-    const projected = projectTrades({ journal, executions, manualTrades: manual, overrides });
+    const projected = await this.projectedTrades(journal);
     const needle = query.symbol?.trim().toLowerCase() ?? "";
 
     const filtered = projected.filter((trade) => {
@@ -190,6 +218,16 @@ export class JournalApi {
     }
 
     await this.writeOverride(journal.id, [...moved, ...kept], [moved, kept]);
+  }
+
+  private async projectedTrades(journal: Journal): Promise<Trade[]> {
+    const [executions, manual, overrides] = await Promise.all([
+      this.executions.listExecutions(),
+      this.ledger.listManualTrades(),
+      this.ledger.listOverrides(journal.id),
+    ]);
+
+    return projectTrades({ journal, executions, manualTrades: manual, overrides });
   }
 
   private async writeOverride(

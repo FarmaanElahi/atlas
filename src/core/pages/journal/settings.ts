@@ -83,9 +83,10 @@ export function parseSettings(raw: unknown): JournalSettings {
 }
 
 export function toTradeQuery(settings: JournalSettings): TradeListQuery {
+  const field = settings.sortColumn ? sortFieldForColumn(settings.sortColumn) : null;
   const query: TradeListQuery = {
-    sort: settings.sortColumn
-      ? { field: sortFieldForColumn(settings.sortColumn), descending: settings.sortDescending }
+    sort: field
+      ? { field, descending: settings.sortDescending }
       : { field: "openedAt", descending: true },
   };
 

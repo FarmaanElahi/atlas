@@ -171,10 +171,10 @@ Consequences:
 `chrome.storage.local`, through the existing Storage API and its page bridge.
 No IndexedDB and no service worker in the write path.
 
-| Key                           | Holds                                  |
-| ----------------------------- | -------------------------------------- |
-| `atlas.journal.v2.ledger`     | journals, manual trades, overrides     |
-| `atlas.journal.v2.executions` | accounts, executions, imports, raw CSV |
+| Key                           | Holds                                       |
+| ----------------------------- | ------------------------------------------- |
+| `atlas.journal.v2.ledger`     | journals, manual trades, overrides, capital |
+| `atlas.journal.v2.executions` | accounts, executions, imports, raw CSV      |
 
 Two keys because a trade edit must never rewrite megabytes of fills. Each key is
 written whole — one atomic `set` per save — and each ledger serialises its
@@ -194,26 +194,35 @@ state.
 | Journals, policy              | ledger             | yes       | never                 |
 | Manual trades                 | ledger             | yes       | trade deleted         |
 | Overrides                     | ledger             | yes       | correction removed    |
+| Capital entries               | ledger             | yes       | entry deleted         |
 | Accounts, executions, imports | execution ledger   | yes       | account cleared       |
 | Derived trades and totals     | projection         | no        | every read, by design |
+| NAV, TWR, XIRR, drawdown      | performance engine | no        | every read, by design |
+| Allocation and ROC            | performance engine | no        | every read, by design |
 | Sort, filter, active tab      | `StorageApi` prefs | yes       | never                 |
 
 ## Surfaces
 
 One widget-bar page, **Journal**.
 
-- Header: journal switcher, Trades/Executions tabs, add-trade icon, overflow (new
-  journal, import tradebook, Execution, Columns, select trades).
-- **Trades** — period strip (1W, 1M, 3M, 6M, 1Y, YTD, All), realised and
-  unrealised totals, table, row expansion into entry/exit fills. Clicking a
+- Header: journal switcher, Trades/Executions tabs, capital-ledger icon, add-trade
+  icon, overflow (new journal, capital ledger, import tradebook, Execution,
+  Columns, select trades).
+- **Trades** — period strip (1W, 1M, 3M, 6M, 1Y, YTD, All), performance strip
+  (Portfolio, NAV return, XIRR, Net P&L, Max DD), realised and unrealised totals,
+  table, row expansion into entry/exit fills. Clicking a
   symbol marks every fill on the active chart and frames them; clicking one entry
   or exit row marks just that fill. Repeating the click clears the markers, and
   every draw command clears the previous set first. The chart switches symbol when
   needed. The visible
   columns are chosen under Columns; the symbol always shows, and a set wider than
-  the panel scrolls sideways rather than dropping a column. A manual trade
+  the panel scrolls sideways rather than dropping a column. Alloc and ROC are
+  full-layout, display-only columns. A manual trade
   opens in the editor; an imported trade is read-only apart from merge and split,
   which live behind an overflow toggle so row checkboxes stay hidden by default.
+- **Capital dialog** — five cards (starting capital, net inflows, carried-forward
+  P&L, total charges, current equity), NAV/TWR/XIRR line, entry form with event
+  type, amount, date, linked account, notes, and a history list with delete.
 - **Executions** — the separate import path: fills by account, import history,
   clear account.
 - Empty states invite the action they need: add a trade, or import a tradebook.
@@ -234,6 +243,13 @@ These are the test names.
 10. Merge refuses trades from different accounts, symbols, or directions.
 11. Split refuses a split that leaves one side empty.
 12. Manual trades never offer merge or split.
+13. A deposit or withdrawal at the current NAV leaves TWR unchanged.
+14. A charge lowers NAV without changing units.
+15. Carried-forward P&L is signed and moves NAV without changing units.
+16. Drawdown is measured on NAV, not raw capital.
+17. A trade before the first funding entry never enters NAV.
+18. One starting balance per journal, and it is the first event.
+19. XIRR is undefined rather than infinite when flows cannot solve.
 
 ## Acceptance
 
@@ -252,6 +268,9 @@ Today the ledger stores imported trades. They are deleted on first run of the ne
 version: imported trades are derived from executions, and the fills are still in
 the execution ledger. Manual trades and overrides are kept.
 
+The capital ledger arrived in ledger version 4. An older record has no `capital`
+array and reads as empty; no rewrite is needed.
+
 ## Implemented
 
 - Journals with a policy; the selector sits in the overflow under Execution, and
@@ -264,12 +283,18 @@ the execution ledger. Manual trades and overrides are kept.
 - Column selection in the overflow, one preference shared by every journal and
   saved with the page settings. With no explicit choice, the panel width decides.
 - Selection mode in the overflow, off by default.
+- Capital ledger: starting balance, deposits, withdrawals, charges, and signed
+  carried-forward P&L, with an optional display-only account link.
+- NAV unitization, TWR, XIRR, max drawdown, current equity, and capital-adjusted
+  net P&L, all derived on read.
+- Per-trade capital at entry, peak allocation, and ROC.
+- Capital dialog with five summary cards, entry form, and history.
 
 ## Out of scope
 
 Chart markers, linking a manual trade to fills, playbook and attachments,
-multi-journal UI beyond the switcher, broker logins, non-CSV adapters, unrealised
-P&L, instrument metadata.
+multi-journal UI beyond the switcher, broker logins, non-CSV adapters,
+per-account NAV, open-position marks in historical NAV, and instrument metadata.
 
 ## Decided
 
