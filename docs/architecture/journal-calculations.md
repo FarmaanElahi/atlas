@@ -139,6 +139,24 @@ trade to the period it opened in; tested in `calculations.test.ts`.
 Money, signed money, price, percent, duration, timestamp, clock, tone, and the
 IST `datetime-local` round trip are covered by `format.test.ts`.
 
+### Consolidated order legs — `orderLegs`
+
+| Field      | Definition                                                                | Test                   |
+| ---------- | ------------------------------------------------------------------------- | ---------------------- |
+| `key`      | fill id, with a `-open` suffix removed so a sign-flip order stays one leg | `calculations.test.ts` |
+| `orderId`  | broker order id for imported fills; null for manual fills                 | `calculations.test.ts` |
+| `side`     | fill side                                                                 | `calculations.test.ts` |
+| `quantity` | Σ fill quantity in the order                                              | `calculations.test.ts` |
+| `value`    | Σ quantity × price                                                        | `calculations.test.ts` |
+| `fills`    | number of fills in the order                                              | `calculations.test.ts` |
+| `at`       | earliest fill time                                                        | `calculations.test.ts` |
+| `fillIds`  | the fills the leg represents                                              | `calculations.test.ts` |
+
+The expanded trade row renders one leg per order id. The full layout uses the
+terminal columns: Leg #, Side, Order ID, Quantity, Avg Price, Total Value, Fills,
+Execution Time. Compact layouts use two-line cards with the same values. Clicking
+a leg marks every fill in that order on the chart.
+
 ## Scenario tests
 
 `performance.test.ts` adds:

@@ -512,8 +512,9 @@ from flat to flat; a sign flip starts the next one.
 
 ### Chart markers
 
-Clicking a trade's symbol draws every fill; clicking an entry or exit row in the
-expanded panel draws that one fill. Repeating the same click clears the markers.
+Clicking a trade's symbol draws every fill; clicking a consolidated order leg in
+the expanded panel draws every fill in that order. Repeating the same click
+clears the markers.
 
 - Each shape is set with the fill's exact timestamp in seconds, not a bar index, so
   the same clock time is used at every interval. On a coarser interval, fills that
@@ -577,8 +578,8 @@ Page settings — sort, filters, active tab, period, columns — live under
 One page in the host widget bar, titled **Journal**, with two tabs.
 
 - **Trades** — a performance strip, totals, then a table of trades. Clicking a
-  symbol expands the row to its fills, grouped as Entry and Exit with quantity,
-  price, and IST time. An open trade labels the second group **Exit so far**.
+  symbol expands the row to its consolidated order legs, grouped by order id with
+  side, quantity, average price, total value, fill count, and execution time.
 - **Executions** — journal accounts, their fills, import history, and account
   removal.
 

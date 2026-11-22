@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { clearChartMarkers, focusFillOnChart, focusTradeOnChart } from "./chart-focus";
+import {
+  clearChartMarkers,
+  focusFillOnChart,
+  focusFillsOnChart,
+  focusTradeOnChart,
+} from "./chart-focus";
 import type { Trade, TradeFill } from "./trade";
 import type { ChartApi, ExecutionShapeApi } from "@atlas/types/chart";
 
@@ -234,6 +239,20 @@ describe("focusFillOnChart", () => {
     expect(fake.shapes[0]?.removed).toBe(true);
     expect(fake.shapes[1]?.removed).toBe(true);
     expect(fake.shapes[2]?.removed).toBe(false);
+  });
+});
+
+describe("focusFillsOnChart", () => {
+  it("draws every fill in one order leg and clears on a second click", async () => {
+    const fake = fakeChart("NSE:RELIANCE");
+    const trade = roundTrip();
+    const ids = [trade.fills[0]!.id, trade.fills[1]!.id];
+
+    expect(await focusFillsOnChart(trade, ids, { chart: fake.chart, ...target })).toBe("drawn");
+    expect(fake.shapes).toHaveLength(2);
+
+    expect(await focusFillsOnChart(trade, ids, { chart: fake.chart, ...target })).toBe("cleared");
+    expect(fake.shapes.every((shape) => shape.removed)).toBe(true);
   });
 });
 

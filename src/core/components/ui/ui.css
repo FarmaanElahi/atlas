@@ -3982,64 +3982,162 @@
   color: var(--atlas-muted);
   font-size: 9.5px;
 }
-.atlas-journal__legs {
+.atlas-journal__legs-summary {
   display: flex;
-  flex-direction: column;
-  gap: 1px;
-  width: 100%;
-  max-width: 420px;
+  flex-wrap: wrap;
+  gap: 3px 10px;
+  padding: 5px 6px;
+  border: 1px solid var(--atlas-border);
+  border-radius: 3px;
+  background: var(--atlas-panel);
+  color: var(--atlas-muted);
+  font-size: 9.5px;
+  font-variant-numeric: tabular-nums;
 }
 
-.atlas-journal__legs-head,
-.atlas-journal__leg,
-.atlas-journal__legs-foot {
+.atlas-journal__legs-summary strong {
+  color: var(--atlas-fg);
+  font-weight: 600;
+}
+
+.atlas-journal__legs-summary [data-tone="up"] {
+  color: var(--atlas-up);
+}
+
+.atlas-journal__legs-summary [data-tone="down"] {
+  color: var(--atlas-down);
+}
+
+.atlas-journal__legs-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+}
+
+.atlas-journal__legs-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 8px;
+  color: var(--atlas-fg);
+  font-size: 10.5px;
+}
+
+.atlas-journal__legs-heading > span:first-child {
+  font-weight: 600;
+}
+
+.atlas-journal__legs-heading > span:last-child {
+  color: var(--atlas-muted);
+  font-size: 9px;
+}
+
+.atlas-journal__order-legs {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.atlas-journal__order-legs-head,
+.atlas-journal__order-leg-row {
   display: grid;
-  grid-template-columns: 34px 32px 26px 74px 40px;
-  gap: 6px;
+  grid-template-columns: 30px 34px minmax(72px, 1.4fr) 44px 54px 66px 30px 78px;
+  gap: 4px;
   align-items: center;
+  font-size: 9.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.atlas-journal__order-legs-head {
+  padding-bottom: 2px;
+  border-bottom: 1px solid color-mix(in srgb, var(--atlas-border) 70%, transparent);
+  color: var(--atlas-muted);
+  font-size: 8px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.atlas-journal__order-leg-row {
+  min-height: 20px;
+  border-bottom: 1px solid color-mix(in srgb, var(--atlas-border) 45%, transparent);
+  color: var(--atlas-fg);
+  cursor: pointer;
+}
+
+.atlas-journal__order-leg-row:hover,
+.atlas-journal__order-leg-card:hover {
+  background: var(--atlas-hover);
+}
+
+.atlas-journal__order-leg-row:focus-visible,
+.atlas-journal__order-leg-card:focus-visible {
+  outline: 1px solid var(--atlas-accent);
+  outline-offset: -1px;
+}
+
+.atlas-journal__order-id {
+  overflow: hidden;
+  color: var(--atlas-fg);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.atlas-journal__order-side[data-side="buy"] {
+  color: var(--atlas-up);
+  font-weight: 600;
+}
+
+.atlas-journal__order-side[data-side="sell"] {
+  color: var(--atlas-down);
+  font-weight: 600;
+}
+
+.atlas-journal__order-legs .is-right {
+  text-align: right;
+}
+
+.atlas-journal__order-leg-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.atlas-journal__order-leg-card {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 4px 6px;
+  border: 1px solid var(--atlas-border);
+  border-radius: 3px;
+  background: var(--atlas-panel);
+  color: var(--atlas-fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.atlas-journal__order-leg-main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-size: 10.5px;
   font-variant-numeric: tabular-nums;
 }
 
-.atlas-journal__legs-head {
-  padding-bottom: 2px;
-  border-bottom: 1px solid color-mix(in srgb, var(--atlas-border) 70%, transparent);
+.atlas-journal__order-leg-value {
+  margin-left: auto;
+}
+
+.atlas-journal__order-leg-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
   color: var(--atlas-muted);
   font-size: 9px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.atlas-journal__leg {
-  min-height: 18px;
-  color: var(--atlas-fg);
-}
-
-.atlas-journal__leg-kind {
-  color: var(--atlas-muted);
-}
-
-.atlas-journal__leg-side[data-side="buy"] {
-  color: var(--atlas-up);
-}
-
-.atlas-journal__leg-side[data-side="sell"] {
-  color: var(--atlas-down);
-}
-
-.atlas-journal__leg.is-muted {
-  color: var(--atlas-muted);
-  font-style: italic;
-}
-
-.atlas-journal__legs-foot {
-  padding-top: 2px;
-  border-top: 1px solid color-mix(in srgb, var(--atlas-border) 70%, transparent);
-  color: var(--atlas-muted);
-}
-
-.atlas-journal__legs .is-right {
-  text-align: right;
 }
 
 .atlas-watchlist__result-row.is-pickable {
@@ -4379,14 +4477,6 @@
   border-bottom: 1px solid var(--atlas-border);
   color: var(--atlas-muted);
   font-size: 10.5px;
-}
-
-.atlas-journal__leg.is-focusable {
-  cursor: pointer;
-}
-
-.atlas-journal__leg.is-focusable:hover {
-  background: var(--atlas-hover);
 }
 
 .atlas-backup__title {

@@ -250,12 +250,12 @@ One widget-bar page, **Journal**.
   The Journal has one account list per book. Accounts appear in the Executions
   tab, the import account picker, and the capital ledger.
 - **Trades** — period strip (1W, 1M, 3M, 6M, 1Y, YTD, All), performance strip
-  (Portfolio, NAV return, XIRR, Net P&L, Max DD), realised and unrealised totals,
-  table, row expansion into entry/exit fills. Clicking a
-  symbol marks every fill on the active chart and frames them; clicking one entry
-  or exit row marks just that fill. Repeating the click clears the markers, and
-  every draw command clears the previous set first. The chart switches symbol when
-  needed. The visible
+  (Gross P&L, Net P&L, Total Portfolio Capital, Win Rate, Max Drawdown),
+  realised and unrealised totals, table, row expansion into consolidated order
+  legs. Clicking a symbol marks every fill on the active chart and frames them;
+  clicking one order leg marks every fill in that order. Repeating the click
+  clears the markers, and every draw command clears the previous set first. The
+  chart switches symbol when needed. The visible
   columns are chosen under Columns; the symbol always shows, and a set wider than
   the panel scrolls sideways rather than dropping a column. Alloc and ROC are
   full-layout, display-only columns. A manual trade

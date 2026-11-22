@@ -9,7 +9,7 @@
   import { JOURNAL_SETTINGS_KEY } from "@atlas/core/lib/journal/protocol";
   import {
     clearChartMarkers,
-    focusFillOnChart,
+    focusFillsOnChart,
     focusTradeOnChart,
   } from "@atlas/core/lib/journal/chart-focus";
   import CapitalDialog from "./CapitalDialog.svelte";
@@ -215,16 +215,16 @@
     }
   }
 
-  async function focusFill(trade: Trade, fillId: string): Promise<void> {
+  async function focusFills(trade: Trade, fillIds: string[]): Promise<void> {
     const target = await chartTarget(trade);
     if (!target) return;
 
     try {
-      const result = await focusFillOnChart(trade, fillId, target);
+      const result = await focusFillsOnChart(trade, fillIds, target);
       if (result === "unsupported") chartNote = "This chart cannot draw execution markers.";
     } catch (cause) {
-      console.warn("[atlas:journal] Could not mark the fill", cause);
-      chartNote = "Could not mark the fill on the chart.";
+      console.warn("[atlas:journal] Could not mark the order leg", cause);
+      chartNote = "Could not mark the order leg on the chart.";
     }
   }
   const storageApi = () => window.atlasStorage;
@@ -895,7 +895,7 @@
       onNew={openNew}
       onEdit={openEdit}
       onFocusTrade={focusTrade}
-      onFocusFill={focusFill}
+      onFocusFills={focusFills}
       onReload={refresh}
     />
   {:else}

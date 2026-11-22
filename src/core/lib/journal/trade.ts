@@ -246,6 +246,54 @@ export function markToMarket(summary: TradeSummary, price: number): number | nul
   return round((price - summary.avgEntryPrice) * summary.openQuantity * sign, 2);
 }
 
+export interface OrderLeg {
+  /** Stable grouping key. Imported fills use their order id. */
+  key: string;
+  /** Broker order id for imported fills; null for hand-written fills. */
+  orderId: string | null;
+  side: FillSide;
+  quantity: number;
+  value: number;
+  fills: number;
+  at: number;
+  fillIds: string[];
+}
+
+/**
+ * Consolidates fills that share an order id. Imported fills already carry the
+ * order id as their fill id; manual fills are unique and stay one leg each.
+ */
+export function orderLegs(summary: TradeSummary): OrderLeg[] {
+  const legs = new Map<string, OrderLeg>();
+
+  for (const fill of summary.trade.fills) {
+    const key = fill.id.endsWith("-open") ? fill.id.slice(0, -5) : fill.id;
+    const existing = legs.get(key);
+    if (existing) {
+      existing.quantity += fill.quantity;
+      existing.value += fill.quantity * fill.price;
+      existing.fills += 1;
+      existing.at = Math.min(existing.at, fill.at);
+      existing.fillIds.push(fill.id);
+      continue;
+    }
+
+    const orderId = summary.trade.source === "imported" ? (key.split("|").pop() ?? key) : null;
+    legs.set(key, {
+      key,
+      orderId,
+      side: fill.side,
+      quantity: fill.quantity,
+      value: fill.quantity * fill.price,
+      fills: 1,
+      at: fill.at,
+      fillIds: [fill.id],
+    });
+  }
+
+  return [...legs.values()].sort((a, b) => a.at - b.at || a.key.localeCompare(b.key));
+}
+
 export function totalsOf(summaries: readonly TradeSummary[]): TradeTotals {
   let netPnl = 0;
   let unrealizedPnl = 0;

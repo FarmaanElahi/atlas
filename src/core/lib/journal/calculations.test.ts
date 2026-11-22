@@ -4,6 +4,7 @@ import { summarizeCapital } from "./performance";
 import {
   isTradeInPeriod,
   markToMarket,
+  orderLegs,
   summarizeTrade,
   totalsOf,
   type Trade,
@@ -180,6 +181,45 @@ describe("trade calculations", () => {
     expect(isTradeInPeriod(shortOpen, START + 4 * DAY)).toBe(true);
     expect(isTradeInPeriod(shortOpen, START + 6 * DAY)).toBe(false);
     expect(isTradeInPeriod(shortOpen, null)).toBe(true);
+  });
+
+  it("consolidates fills that share an order id", () => {
+    const imported = summarizeTrade(
+      trade("order-legs", "long", [
+        fill("account|zerodha:AB|1001", "buy", 100, 100, START + 12 * DAY),
+        fill("account|zerodha:AB|1001", "buy", 160, 100, START + 13 * DAY),
+        fill("account|zerodha:AB|1002", "sell", 100, 110, START + 14 * DAY),
+        fill("account|zerodha:AB|1002-open", "sell", 60, 110, START + 14 * DAY),
+      ]),
+    );
+    imported.trade.source = "imported";
+
+    const legs = orderLegs(imported);
+
+    expect(legs).toHaveLength(2);
+    expect(legs[0]).toMatchObject({
+      orderId: "1001",
+      side: "buy",
+      quantity: 260,
+      value: 26_000,
+      fills: 2,
+    });
+    expect(legs[0]?.fillIds).toHaveLength(2);
+    expect(legs[1]).toMatchObject({
+      orderId: "1002",
+      side: "sell",
+      quantity: 160,
+      value: 17_600,
+      fills: 2,
+    });
+    expect(legs[1]?.fillIds).toContain("account|zerodha:AB|1002-open");
+  });
+
+  it("keeps each manual fill as its own unlabelled leg", () => {
+    const legs = orderLegs(longClosed);
+
+    expect(legs).toHaveLength(4);
+    expect(legs.every((leg) => leg.orderId === null && leg.fills === 1)).toBe(true);
   });
 
   it("marks the open quantity in both directions", () => {
