@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatClock,
   formatDuration,
+  formatExecutionTime,
+  formatMoney,
   formatPrice,
   formatSignedMoney,
   formatSignedPercent,
   formatTimestamp,
+  fromIstInputValue,
+  toIstInputValue,
   toneOf,
 } from "./format";
 
@@ -64,5 +69,40 @@ describe("formatTimestamp", () => {
     // 2026-11-03T10:15:30+05:30
     const value = Date.parse("2026-11-03T10:15:30+05:30");
     expect(formatTimestamp(value)).toContain("10:15");
+  });
+});
+
+describe("formatMoney", () => {
+  it("renders INR with two decimals", () => {
+    const value = formatMoney(1_234.5);
+    expect(value).toContain("₹");
+    expect(value).toContain("1,234.50");
+  });
+});
+
+describe("IST date input", () => {
+  it("round-trips an epoch through the IST datetime-local value", () => {
+    const at = Date.UTC(2026, 10, 22, 6, 30);
+    expect(toIstInputValue(at)).toBe("2026-11-22T12:00");
+    expect(fromIstInputValue(toIstInputValue(at))).toBe(at);
+  });
+
+  it("returns null for an empty value", () => {
+    expect(fromIstInputValue("")).toBeNull();
+  });
+});
+
+describe("formatClock", () => {
+  it("renders the IST time only", () => {
+    const value = Date.parse("2026-11-03T10:15:30+05:30");
+    expect(formatClock(value)).toBe("10:15");
+  });
+});
+
+describe("formatExecutionTime", () => {
+  it("includes the year with the IST time", () => {
+    const value = Date.parse("2026-11-03T10:15:30+05:30");
+    expect(formatExecutionTime(value)).toContain("2026");
+    expect(formatExecutionTime(value)).toContain("10:15");
   });
 });

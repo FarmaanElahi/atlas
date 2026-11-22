@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { type LedgerPersistence, LedgerStore } from "./ledger";
+import type { CapitalEntry } from "./capital";
 import type { Trade, TradeInput } from "./trade";
 import type { TradeOverrideRecord } from "./projection";
 import type { Journal, JournalMeta } from "./types";
@@ -9,6 +10,7 @@ class MemoryLedger implements LedgerPersistence {
   journals = new Map<string, Journal>();
   trades = new Map<string, Trade>();
   overrides = new Map<string, TradeOverrideRecord>();
+  capital = new Map<string, CapitalEntry>();
 
   async readMeta(): Promise<JournalMeta | null> {
     return this.meta;
@@ -53,6 +55,18 @@ class MemoryLedger implements LedgerPersistence {
   }
   async deleteOverride(id: string): Promise<void> {
     this.overrides.delete(id);
+  }
+
+  async listCapital(journalId: string): Promise<CapitalEntry[]> {
+    return [...this.capital.values()].filter((entry) => entry.journalId === journalId);
+  }
+
+  async putCapital(entry: CapitalEntry): Promise<void> {
+    this.capital.set(entry.id, entry);
+  }
+
+  async deleteCapital(id: string): Promise<void> {
+    this.capital.delete(id);
   }
 }
 
@@ -237,5 +251,110 @@ describe("LedgerStore merge and split", () => {
     const all = created.trade.fills.map((fill) => fill.id);
 
     await expect(store.splitTrade(created.trade.id, all)).rejects.toThrow();
+  });
+});
+
+describe("LedgerStore capital", () => {
+  it("records a starting balance and then deposits", async () => {
+    const { store } = setup();
+
+    const initial = await store.addCapital({
+      accountId: "account-1",
+      eventType: "initial_balance",
+      amount: 500_000,
+      at: 1_000,
+      notes: " Opening ",
+    });
+    await store.addCapital({
+      accountId: "account-1",
+      eventType: "deposit",
+      amount: 100_000,
+      at: 2_000,
+      notes: "",
+    });
+
+    const entries = await store.listCapital();
+
+    expect(initial.notes).toBe("Opening");
+    expect(entries.map((entry) => entry.eventType)).toEqual(["initial_balance", "deposit"]);
+  });
+
+  it("refuses a second starting balance", async () => {
+    const { store } = setup();
+    await store.addCapital({
+      accountId: "account-1",
+      eventType: "initial_balance",
+      amount: 500_000,
+      at: 1_000,
+      notes: "",
+    });
+
+    await expect(
+      store.addCapital({
+        accountId: "account-1",
+        eventType: "initial_balance",
+        amount: 900_000,
+        at: 2_000,
+        notes: "",
+      }),
+    ).rejects.toThrow(/already recorded/);
+  });
+
+  it("keeps capital events on or after the starting balance", async () => {
+    const { store } = setup();
+    await store.addCapital({
+      accountId: "account-1",
+      eventType: "initial_balance",
+      amount: 500_000,
+      at: 2_000,
+      notes: "",
+    });
+
+    await expect(
+      store.addCapital({
+        accountId: "account-1",
+        eventType: "deposit",
+        amount: 100_000,
+        at: 1_000,
+        notes: "",
+      }),
+    ).rejects.toThrow(/before the starting balance/);
+  });
+
+  it("rejects a zero carried-forward amount and non-positive cash events", async () => {
+    const { store } = setup();
+
+    await expect(
+      store.addCapital({
+        accountId: "account-1",
+        eventType: "deposit",
+        amount: 0,
+        at: 1_000,
+        notes: "",
+      }),
+    ).rejects.toThrow();
+    await expect(
+      store.addCapital({
+        accountId: "account-1",
+        eventType: "carried_forward_pnl",
+        amount: 0,
+        at: 1_000,
+        notes: "",
+      }),
+    ).rejects.toThrow();
+  });
+
+  it("requires an account for every capital entry", async () => {
+    const { store } = setup();
+
+    await expect(
+      store.addCapital({
+        accountId: "",
+        eventType: "initial_balance",
+        amount: 500_000,
+        at: 1_000,
+        notes: "",
+      }),
+    ).rejects.toThrow(/Choose an account/);
   });
 });

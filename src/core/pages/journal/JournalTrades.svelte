@@ -1,7 +1,8 @@
 <script lang="ts">
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
+  import { orderLegs, type OrderLeg } from "@atlas/core/lib/journal/trade";
   import type { Trade, TradePage, TradeSummary } from "@atlas/core/lib/journal/trade";
-  import { entryFills, exitFills } from "@atlas/core/lib/journal/trade";
+  import type { TradePerformance } from "@atlas/core/lib/journal/performance";
   import {
     columnsForSelection,
     sideLabel,
@@ -9,11 +10,12 @@
     type JournalLayout,
   } from "./columns";
   import {
-    formatClock,
     formatDuration,
+    formatMoney,
     formatPrice,
     formatSignedMoney,
     formatSignedPercent,
+    formatExecutionTime,
     toneOf,
   } from "./format";
 
@@ -28,9 +30,11 @@
     onEdit: (trade: Trade) => void;
     onReload: () => Promise<void>;
     onFocusTrade: (trade: Trade) => void;
-    onFocusFill: (trade: Trade, fillId: string) => void;
+    onFocusFills: (trade: Trade, fillIds: string[]) => void;
     selectable: boolean;
+    privacy: boolean;
     visibleColumns: JournalColumnId[] | null;
+    tradeMetrics: Record<string, TradePerformance>;
   }
 
   let {
@@ -44,9 +48,11 @@
     onEdit,
     onReload,
     onFocusTrade,
-    onFocusFill,
+    onFocusFills,
     selectable,
+    privacy,
     visibleColumns,
+    tradeMetrics,
   }: Props = $props();
 
   const selected = new SvelteSet<string>();
@@ -107,6 +113,25 @@
   const columns = $derived(columnsForSelection(layout, visibleColumns));
   const template = $derived(columns.map((column) => column.width).join(" "));
   let expandedKey = $state<string | null>(null);
+
+  function metricOf(summary: TradeSummary): TradePerformance | undefined {
+    return tradeMetrics[summary.trade.id];
+  }
+
+  function allocationText(summary: TradeSummary): string {
+    const metrics = metricOf(summary);
+    return metrics ? `${metrics.allocationPct.toFixed(1)}%` : "—";
+  }
+
+  function rocText(summary: TradeSummary): string {
+    if (summary.exitQuantity === 0) return "—";
+    const metrics = metricOf(summary);
+    return metrics ? formatSignedPercent(metrics.rocPct) : "—";
+  }
+
+  function focusLeg(summary: TradeSummary, leg: OrderLeg): void {
+    onFocusFills(summary.trade, leg.fillIds);
+  }
 
   const logos = new SvelteMap<string, string | null>();
   const pending: Record<string, true> = {};
@@ -194,22 +219,33 @@
 >
   <div class="atlas-journal__table-head" role="row" style:grid-template-columns={template}>
     {#each columns as column (column.id)}
-      <button
-        class="atlas-journal__column"
-        class:is-right={column.align === "right"}
-        class:is-sorted={sortColumn === column.id}
-        type="button"
-        role="columnheader"
-        onclick={() => onSort(column.id)}
-        title={`Sort by ${column.label}`}
-      >
-        <span>{column.label}</span>
-        {#if sortColumn === column.id}
-          <span class="atlas-journal__sort-arrow" aria-hidden="true">
-            {sortDescending ? "↓" : "↑"}
-          </span>
-        {/if}
-      </button>
+      {#if column.sortField !== null}
+        <button
+          class="atlas-journal__column"
+          class:is-right={column.align === "right"}
+          class:is-sorted={sortColumn === column.id}
+          type="button"
+          role="columnheader"
+          onclick={() => onSort(column.id)}
+          title={`Sort by ${column.label}`}
+        >
+          <span>{column.label}</span>
+          {#if sortColumn === column.id}
+            <span class="atlas-journal__sort-arrow" aria-hidden="true">
+              {sortDescending ? "↓" : "↑"}
+            </span>
+          {/if}
+        </button>
+      {:else}
+        <span
+          class="atlas-journal__column"
+          class:is-right={column.align === "right"}
+          role="columnheader"
+          title={`${column.label} at entry; not sortable yet`}
+        >
+          <span>{column.label}</span>
+        </span>
+      {/if}
     {/each}
   </div>
 
@@ -292,12 +328,31 @@
             {:else if column.id === "avgExitPrice"}
               <span class="atlas-journal__cell is-right">{formatPrice(summary.avgExitPrice)}</span>
             {:else if column.id === "netPnl"}
-              <span class="atlas-journal__cell is-right" data-tone={toneOf(summary.netPnl)}>
-                {formatSignedMoney(summary.netPnl)}
-              </span>
+              {#if summary.status === "open" && summary.exitQuantity === 0}
+                <span class="atlas-journal__cell is-right atlas-journal__open">—</span>
+              {:else if privacy}
+                <span class="atlas-journal__cell is-right atlas-journal__open">***</span>
+              {:else}
+                <span class="atlas-journal__cell is-right" data-tone={toneOf(summary.netPnl)}>
+                  {formatSignedMoney(summary.netPnl)}
+                </span>
+              {/if}
             {:else if column.id === "returnPct"}
-              <span class="atlas-journal__cell is-right" data-tone={toneOf(summary.returnPct)}>
-                {formatSignedPercent(summary.returnPct)}
+              {#if summary.status === "open" && summary.exitQuantity === 0}
+                <span class="atlas-journal__cell is-right atlas-journal__open">—</span>
+              {:else}
+                <span class="atlas-journal__cell is-right" data-tone={toneOf(summary.returnPct)}>
+                  {formatSignedPercent(summary.returnPct)}
+                </span>
+              {/if}
+            {:else if column.id === "allocPct"}
+              <span class="atlas-journal__cell is-right">{allocationText(summary)}</span>
+            {:else if column.id === "rocPct"}
+              <span
+                class="atlas-journal__cell is-right"
+                data-tone={toneOf(metricOf(summary)?.rocPct ?? 0)}
+              >
+                {rocText(summary)}
               </span>
             {:else if column.id === "duration"}
               <span class="atlas-journal__cell is-right">
@@ -313,83 +368,116 @@
 
         {#if expandedKey === summary.trade.id}
           <div class="atlas-journal__details">
-            <div class="atlas-journal__legs" role="table" aria-label="Trade executions">
-              <div class="atlas-journal__legs-head" role="row">
-                <span role="columnheader">Leg</span>
-                <span role="columnheader">Side</span>
-                <span class="is-right" role="columnheader">Qty</span>
-                <span class="is-right" role="columnheader">Price</span>
-                <span class="is-right" role="columnheader">Time</span>
+            <div class="atlas-journal__legs-summary">
+              {#if metricOf(summary)}
+                <span>
+                  Portfolio at Entry
+                  <strong>
+                    {privacy ? "***" : formatMoney(metricOf(summary)?.capitalAtEntry ?? 0)}
+                  </strong>
+                </span>
+                <span>
+                  Peak Allocation <strong>{allocationText(summary)}</strong>
+                  ({privacy ? "***" : formatMoney(metricOf(summary)?.peakPositionValue ?? 0)} max)
+                </span>
+                <span>
+                  Portfolio ROC:
+                  <strong data-tone={toneOf(metricOf(summary)?.rocPct ?? 0)}>
+                    {rocText(summary)}
+                  </strong>
+                </span>
+              {:else}
+                <span>Portfolio at Entry —</span>
+              {/if}
+            </div>
+
+            <div class="atlas-journal__legs-block">
+              <div class="atlas-journal__legs-heading">
+                <span>Consolidated Order Legs ({orderLegs(summary).length})</span>
+                <span>Partial fills sharing the same order ID are aggregated into single legs</span>
               </div>
 
-              {#each entryFills(summary.trade) as fill (fill.id)}
+              {#if layout === "full"}
                 <div
-                  class="atlas-journal__leg is-focusable"
-                  role="row"
-                  tabindex="0"
-                  title="Mark this fill on the chart"
-                  onclick={() => onFocusFill(summary.trade, fill.id)}
-                  onkeydown={(event) => {
-                    if (event.key === "Enter" || event.key === " ") {
-                      event.preventDefault();
-                      onFocusFill(summary.trade, fill.id);
-                    }
-                  }}
+                  class="atlas-journal__order-legs"
+                  role="table"
+                  aria-label="Consolidated order legs"
                 >
-                  <span class="atlas-journal__leg-kind">Entry</span>
-                  <span class="atlas-journal__leg-side" data-side={fill.side}>
-                    {fill.side === "buy" ? "Buy" : "Sell"}
-                  </span>
-                  <span class="is-right">{fill.quantity}</span>
-                  <span class="is-right">{formatPrice(fill.price)}</span>
-                  <span class="is-right">{formatClock(fill.at)}</span>
-                </div>
-              {/each}
+                  <div class="atlas-journal__order-legs-head" role="row">
+                    <span role="columnheader">Leg #</span>
+                    <span role="columnheader">Side</span>
+                    <span role="columnheader">Order ID</span>
+                    <span class="is-right" role="columnheader">Quantity</span>
+                    <span class="is-right" role="columnheader">Avg Price (₹)</span>
+                    <span class="is-right" role="columnheader">Total Value (₹)</span>
+                    <span class="is-right" role="columnheader">Fills</span>
+                    <span class="is-right" role="columnheader">Execution Time</span>
+                  </div>
 
-              {#each exitFills(summary.trade) as fill (fill.id)}
-                <div
-                  class="atlas-journal__leg is-focusable"
-                  role="row"
-                  tabindex="0"
-                  title="Mark this fill on the chart"
-                  onclick={() => onFocusFill(summary.trade, fill.id)}
-                  onkeydown={(event) => {
-                    if (event.key === "Enter" || event.key === " ") {
-                      event.preventDefault();
-                      onFocusFill(summary.trade, fill.id);
-                    }
-                  }}
-                >
-                  <span class="atlas-journal__leg-kind">Exit</span>
-                  <span class="atlas-journal__leg-side" data-side={fill.side}>
-                    {fill.side === "buy" ? "Buy" : "Sell"}
-                  </span>
-                  <span class="is-right">{fill.quantity}</span>
-                  <span class="is-right">{formatPrice(fill.price)}</span>
-                  <span class="is-right">{formatClock(fill.at)}</span>
+                  {#each orderLegs(summary) as leg, index (leg.key)}
+                    <div
+                      class="atlas-journal__order-leg-row"
+                      role="row"
+                      tabindex="0"
+                      title="Mark this order leg on the chart"
+                      onclick={() => focusLeg(summary, leg)}
+                      onkeydown={(event) => {
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.preventDefault();
+                          focusLeg(summary, leg);
+                        }
+                      }}
+                    >
+                      <span>{index + 1}</span>
+                      <span class="atlas-journal__order-side" data-side={leg.side}>
+                        {leg.side === "buy" ? "BUY" : "SELL"}
+                      </span>
+                      <span class="atlas-journal__order-id" title={leg.orderId ?? "Manual entry"}>
+                        {leg.orderId ?? "—"}
+                      </span>
+                      <span class="is-right">{leg.quantity}</span>
+                      <span class="is-right">
+                        {formatPrice(leg.quantity > 0 ? leg.value / leg.quantity : 0)}
+                      </span>
+                      <span class="is-right">{privacy ? "***" : formatMoney(leg.value)}</span>
+                      <span class="is-right">{leg.fills}</span>
+                      <span class="is-right">{formatExecutionTime(leg.at)}</span>
+                    </div>
+                  {/each}
                 </div>
-              {/each}
-
-              {#if summary.exitQuantity === 0}
-                <div class="atlas-journal__leg is-muted" role="row">
-                  <span class="atlas-journal__leg-kind">Exit</span>
-                  <span>Still open</span>
+              {:else}
+                <div class="atlas-journal__order-leg-cards">
+                  {#each orderLegs(summary) as leg, index (leg.key)}
+                    <button
+                      class="atlas-journal__order-leg-card"
+                      type="button"
+                      title="Mark this order leg on the chart"
+                      onclick={() => focusLeg(summary, leg)}
+                    >
+                      <div class="atlas-journal__order-leg-main">
+                        <span>Leg {index + 1}</span>
+                        <span class="atlas-journal__order-side" data-side={leg.side}>
+                          {leg.side === "buy" ? "BUY" : "SELL"}
+                        </span>
+                        <span>{leg.quantity}</span>
+                        <span class="atlas-journal__order-leg-value">
+                          {privacy ? "***" : formatMoney(leg.value)}
+                        </span>
+                      </div>
+                      <div class="atlas-journal__order-leg-meta">
+                        <span>
+                          {leg.orderId === null ? "Manual entry" : `Order ${leg.orderId}`}
+                        </span>
+                        <span>
+                          Avg {formatMoney(leg.quantity > 0 ? leg.value / leg.quantity : 0)}
+                        </span>
+                        <span>{leg.fills} {leg.fills === 1 ? "fill" : "fills"}</span>
+                        <span>{formatExecutionTime(leg.at)}</span>
+                      </div>
+                    </button>
+                  {/each}
                 </div>
               {/if}
-
-              <div class="atlas-journal__legs-foot" role="row">
-                <span></span>
-                <span>Avg</span>
-                <span class="is-right">{summary.entryQuantity}</span>
-                <span class="is-right">{formatPrice(summary.avgEntryPrice)}</span>
-                <span class="is-right">
-                  {#if summary.avgExitPrice === null}
-                    —
-                  {:else}
-                    {formatPrice(summary.avgExitPrice)}
-                  {/if}
-                </span>
-              </div>
             </div>
 
             {#if summary.trade.notes !== ""}

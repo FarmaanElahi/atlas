@@ -5,7 +5,9 @@ import type { Trade } from "./trade";
 export type FocusResult = "drawn" | "cleared" | "unsupported";
 
 type Selection =
-  { kind: "trade"; tradeId: string } | { kind: "fill"; tradeId: string; fillId: string };
+  | { kind: "trade"; tradeId: string }
+  | { kind: "fill"; tradeId: string; fillId: string }
+  | { kind: "fills"; tradeId: string; fillIds: string[] };
 
 /**
  * Execution shapes Atlas created. Kept module-wide because one page owns one
@@ -50,6 +52,20 @@ export async function focusFillOnChart(
   if (markers.length === 0) return "unsupported";
 
   return focus({ kind: "fill", tradeId: trade.id, fillId }, markers, options);
+}
+
+/** Marks a group of fills, such as every fill in one order leg. */
+export async function focusFillsOnChart(
+  trade: Trade,
+  fillIds: string[],
+  options: FocusChartOptions,
+): Promise<FocusResult> {
+  const wanted = new Set(fillIds);
+  const markers = markersForTrade(trade).filter((marker) => wanted.has(marker.fillId));
+  if (markers.length === 0) return "unsupported";
+
+  const selected = [...wanted].sort();
+  return focus({ kind: "fills", tradeId: trade.id, fillIds: selected }, markers, options);
 }
 
 /**
@@ -117,5 +133,9 @@ function markersInView(chart: ChartApi, markers: ChartMarker[]): boolean {
 function sameSelection(a: Selection, b: Selection): boolean {
   if (a.tradeId !== b.tradeId) return false;
   if (a.kind === "trade" && b.kind === "trade") return true;
-  return a.kind === "fill" && b.kind === "fill" && a.fillId === b.fillId;
+  if (a.kind === "fill" && b.kind === "fill") return a.fillId === b.fillId;
+  if (a.kind === "fills" && b.kind === "fills") {
+    return a.fillIds.length === b.fillIds.length && a.fillIds.every((id, i) => id === b.fillIds[i]);
+  }
+  return false;
 }

@@ -8,6 +8,8 @@ export type JournalColumnId =
   | "avgExitPrice"
   | "netPnl"
   | "returnPct"
+  | "allocPct"
+  | "rocPct"
   | "duration";
 
 /** Column tiers, because the host widget bar is often ~330px wide. */
@@ -17,7 +19,8 @@ export interface JournalColumn {
   id: JournalColumnId;
   label: string;
   align: "left" | "right";
-  sortField: TradeSortField;
+  /** Null for derived performance columns, which cannot be sorted yet. */
+  sortField: TradeSortField | null;
   /** Grid track used when this column is visible. */
   width: string;
 }
@@ -42,6 +45,8 @@ export const JOURNAL_COLUMNS: readonly JournalColumn[] = [
     width: "minmax(64px, 0.9fr)",
   },
   { id: "returnPct", label: "Return", align: "right", sortField: "returnPct", width: "54px" },
+  { id: "allocPct", label: "Alloc", align: "right", sortField: null, width: "48px" },
+  { id: "rocPct", label: "ROC", align: "right", sortField: null, width: "46px" },
   { id: "duration", label: "Duration", align: "right", sortField: "durationMs", width: "58px" },
 ];
 
@@ -60,6 +65,8 @@ const COLUMN_SETS: Record<JournalLayout, readonly JournalColumnId[]> = {
     "avgExitPrice",
     "netPnl",
     "returnPct",
+    "allocPct",
+    "rocPct",
     "duration",
   ],
   compact: ["symbol", "side", "quantity", "netPnl", "returnPct"],
@@ -93,15 +100,10 @@ export function columnById(id: JournalColumnId): JournalColumn {
   return column;
 }
 
-export function sortFieldForColumn(id: JournalColumnId): TradeSortField {
+export function sortFieldForColumn(id: JournalColumnId): TradeSortField | null {
   return columnById(id).sortField;
 }
 
 export function sideLabel(summary: TradeSummary): string {
   return summary.trade.direction === "long" ? "Long" : "Short";
-}
-
-export function accountLabel(accountId: string): string {
-  const separator = accountId.indexOf(":");
-  return separator === -1 ? accountId : accountId.slice(separator + 1);
 }

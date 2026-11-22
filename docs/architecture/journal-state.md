@@ -22,14 +22,44 @@ instrument master, or a network call.
 
 | Term         | Meaning                                                                      |
 | ------------ | ---------------------------------------------------------------------------- |
-| Journal      | The book. Owns its trades' grouping and its matching policy.                 |
-| Account      | A broker book inside the journal. Owns executions. Never owns trades.        |
+| Journal      | The book. Owns its trades, its accounts, and its matching policy.            |
+| Account      | A broker book inside one journal. Owns executions. Never owns trades.        |
 | Execution    | One immutable broker fill. The only trade-shaped fact imported from outside. |
 | Order        | Executions sharing an order id. The unit that plays entry or exit.           |
 | Trade        | A round-trip projection, derived from orders. Not stored.                    |
 | Manual trade | A trade the trader wrote. Stored, because nothing else could reproduce it.   |
 | Override     | A stored correction that claims executions and regroups them.                |
 | Policy       | `fifo`, `lifo`, or `wavg`. Journal-level, applied on every read.             |
+
+## Accounts and journals
+
+An account belongs to exactly one journal.
+
+```ts
+interface BrokerAccount {
+  id: string; // journal-scoped account id
+  journalId: string;
+  broker: "zerodha" | "dhan" | "upstox" | "angelone" | "other";
+  accountId: string; // broker client id
+  label: string; // display name, defaults to the client id
+  createdAt: number;
+}
+```
+
+- The user creates an account explicitly from the Journal overflow. The account
+  form asks for the broker type, a display label, and the broker client id.
+- Importing a tradebook requires an existing account. Import never creates an
+  account as a side effect.
+- The same broker client id may exist in two journals. The stored account id is
+  journal-scoped, so the two books never collide.
+- Accounts are provenance, not a second scorecard. Trades, NAV, TWR, XIRR,
+  drawdown, and totals are always unified across every account in the journal.
+  Per-account NAV and per-account P&L are deliberately not built.
+- A capital entry names the account that received the cash. The ledger itself is
+  still journal-wide, so the account is a label and never a filter on the
+  performance numbers.
+- Removing an account is refused while a capital entry references it. Deleting
+  one would orphan financial history.
 
 ## Ownership
 
@@ -40,22 +70,28 @@ Journal                        stored: name, policy
   │
   ├── Override[]               stored: claimed execution ids + groups
   │
-  └── BrokerAccount[]          stored: broker, client id
+  ├── CapitalEntry[]           stored: cash events + account id
+  │
+  └── BrokerAccount[]          stored: journal id, broker, client id, label
         │
         └── Execution[]        stored: the immutable fill ledger
 ```
 
-The decisive rule: **an account owns fills, a journal owns trades.** A trade has
-no account field. When a derived trade needs provenance it takes it from the
-executions it was built from.
+The decisive rule: **a journal owns accounts, an account owns fills, and a
+journal owns trades.** A trade has no account field. When a derived trade needs
+provenance it takes it from the executions it was built from.
 
 ## Derivation
 
 Every read of the trade list runs this pipeline.
 
 ```text
+accounts of the active journal
+  │  collect their account ids
+  ▼
 executions
-  │  group by account                 (never cross accounts)
+  │  keep only fills from those accounts  (other journals never leak in)
+  │  group by account                     (never cross accounts)
   ▼
 per-account buckets
   │  aggregate fills by order id      (one order = one entry or exit unit)
@@ -118,7 +154,8 @@ For the closed quantity only.
 
 ```text
 grossPnl  = (Σ exit value − Σ consumed entry value) × sign   (+1 long, −1 short)
-netPnl    = grossPnl − Σ fees
+fees      = entry fees × closedQuantity / entryQuantity + exit fees
+netPnl    = grossPnl − fees
 returnPct = netPnl / consumed entry value × 100
 rMultiple = netPnl / |(avgEntry − stopLoss) × closedQuantity|   (when a stop exists)
 status    = open while it has remaining quantity, else win / loss / breakeven
@@ -171,10 +208,10 @@ Consequences:
 `chrome.storage.local`, through the existing Storage API and its page bridge.
 No IndexedDB and no service worker in the write path.
 
-| Key                           | Holds                                  |
-| ----------------------------- | -------------------------------------- |
-| `atlas.journal.v2.ledger`     | journals, manual trades, overrides     |
-| `atlas.journal.v2.executions` | accounts, executions, imports, raw CSV |
+| Key                           | Holds                                                   |
+| ----------------------------- | ------------------------------------------------------- |
+| `atlas.journal.v2.ledger`     | journals, manual trades, overrides, capital             |
+| `atlas.journal.v2.executions` | accounts (journal-scoped), executions, imports, raw CSV |
 
 Two keys because a trade edit must never rewrite megabytes of fills. Each key is
 written whole — one atomic `set` per save — and each ledger serialises its
@@ -189,34 +226,50 @@ state.
 
 ## State ownership
 
-| State                         | Owner              | Persisted | Lost when             |
-| ----------------------------- | ------------------ | --------- | --------------------- |
-| Journals, policy              | ledger             | yes       | never                 |
-| Manual trades                 | ledger             | yes       | trade deleted         |
-| Overrides                     | ledger             | yes       | correction removed    |
-| Accounts, executions, imports | execution ledger   | yes       | account cleared       |
-| Derived trades and totals     | projection         | no        | every read, by design |
-| Sort, filter, active tab      | `StorageApi` prefs | yes       | never                 |
+| State                     | Owner              | Persisted | Lost when             |
+| ------------------------- | ------------------ | --------- | --------------------- |
+| Journals, policy          | ledger             | yes       | never                 |
+| Broker accounts           | execution ledger   | yes       | account removed       |
+| Manual trades             | ledger             | yes       | trade deleted         |
+| Overrides                 | ledger             | yes       | correction removed    |
+| Capital entries           | ledger             | yes       | entry deleted         |
+| Executions, imports       | execution ledger   | yes       | account removed       |
+| Derived trades and totals | projection         | no        | every read, by design |
+| NAV, TWR, XIRR, drawdown  | performance engine | no        | every read, by design |
+| Allocation and ROC        | performance engine | no        | every read, by design |
+| Sort, filter, active tab  | `StorageApi` prefs | yes       | never                 |
 
 ## Surfaces
 
 One widget-bar page, **Journal**.
 
-- Header: journal switcher, Trades/Executions tabs, add-trade icon, overflow (new
-  journal, import tradebook, Execution, Columns, select trades).
-- **Trades** — period strip (1W, 1M, 3M, 6M, 1Y, YTD, All), realised and
-  unrealised totals, table, row expansion into entry/exit fills. Clicking a
-  symbol marks every fill on the active chart and frames them; clicking one entry
-  or exit row marks just that fill. Repeating the click clears the markers, and
-  every draw command clears the previous set first. The chart switches symbol when
-  needed. The visible
+- Header: journal switcher, Trades/Executions tabs, capital-ledger icon, add-trade
+  icon, overflow (new journal, new account, capital ledger, import tradebook,
+  Execution, Columns, select trades).
+- **Accounts** — created from the overflow with broker type, label, and client id.
+  The Journal has one account list per book. Accounts appear in the Executions
+  tab, the import account picker, and the capital ledger.
+- **Trades** — period strip (1W, 1M, 3M, 6M, 1Y, YTD, All), performance strip
+  (Gross P&L, Net P&L, Total Portfolio Capital, Win Rate, Max Drawdown),
+  realised and unrealised totals, table, row expansion into consolidated order
+  legs. Clicking a symbol marks every fill on the active chart and frames them;
+  clicking one order leg marks every fill in that order. Repeating the click
+  clears the markers, and every draw command clears the previous set first. The
+  chart switches symbol when needed. The visible
   columns are chosen under Columns; the symbol always shows, and a set wider than
-  the panel scrolls sideways rather than dropping a column. A manual trade
+  the panel scrolls sideways rather than dropping a column. Alloc and ROC are
+  full-layout, display-only columns. A manual trade
   opens in the editor; an imported trade is read-only apart from merge and split,
   which live behind an overflow toggle so row checkboxes stay hidden by default.
-- **Executions** — the separate import path: fills by account, import history,
-  clear account.
-- Empty states invite the action they need: add a trade, or import a tradebook.
+- **Capital dialog** — five cards (starting capital, net inflows, carried-forward
+  P&L, total charges, current equity), NAV/TWR/XIRR line, entry form with event
+  type, amount, date, required account, notes, and a history list with delete.
+  There is no "all accounts / unspecified" option.
+- **Executions** — journal accounts with their broker and client id, fills by
+  account, import history, and account removal. Import requires an existing
+  account; the picker lists the same accounts as the capital ledger.
+- Empty states invite the action they need: add an account, add a trade, or import
+  a tradebook.
 
 ## Invariants
 
@@ -234,6 +287,20 @@ These are the test names.
 10. Merge refuses trades from different accounts, symbols, or directions.
 11. Split refuses a split that leaves one side empty.
 12. Manual trades never offer merge or split.
+13. A deposit or withdrawal at the current NAV leaves TWR unchanged.
+14. A charge lowers NAV without changing units.
+15. Carried-forward P&L is signed and moves NAV without changing units.
+16. Drawdown is measured on NAV, not raw capital.
+17. A trade before the first funding entry never enters NAV.
+18. One starting balance per journal, and it is the first event.
+19. XIRR is undefined rather than infinite when flows cannot solve.
+20. An account belongs to exactly one journal.
+21. The same broker client id can exist in two journals without sharing fills.
+22. Only executions from the active journal's accounts enter its trades.
+23. Import requires an existing account and never creates one.
+24. Capital entries require an account from the same journal.
+25. An account with capital entries cannot be removed.
+26. Per-account performance is never shown; journal metrics stay unified.
 
 ## Acceptance
 
@@ -252,6 +319,19 @@ Today the ledger stores imported trades. They are deleted on first run of the ne
 version: imported trades are derived from executions, and the fills are still in
 the execution ledger. Manual trades and overrides are kept.
 
+The capital ledger arrived in ledger version 4. An older record has no `capital`
+array and reads as empty; no rewrite is needed.
+
+The execution ledger is version 3. Older account records have no `journalId` or
+`label`. On first read, those accounts are adopted by the active journal, their
+label defaults to the client id, and their existing account ids and execution ids
+are kept. New accounts receive an id that includes the journal, so the same broker
+client id can be used in another journal without a collision. Imported fills from
+an adopted account never move to a different journal.
+
+A legacy capital entry with no account id is displayed as **Unassigned**. It is
+never silently reassigned, and new entries require a journal account.
+
 ## Implemented
 
 - Journals with a policy; the selector sits in the overflow under Execution, and
@@ -260,16 +340,33 @@ the execution ledger. Manual trades and overrides are kept.
 - Manual trades stored and editable, never merged or split.
 - Overrides for merge and split, persisted and keyed by execution ids.
 - Realised and unrealised totals, with live marks from the host quote feed.
-- Period filtering over openedAt, persisted with the page settings.
+- Period filtering uses `closedAt` for closed trades and `openedAt` for open
+  trades, persisted with the page settings. Presets are rolling from now; a
+  custom range uses inclusive IST From/To date-times and ends exactly at To
+  (date-only To means 23:59). A custom range is not a preset: the range control
+  sits on the right, opens on demand, and reads **Custom** once applied.
 - Column selection in the overflow, one preference shared by every journal and
   saved with the page settings. With no explicit choice, the panel width decides.
 - Selection mode in the overflow, off by default.
+- Journal-scoped broker accounts created from the overflow with broker type,
+  label, and client id.
+- Account list shared by the Executions tab, import picker, and capital ledger.
+- Import requires an existing account; it never creates one implicitly.
+- Fills are filtered to the active journal's accounts, so multiple journals never
+  share a matching bucket.
+- Capital ledger: starting balance, deposits, withdrawals, charges, and signed
+  carried-forward P&L, each assigned to a journal account.
+- NAV unitization, TWR, XIRR, max drawdown, current equity, and capital-adjusted
+  net P&L, all derived on read.
+- Per-trade capital at entry, peak allocation, and ROC.
+- Capital dialog with five summary cards, entry form, and history.
 
 ## Out of scope
 
 Chart markers, linking a manual trade to fills, playbook and attachments,
-multi-journal UI beyond the switcher, broker logins, non-CSV adapters, unrealised
-P&L, instrument metadata.
+multi-journal UI beyond the switcher, broker logins, non-CSV adapters,
+per-account P&L/NAV/win-rate scorecards, open-position marks in historical NAV,
+and instrument metadata. Accounts are provenance; journal metrics stay unified.
 
 ## Decided
 

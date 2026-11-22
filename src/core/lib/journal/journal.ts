@@ -4,13 +4,16 @@ import { ExecutionStore } from "./store";
 import { StorageExecutionPersistence } from "./storage-executions";
 import { StorageJournalPersistence } from "./storage-persistence";
 import { projectTrades } from "./projection";
+import { summarizeCapital, type CapitalSummary, type PerformanceInput } from "./performance";
 import { summarizeTrade, totalsOf } from "./trade";
 import type { TradeSortField } from "./trade";
 import { getAdapter } from "./adapters";
+import type { CapitalEntry, CapitalInput } from "./capital";
 import type {
   BrokerAccount,
   BrokerId,
   CommitImportInput,
+  CreateAccountInput,
   Execution,
   ExecutionQuery,
   ImportRecord,
@@ -33,7 +36,7 @@ export interface JournalState extends LedgerState {
  * one ledger key. The broker page's origin never holds journal data.
  */
 export class JournalApi {
-  readonly version = 1;
+  readonly version = 2;
   /** Resolves once the first round trip settles. It never rejects. */
   readonly ready: Promise<void>;
 
@@ -52,7 +55,7 @@ export class JournalApi {
 
   async state(): Promise<JournalState> {
     const ledger = await this.ledger.state();
-    const accounts = await this.executions.listAccounts().catch(() => []);
+    const accounts = await this.executions.listAccounts(ledger.journal.id);
 
     return { ...ledger, accounts };
   }
@@ -75,8 +78,65 @@ export class JournalApi {
     return state.accounts;
   }
 
-  async addAccount(input: { broker: BrokerId; accountId: string }): Promise<BrokerAccount> {
-    return this.executions.addAccount(input);
+  async listCapital(): Promise<CapitalEntry[]> {
+    return this.ledger.listCapital();
+  }
+
+  async addCapital(input: CapitalInput): Promise<CapitalEntry> {
+    const { journal } = await this.ledger.state();
+    const accounts = await this.executions.listAccounts(journal.id);
+    if (!accounts.some((account) => account.id === input.accountId)) {
+      throw new Error("Choose an account that belongs to this journal.");
+    }
+
+    return this.ledger.addCapital(input);
+  }
+
+  async deleteCapital(id: string): Promise<void> {
+    await this.ledger.deleteCapital(id);
+  }
+
+  /**
+   * NAV and capital-adjusted performance for the whole active journal. Trade
+   * filtering in the table does not narrow this: the denominator must always
+   * cover the full book.
+   */
+  async performance(
+    input: Pick<PerformanceInput, "since" | "until" | "now"> = {},
+  ): Promise<CapitalSummary> {
+    const { journal } = await this.ledger.state();
+    const [entries, trades] = await Promise.all([
+      this.ledger.listCapital(),
+      this.projectedTrades(journal),
+    ]);
+
+    return summarizeCapital({
+      entries,
+      trades: trades.map((trade) => summarizeTrade(trade)),
+      since: input.since,
+      until: input.until,
+      now: input.now,
+    });
+  }
+
+  async addAccount(input: CreateAccountInput): Promise<BrokerAccount> {
+    const { journal } = await this.ledger.state();
+    return this.executions.addAccount(journal.id, input);
+  }
+
+  async deleteAccount(id: string): Promise<void> {
+    const { journal } = await this.ledger.state();
+    const accounts = await this.executions.listAccounts(journal.id);
+    if (!accounts.some((account) => account.id === id)) {
+      throw new Error("That account does not belong to this journal.");
+    }
+
+    const capital = await this.ledger.listCapital();
+    if (capital.some((entry) => entry.accountId === id)) {
+      throw new Error("This account has capital entries. Delete those entries first.");
+    }
+
+    await this.executions.deleteAccount(id);
   }
 
   async createTrade(input: TradeInput): Promise<TradeSummary> {
@@ -93,13 +153,7 @@ export class JournalApi {
 
   async listTrades(query: TradeListQuery = {}): Promise<TradePage> {
     const { journal } = await this.ledger.state();
-    const [executions, manual, overrides] = await Promise.all([
-      this.executions.listExecutions(),
-      this.ledger.listManualTrades(),
-      this.ledger.listOverrides(journal.id),
-    ]);
-
-    const projected = projectTrades({ journal, executions, manualTrades: manual, overrides });
+    const projected = await this.projectedTrades(journal);
     const needle = query.symbol?.trim().toLowerCase() ?? "";
 
     const filtered = projected.filter((trade) => {
@@ -192,6 +246,18 @@ export class JournalApi {
     await this.writeOverride(journal.id, [...moved, ...kept], [moved, kept]);
   }
 
+  private async projectedTrades(journal: Journal): Promise<Trade[]> {
+    const accounts = await this.executions.listAccounts(journal.id);
+    const accountIds = accounts.map((account) => account.id);
+    const [executions, manual, overrides] = await Promise.all([
+      this.executions.listExecutions({ accountIds }),
+      this.ledger.listManualTrades(),
+      this.ledger.listOverrides(journal.id),
+    ]);
+
+    return projectTrades({ journal, executions, manualTrades: manual, overrides });
+  }
+
   private async writeOverride(
     journalId: string,
     executionIds: string[],
@@ -235,19 +301,30 @@ export class JournalApi {
   }
 
   async commitImport(input: CommitImportInput): Promise<ImportResult> {
+    const { journal } = await this.ledger.state();
+    const accounts = await this.executions.listAccounts(journal.id);
+    if (!accounts.some((account) => account.id === input.accountId)) {
+      throw new Error("Choose an account that belongs to this journal.");
+    }
+
     return this.executions.commitImport(input);
   }
 
   async listImports(accountId?: string): Promise<ImportRecord[]> {
-    return this.executions.listImports(accountId);
-  }
-
-  async clearAccount(accountId: string): Promise<void> {
-    await this.executions.clearAccount(accountId);
+    const { journal } = await this.ledger.state();
+    const accounts = await this.executions.listAccounts(journal.id);
+    const ids = accounts.map((account) => account.id);
+    if (accountId !== undefined && !ids.includes(accountId)) return [];
+    return this.executions.listImports(accountId === undefined ? ids : [accountId]);
   }
 
   async listExecutions(query: ExecutionQuery = {}): Promise<Execution[]> {
-    return this.executions.listExecutions(query);
+    const { journal } = await this.ledger.state();
+    const accounts = await this.executions.listAccounts(journal.id);
+    const ids = accounts.map((account) => account.id);
+    const allowed = query.accountIds ? query.accountIds.filter((id) => ids.includes(id)) : ids;
+
+    return this.executions.listExecutions({ ...query, accountIds: allowed });
   }
 
   dispose(): void {

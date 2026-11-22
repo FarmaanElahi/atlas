@@ -78,6 +78,11 @@ Every user-authored key, all in `chrome.storage.local`:
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `atlas.watchlist.v1.*`, `atlas.chartink.v1.*`, `atlas.ipo.v1.*`, `atlas.journal.v1.settings`, `atlas.journal.v2.ledger`, `atlas.journal.v2.executions` (with `raw` stripped), `atlas.indicators.v1` |
 
+The capital ledger lives inside `atlas.journal.v2.ledger`, so it restores with
+the journal without a new key or allowlist entry. Broker accounts live inside
+`atlas.journal.v2.executions` and carry their `journalId`; an older bundle's
+accounts are adopted by the active journal on first read.
+
 Excluded: `atlas.earnings.v1.cache`, `atlas.halal.v1.rows`, the backup's own
 metadata (`atlas.backup.v1.*`), and `raw` inside the executions key. Import
 records keep their metadata, with `hasRaw` cleared because the CSV text is not

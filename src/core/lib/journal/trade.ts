@@ -65,6 +65,7 @@ export interface TradeSummary {
   closedAt: number | null;
   durationMs: number | null;
   grossPnl: number;
+  /** Fees realised on the closed quantity, with entry fees prorated. */
   fees: number;
   /** Realised on the closed quantity. */
   netPnl: number;
@@ -173,7 +174,12 @@ export function summarizeTrade(trade: Trade, lastPrice: number | null = null): T
   const sign = trade.direction === "long" ? 1 : -1;
   const closedEntryValue = trade.realizedCost ?? avgEntryPrice * closedQuantity;
   const grossPnl = (exitValue - closedEntryValue) * sign;
-  const fees = trade.fills.reduce((total, fill) => total + fill.fee, 0);
+  // Only fees attached to the closed quantity are realised. Entry fees on an
+  // open remainder stay unrealised with that remainder.
+  const entryFees = entries.reduce((total, fill) => total + fill.fee, 0);
+  const exitFees = exits.reduce((total, fill) => total + fill.fee, 0);
+  const fees =
+    entryQuantity > EPSILON ? entryFees * (closedQuantity / entryQuantity) + exitFees : 0;
   const netPnl = grossPnl - fees;
 
   const returnPct = closedEntryValue > EPSILON ? (netPnl / closedEntryValue) * 100 : 0;
@@ -225,6 +231,73 @@ export function summarizeTrade(trade: Trade, lastPrice: number | null = null): T
 
 export function summarizeTrades(trades: readonly Trade[]): TradeTotals {
   return totalsOf(trades.map((trade) => summarizeTrade(trade)));
+}
+
+/** Closed trades belong to the period they closed in; open trades by opening. */
+export function isTradeInRange(
+  summary: TradeSummary,
+  since: number | null,
+  until: number | null,
+): boolean {
+  const at = summary.closedAt ?? summary.openedAt;
+  if (since !== null && at < since) return false;
+  if (until !== null && at > until) return false;
+  return true;
+}
+
+/** Mark-to-market P&L for the open quantity at one price. */
+export function markToMarket(summary: TradeSummary, price: number): number | null {
+  if (summary.openQuantity <= EPSILON || !Number.isFinite(price)) return null;
+  const sign = summary.trade.direction === "long" ? 1 : -1;
+  return round((price - summary.avgEntryPrice) * summary.openQuantity * sign, 2);
+}
+
+export interface OrderLeg {
+  /** Stable grouping key. Imported fills use their order id. */
+  key: string;
+  /** Broker order id for imported fills; null for hand-written fills. */
+  orderId: string | null;
+  side: FillSide;
+  quantity: number;
+  value: number;
+  fills: number;
+  at: number;
+  fillIds: string[];
+}
+
+/**
+ * Consolidates fills that share an order id. Imported fills already carry the
+ * order id as their fill id; manual fills are unique and stay one leg each.
+ */
+export function orderLegs(summary: TradeSummary): OrderLeg[] {
+  const legs = new Map<string, OrderLeg>();
+
+  for (const fill of summary.trade.fills) {
+    const key = fill.id.endsWith("-open") ? fill.id.slice(0, -5) : fill.id;
+    const existing = legs.get(key);
+    if (existing) {
+      existing.quantity += fill.quantity;
+      existing.value += fill.quantity * fill.price;
+      existing.fills += 1;
+      existing.at = Math.min(existing.at, fill.at);
+      existing.fillIds.push(fill.id);
+      continue;
+    }
+
+    const orderId = summary.trade.source === "imported" ? (key.split("|").pop() ?? key) : null;
+    legs.set(key, {
+      key,
+      orderId,
+      side: fill.side,
+      quantity: fill.quantity,
+      value: fill.quantity * fill.price,
+      fills: 1,
+      at: fill.at,
+      fillIds: [fill.id],
+    });
+  }
+
+  return [...legs.values()].sort((a, b) => a.at - b.at || a.key.localeCompare(b.key));
 }
 
 export function totalsOf(summaries: readonly TradeSummary[]): TradeTotals {

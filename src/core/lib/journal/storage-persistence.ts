@@ -1,3 +1,4 @@
+import type { CapitalEntry } from "./capital";
 import type { StorageApi } from "../storage/storage";
 import type { LedgerPersistence } from "./ledger";
 import type { TradeOverrideRecord } from "./projection";
@@ -5,7 +6,7 @@ import type { Trade } from "./trade";
 import type { Journal, JournalMeta } from "./types";
 
 export const JOURNAL_LEDGER_KEY = "atlas.journal.v2.ledger";
-const LEDGER_VERSION = 3;
+const LEDGER_VERSION = 4;
 
 interface LedgerRecord {
   version: number;
@@ -13,6 +14,7 @@ interface LedgerRecord {
   journals: Journal[];
   trades: Trade[];
   overrides: TradeOverrideRecord[];
+  capital: CapitalEntry[];
 }
 
 function emptyRecord(): LedgerRecord {
@@ -22,6 +24,7 @@ function emptyRecord(): LedgerRecord {
     journals: [],
     trades: [],
     overrides: [],
+    capital: [],
   };
 }
 
@@ -35,6 +38,12 @@ function parseRecord(raw: unknown): LedgerRecord {
   const journals = Array.isArray(raw.journals) ? (raw.journals as Journal[]) : [];
   const trades = Array.isArray(raw.trades) ? (raw.trades as Trade[]) : [];
   const overrides = Array.isArray(raw.overrides) ? (raw.overrides as TradeOverrideRecord[]) : [];
+  const capital = Array.isArray(raw.capital)
+    ? (raw.capital as CapitalEntry[]).map((entry) => ({
+        ...entry,
+        accountId: (entry as { accountId?: string | null }).accountId ?? "",
+      }))
+    : [];
   const meta = isRecord(raw.meta)
     ? {
         activeJournalId:
@@ -43,7 +52,7 @@ function parseRecord(raw: unknown): LedgerRecord {
       }
     : { activeJournalId: "", datasetVersion: 0 };
 
-  return { version: LEDGER_VERSION, meta, journals, trades, overrides };
+  return { version: LEDGER_VERSION, meta, journals, trades, overrides, capital };
 }
 
 /**
@@ -121,6 +130,28 @@ export class StorageJournalPersistence implements LedgerPersistence {
   async deleteOverride(id: string): Promise<void> {
     await this.mutate((record) => {
       record.overrides = record.overrides.filter((item) => item.id !== id);
+    });
+  }
+
+  listCapital(journalId: string): Promise<CapitalEntry[]> {
+    return this.read((record) =>
+      record.capital
+        .filter((entry) => entry.journalId === journalId)
+        .sort((a, b) => a.at - b.at || a.createdAt - b.createdAt),
+    );
+  }
+
+  async putCapital(entry: CapitalEntry): Promise<void> {
+    await this.mutate((record) => {
+      const index = record.capital.findIndex((item) => item.id === entry.id);
+      if (index === -1) record.capital.push(entry);
+      else record.capital[index] = entry;
+    });
+  }
+
+  async deleteCapital(id: string): Promise<void> {
+    await this.mutate((record) => {
+      record.capital = record.capital.filter((item) => item.id !== id);
     });
   }
 

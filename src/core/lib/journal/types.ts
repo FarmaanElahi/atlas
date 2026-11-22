@@ -1,10 +1,11 @@
 import type { PlatformSymbol } from "../earnings/types";
+import type { BrokerId } from "./brokers";
 
 // The platform symbol shape is shared with the earnings feed: exchange plus
 // trading symbol, never a colon-delimited string.
 export type { PlatformSymbol };
+export type { BrokerId };
 
-export type BrokerId = "zerodha";
 export type OrderSide = "buy" | "sell";
 export type TradeDirection = "long" | "short";
 export type TradeStatus = "open" | "win" | "loss" | "breakeven";
@@ -20,11 +21,21 @@ export interface Journal {
 }
 
 export interface BrokerAccount {
+  /** Journal-scoped account id. */
   id: string;
+  journalId: string;
   broker: BrokerId;
   /** User-supplied broker identifier. Half of the execution dedup key. */
   accountId: string;
+  /** Display name; defaults to the client id. */
+  label: string;
   createdAt: number;
+}
+
+export interface CreateAccountInput {
+  broker: BrokerId;
+  accountId: string;
+  label?: string;
 }
 
 export interface ParseError {
@@ -95,8 +106,8 @@ export interface ParseResult {
 }
 
 export interface CommitImportInput {
+  /** Stored journal account id. */
   accountId: string;
-  adapterId: BrokerId;
   fileName: string;
   raw: string;
   executions: ParsedExecution[];

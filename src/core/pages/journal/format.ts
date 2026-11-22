@@ -15,6 +15,16 @@ const dateTime = new Intl.DateTimeFormat("en-IN", {
   timeZone: IST,
 });
 
+const executionTime = new Intl.DateTimeFormat("en-IN", {
+  day: "2-digit",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+  timeZone: IST,
+});
+
 const timeOnly = new Intl.DateTimeFormat("en-IN", {
   hour: "2-digit",
   minute: "2-digit",
@@ -65,6 +75,11 @@ export function formatTimestamp(epochMs: number): string {
 
 export function formatClock(epochMs: number): string {
   return timeOnly.format(new Date(epochMs));
+}
+
+/** Date and time with the year, for consolidated order legs. */
+export function formatExecutionTime(epochMs: number): string {
+  return executionTime.format(new Date(epochMs));
 }
 
 /** `up` and `down` are presentation tones, not business states. */
