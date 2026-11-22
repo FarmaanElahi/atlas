@@ -403,6 +403,58 @@ describe("capital calculations", () => {
     expect(restarted.allTime.returnPct).toBe(0);
   });
 
+  it("keeps returns, P&L, drawdown, and trade metrics unchanged by a later deposit", () => {
+    const baseEntries = [capital("c1", "initial_balance", 1_000_000, START)];
+    const withDeposit = [...baseEntries, capital("c2", "deposit", 500_000, START + 60 * DAY)];
+    const before = summarizeCapital({
+      entries: baseEntries,
+      trades: [tradeA, tradeB],
+      now: START + 90 * DAY,
+    });
+    const after = summarizeCapital({
+      entries: withDeposit,
+      trades: [tradeA, tradeB],
+      now: START + 90 * DAY,
+    });
+
+    expect(after.allTime.currentCapital).toBe(before.allTime.currentCapital + 500_000);
+    expect(after.allTime.totalDeposits).toBe(500_000);
+    expect(after.allTime.netInflows).toBe(500_000);
+
+    for (const field of [
+      "nav",
+      "returnPct",
+      "grossPnl",
+      "tradeFees",
+      "capitalCharges",
+      "totalCharges",
+      "netPnl",
+      "peakNav",
+      "maxDrawdownPct",
+      "currentDrawdownPct",
+    ] as const) {
+      expect(after.allTime[field]).toBe(before.allTime[field]);
+    }
+
+    for (const field of [
+      "returnPct",
+      "grossReturnPct",
+      "grossPnl",
+      "charges",
+      "netPnl",
+      "drawdownPct",
+      "closedTrades",
+      "winningTrades",
+      "losingTrades",
+      "winRate",
+    ] as const) {
+      expect(after.period[field]).toBe(before.period[field]);
+    }
+
+    expect(after.tradeMetrics["trade-a"]).toEqual(before.tradeMetrics["trade-a"]);
+    expect(after.tradeMetrics["trade-b"]).toEqual(before.tradeMetrics["trade-b"]);
+  });
+
   it("solves a negative XIRR", () => {
     const entries = [capital("c1", "initial_balance", 1_000_000, START)];
     const losing = trade("losing", "long", [

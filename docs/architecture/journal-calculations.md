@@ -119,6 +119,11 @@ A deposit or withdrawal at the current NAV leaves the return unchanged. A
 charge lowers NAV. A total loss resets to NAV 0; a later deposit starts a new
 unit base at 100.
 
+`calculations.test.ts` also asserts that a later deposit changes only current
+capital, total deposits, net inflows, and units. NAV, TWR, gross/net P&L,
+charges, peak/current drawdown, win counts, and trade metrics for trades opened
+before the deposit stay identical.
+
 ### Period windows — `src/core/pages/journal/settings.ts`
 
 | Window | Start          | Test               |
