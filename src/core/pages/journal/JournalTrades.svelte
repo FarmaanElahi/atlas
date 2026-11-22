@@ -122,6 +122,7 @@
   }
 
   function rocText(summary: TradeSummary): string {
+    if (summary.exitQuantity === 0) return "—";
     const metrics = metricOf(summary);
     return metrics ? formatSignedPercent(metrics.rocPct) : "—";
   }
@@ -321,13 +322,21 @@
             {:else if column.id === "avgExitPrice"}
               <span class="atlas-journal__cell is-right">{formatPrice(summary.avgExitPrice)}</span>
             {:else if column.id === "netPnl"}
-              <span class="atlas-journal__cell is-right" data-tone={toneOf(summary.netPnl)}>
-                {formatSignedMoney(summary.netPnl)}
-              </span>
+              {#if summary.status === "open" && summary.exitQuantity === 0}
+                <span class="atlas-journal__cell is-right atlas-journal__open">—</span>
+              {:else}
+                <span class="atlas-journal__cell is-right" data-tone={toneOf(summary.netPnl)}>
+                  {formatSignedMoney(summary.netPnl)}
+                </span>
+              {/if}
             {:else if column.id === "returnPct"}
-              <span class="atlas-journal__cell is-right" data-tone={toneOf(summary.returnPct)}>
-                {formatSignedPercent(summary.returnPct)}
-              </span>
+              {#if summary.status === "open" && summary.exitQuantity === 0}
+                <span class="atlas-journal__cell is-right atlas-journal__open">—</span>
+              {:else}
+                <span class="atlas-journal__cell is-right" data-tone={toneOf(summary.returnPct)}>
+                  {formatSignedPercent(summary.returnPct)}
+                </span>
+              {/if}
             {:else if column.id === "allocPct"}
               <span class="atlas-journal__cell is-right">{allocationText(summary)}</span>
             {:else if column.id === "rocPct"}

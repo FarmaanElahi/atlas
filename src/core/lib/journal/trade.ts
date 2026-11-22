@@ -65,6 +65,7 @@ export interface TradeSummary {
   closedAt: number | null;
   durationMs: number | null;
   grossPnl: number;
+  /** Fees realised on the closed quantity, with entry fees prorated. */
   fees: number;
   /** Realised on the closed quantity. */
   netPnl: number;
@@ -173,7 +174,12 @@ export function summarizeTrade(trade: Trade, lastPrice: number | null = null): T
   const sign = trade.direction === "long" ? 1 : -1;
   const closedEntryValue = trade.realizedCost ?? avgEntryPrice * closedQuantity;
   const grossPnl = (exitValue - closedEntryValue) * sign;
-  const fees = trade.fills.reduce((total, fill) => total + fill.fee, 0);
+  // Only fees attached to the closed quantity are realised. Entry fees on an
+  // open remainder stay unrealised with that remainder.
+  const entryFees = entries.reduce((total, fill) => total + fill.fee, 0);
+  const exitFees = exits.reduce((total, fill) => total + fill.fee, 0);
+  const fees =
+    entryQuantity > EPSILON ? entryFees * (closedQuantity / entryQuantity) + exitFees : 0;
   const netPnl = grossPnl - fees;
 
   const returnPct = closedEntryValue > EPSILON ? (netPnl / closedEntryValue) * 100 : 0;
@@ -225,6 +231,13 @@ export function summarizeTrade(trade: Trade, lastPrice: number | null = null): T
 
 export function summarizeTrades(trades: readonly Trade[]): TradeTotals {
   return totalsOf(trades.map((trade) => summarizeTrade(trade)));
+}
+
+/** Mark-to-market P&L for the open quantity at one price. */
+export function markToMarket(summary: TradeSummary, price: number): number | null {
+  if (summary.openQuantity <= EPSILON || !Number.isFinite(price)) return null;
+  const sign = summary.trade.direction === "long" ? 1 : -1;
+  return round((price - summary.avgEntryPrice) * summary.openQuantity * sign, 2);
 }
 
 export function totalsOf(summaries: readonly TradeSummary[]): TradeTotals {

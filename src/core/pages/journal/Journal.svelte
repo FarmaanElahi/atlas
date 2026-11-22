@@ -2,6 +2,7 @@
   import { onDestroy, onMount } from "svelte";
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
   import type { Trade, TradePage, TradeSummary } from "@atlas/core/lib/journal/trade";
+  import { markToMarket } from "@atlas/core/lib/journal/trade";
   import type { ChartApi } from "@atlas/types/chart";
   import type { BrokerAccount, MatchingPolicy } from "@atlas/core/lib/journal/types";
   import type { CapitalSummary } from "@atlas/core/lib/journal/performance";
@@ -29,6 +30,7 @@
   import {
     DEFAULT_SETTINGS,
     parseSettings,
+    periodStart,
     toTradeQuery,
     type JournalPeriod,
     type JournalSettings,
@@ -111,44 +113,26 @@
     { key: "all", label: "All" },
   ];
 
-  function periodStart(key: JournalPeriod, now = Date.now()): number | null {
-    if (key === "all") return null;
-    const date = new Date(now);
-    if (key === "ytd") return Date.UTC(date.getUTCFullYear(), 0, 1);
-    const days =
-      key === "1w" ? 7 : key === "1m" ? 30 : key === "3m" ? 90 : key === "6m" ? 180 : 365;
-    return now - days * 24 * 60 * 60 * 1000;
-  }
-
   let visibleTrades = $derived.by(() => {
     const start = periodStart(settings.period);
     if (start === null) return page.trades;
     return page.trades.filter((summary) => summary.openedAt >= start);
   });
 
-  let metrics = $derived.by(() => {
-    const closed = visibleTrades.filter((summary) => summary.status !== "open");
-    const wins = closed.filter((summary) => summary.status === "win").length;
-    const realized = visibleTrades.reduce((total, summary) => total + summary.netPnl, 0);
-    const unrealized = visibleTrades.reduce((total, summary) => total + (markOf(summary) ?? 0), 0);
-    const anyMark = visibleTrades.some(
+  let openPositions = $derived(page.trades.filter((summary) => summary.status === "open").length);
+
+  let unrealised = $derived.by(() => {
+    const total = page.trades.reduce((sum, summary) => sum + (markOf(summary) ?? 0), 0);
+    const anyMark = page.trades.some(
       (summary) => summary.status === "open" && markOf(summary) !== null,
     );
-
-    return {
-      realized: Math.round(realized * 100) / 100,
-      unrealized: anyMark ? Math.round(unrealized * 100) / 100 : null,
-      winRate: closed.length > 0 ? (wins / closed.length) * 100 : 0,
-      count: visibleTrades.length,
-      open: visibleTrades.filter((summary) => summary.status === "open").length,
-    };
+    return anyMark ? Math.round(total * 100) / 100 : null;
   });
 
   function markOf(summary: TradeSummary): number | null {
     const price = prices.get(priceKey(summary.trade.symbol));
     if (price === undefined) return null;
-    const sign = summary.trade.direction === "long" ? 1 : -1;
-    return Math.round((price - summary.avgEntryPrice) * summary.openQuantity * sign * 100) / 100;
+    return markToMarket(summary, price);
   }
 
   function setPeriod(period: JournalPeriod): void {
@@ -786,112 +770,111 @@
 
     <div class="atlas-journal__performance">
       {#if capitalSummary?.hasCapital}
+        <div class="atlas-journal__stat">
+          <div class="atlas-journal__stat-head">
+            <span class="atlas-journal__stat-label">Gross P&amp;L (Trades)</span>
+            <span
+              class="atlas-journal__stat-badge"
+              data-tone={toneOf(capitalSummary.period.grossReturnPct)}
+              title="Gross P&L over starting capital"
+            >
+              {formatSignedPercent(capitalSummary.period.grossReturnPct)}
+            </span>
+          </div>
+          <span
+            class="atlas-journal__stat-value"
+            data-tone={toneOf(capitalSummary.period.grossPnl)}
+          >
+            {formatSignedMoney(capitalSummary.period.grossPnl)}
+          </span>
+          <span class="atlas-journal__stat-sub">
+            {capitalSummary.period.carriedForwardPnl === 0
+              ? "Pure trade executions"
+              : `Incl. ${formatSignedMoney(capitalSummary.period.carriedForwardPnl)} CF`}
+          </span>
+        </div>
+
+        <div class="atlas-journal__stat">
+          <div class="atlas-journal__stat-head">
+            <span class="atlas-journal__stat-label">Net P&amp;L (Post-Fees)</span>
+            <span
+              class="atlas-journal__stat-badge"
+              data-tone={toneOf(capitalSummary.period.returnPct)}
+              title="NAV time-weighted return"
+            >
+              {formatSignedPercent(capitalSummary.period.returnPct)}
+            </span>
+          </div>
+          <span class="atlas-journal__stat-value" data-tone={toneOf(capitalSummary.period.netPnl)}>
+            {formatSignedMoney(capitalSummary.period.netPnl)}
+          </span>
+          <span class="atlas-journal__stat-sub">
+            {capitalSummary.period.charges > 0
+              ? `Incl. -${formatMoney(capitalSummary.period.charges)} charges`
+              : "True TWR unitization"}
+          </span>
+        </div>
+
         <button
-          class="atlas-journal__portfolio"
+          class="atlas-journal__stat is-primary"
           type="button"
           title="Open the capital ledger"
           onclick={openCapital}
         >
-          <span class="atlas-journal__metric-label">Portfolio</span>
-          <span class="atlas-journal__portfolio-value">
+          <span class="atlas-journal__stat-label">Total Portfolio Capital</span>
+          <span class="atlas-journal__stat-value">
             {formatMoney(capitalSummary.allTime.currentCapital)}
           </span>
-          <span class="atlas-journal__portfolio-sub">
-            NAV {capitalSummary.period.endingNav.toFixed(1)}
-          </span>
+          <span class="atlas-journal__stat-sub">Unified all accounts</span>
         </button>
 
-        <div class="atlas-journal__metric">
-          <span class="atlas-journal__metric-label">NAV return</span>
-          <span
-            class="atlas-journal__metric-value"
-            data-tone={toneOf(capitalSummary.period.returnPct)}
-          >
-            {formatSignedPercent(capitalSummary.period.returnPct)}
+        <div class="atlas-journal__stat">
+          <span class="atlas-journal__stat-label">Win Rate</span>
+          <span class="atlas-journal__stat-value">
+            {capitalSummary.period.winRate.toFixed(1)}%
+          </span>
+          <span class="atlas-journal__stat-sub">
+            ({capitalSummary.period.winningTrades}/{capitalSummary.period.closedTrades} closed)
           </span>
         </div>
-        <div class="atlas-journal__metric">
-          <span class="atlas-journal__metric-label">XIRR</span>
-          <span
-            class="atlas-journal__metric-value"
-            data-tone={capitalSummary.period.xirrPct === null
-              ? "flat"
-              : toneOf(capitalSummary.period.xirrPct)}
-          >
-            {capitalSummary.period.xirrPct === null
-              ? "—"
-              : formatSignedPercent(capitalSummary.period.xirrPct)}
-          </span>
-        </div>
-        <div class="atlas-journal__metric">
-          <span class="atlas-journal__metric-label">Net P&amp;L</span>
-          <span
-            class="atlas-journal__metric-value"
-            data-tone={toneOf(capitalSummary.period.netPnl)}
-          >
-            {formatSignedMoney(capitalSummary.period.netPnl)}
-          </span>
-        </div>
-        <div class="atlas-journal__metric">
-          <span class="atlas-journal__metric-label">Max DD</span>
-          <span class="atlas-journal__metric-value atlas-journal__metric-value--drawdown">
+
+        <div class="atlas-journal__stat">
+          <span class="atlas-journal__stat-label">Max Drawdown</span>
+          <span class="atlas-journal__stat-value is-drawdown">
             {capitalSummary.period.drawdownPct > 0
               ? `-${capitalSummary.period.drawdownPct.toFixed(1)}%`
               : "0.0%"}
           </span>
+          <span class="atlas-journal__stat-sub">
+            Open: {openPositions} position{openPositions === 1 ? "" : "s"}
+          </span>
+        </div>
+
+        <div class="atlas-journal__performance-note">
+          <span>NAV {capitalSummary.period.endingNav.toFixed(1)}</span>
+          <span>
+            XIRR {capitalSummary.period.xirrPct === null
+              ? "—"
+              : formatSignedPercent(capitalSummary.period.xirrPct)}
+          </span>
+          <span>
+            Unrealised {unrealised === null ? "—" : formatSignedMoney(unrealised)}
+          </span>
         </div>
       {:else}
         <button
-          class="atlas-journal__portfolio is-empty"
+          class="atlas-journal__stat is-primary is-empty"
           type="button"
           title="Open the capital ledger"
           onclick={openCapital}
         >
-          <span class="atlas-journal__metric-label">Portfolio</span>
-          <span class="atlas-journal__portfolio-value">Set capital</span>
+          <span class="atlas-journal__stat-label">Total Portfolio Capital</span>
+          <span class="atlas-journal__stat-value">Set capital</span>
+          <span class="atlas-journal__stat-sub">
+            Add a starting balance to measure NAV return
+          </span>
         </button>
-        <span class="atlas-journal__performance-hint">
-          Add a starting balance to measure NAV return around deposits and withdrawals.
-        </span>
       {/if}
-    </div>
-
-    <div class="atlas-journal__metrics">
-      <div class="atlas-journal__metric">
-        <span class="atlas-journal__metric-label">Realised</span>
-        <span
-          class="atlas-journal__metric-value"
-          data-tone={metrics.realized === 0 ? "flat" : metrics.realized > 0 ? "up" : "down"}
-        >
-          {metrics.realized >= 0 ? "+" : ""}{metrics.realized.toFixed(2)}
-        </span>
-      </div>
-      <div class="atlas-journal__metric">
-        <span class="atlas-journal__metric-label">Unrealised</span>
-        <span
-          class="atlas-journal__metric-value"
-          data-tone={metrics.unrealized === null
-            ? "flat"
-            : metrics.unrealized > 0
-              ? "up"
-              : metrics.unrealized < 0
-                ? "down"
-                : "flat"}
-        >
-          {metrics.unrealized === null
-            ? "—"
-            : `${metrics.unrealized > 0 ? "+" : ""}${metrics.unrealized.toFixed(2)}`}
-        </span>
-      </div>
-
-      <div class="atlas-journal__metric">
-        <span class="atlas-journal__metric-label">Win rate</span>
-        <span class="atlas-journal__metric-value">{metrics.winRate.toFixed(0)}%</span>
-      </div>
-      <div class="atlas-journal__metric">
-        <span class="atlas-journal__metric-label">Trades</span>
-        <span class="atlas-journal__metric-value">{metrics.count}</span>
-      </div>
     </div>
 
     <JournalTrades

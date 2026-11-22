@@ -154,7 +154,8 @@ For the closed quantity only.
 
 ```text
 grossPnl  = (Σ exit value − Σ consumed entry value) × sign   (+1 long, −1 short)
-netPnl    = grossPnl − Σ fees
+fees      = entry fees × closedQuantity / entryQuantity + exit fees
+netPnl    = grossPnl − fees
 returnPct = netPnl / consumed entry value × 100
 rMultiple = netPnl / |(avgEntry − stopLoss) × closedQuantity|   (when a stop exists)
 status    = open while it has remaining quantity, else win / loss / breakeven

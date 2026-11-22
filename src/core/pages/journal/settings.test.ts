@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, parseSettings, toTradeQuery } from "./settings";
+import { DEFAULT_SETTINGS, parseSettings, periodStart, toTradeQuery } from "./settings";
 
 describe("parseSettings", () => {
   it("falls back to defaults for an absent record", () => {
@@ -55,5 +55,23 @@ describe("toTradeQuery", () => {
     const query = toTradeQuery({ ...DEFAULT_SETTINGS, sortColumn: "allocPct" });
 
     expect(query.sort).toEqual({ field: "openedAt", descending: true });
+  });
+});
+
+describe("periodStart", () => {
+  const now = Date.UTC(2026, 5, 15, 12, 0, 0);
+  const day = 24 * 60 * 60 * 1000;
+
+  it("maps rolling windows to their exact start", () => {
+    expect(periodStart("1w", now)).toBe(now - 7 * day);
+    expect(periodStart("1m", now)).toBe(now - 30 * day);
+    expect(periodStart("3m", now)).toBe(now - 90 * day);
+    expect(periodStart("6m", now)).toBe(now - 180 * day);
+    expect(periodStart("1y", now)).toBe(now - 365 * day);
+  });
+
+  it("maps YTD to January 1 UTC and all to null", () => {
+    expect(periodStart("ytd", now)).toBe(Date.UTC(2026, 0, 1));
+    expect(periodStart("all", now)).toBeNull();
   });
 });

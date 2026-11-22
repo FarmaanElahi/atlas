@@ -5,6 +5,7 @@ for the feature.
 
 Related: [Journal API](../api/journal.md),
 [Journal state](journal-state.md), [Backup API](../api/backup.md),
+[Journal calculations](journal-calculations.md),
 [Atlas architecture](../architecture.md).
 
 ## Why
@@ -238,13 +239,19 @@ interface CapitalSummary {
     endingCapital: number;
     startingNav: number;
     endingNav: number;
+    /** NAV time-weighted return. */
     returnPct: number;
+    /** Gross P&L over starting capital, including carried-forward P&L. */
+    grossReturnPct: number;
     netInflows: number;
     grossPnl: number;
+    carriedForwardPnl: number;
     charges: number;
     netPnl: number;
     drawdownPct: number;
     closedTrades: number;
+    winningTrades: number;
+    losingTrades: number;
     winRate: number;
     /** Annual money-weighted return for the period. */
     xirrPct: number | null;
@@ -261,13 +268,16 @@ interface CapitalSummary {
 ### Journal header and strip
 
 - A wallet button in the header, plus **Capital ledger** in the overflow menu.
-- A performance strip above the existing metrics row:
-  - **Portfolio** — current equity; opens the capital ledger.
-  - **NAV return** — selected-period TWR.
-  - **XIRR** — selected-period money-weighted return.
-  - **Net P&L** — selected-period gross minus charges.
-  - **Max DD** — selected-period max drawdown.
-- The existing Realised, Unrealised, Win rate, and Trades row stays.
+- A performance strip in the terminal metric format:
+  - **Gross P&L (Trades)** — trade gross plus carried-forward P&L, with gross
+    return over starting capital and the CF amount.
+  - **Net P&L (Post-Fees)** — gross minus fees and capital charges, with the NAV
+    time-weighted return and the charge amount.
+  - **Total Portfolio Capital** — current journal equity, unified across
+    accounts.
+  - **Win Rate** — winning ÷ closed trades, with the count.
+  - **Max Drawdown** — period peak-to-trough NAV drawdown, with open positions.
+- A line below the cards shows NAV, XIRR, and unrealised P&L.
 - With no capital entries the strip shows **Set capital**, not zeroes or fake
   percentages.
 
@@ -364,6 +374,11 @@ Unit tests for the engine:
 14. XIRR returns `null` before the ledger spans 30 days.
 15. A capital entry without an account from this journal is rejected.
 16. An account with capital history is not removed.
+17. A fixture asserts every `CapitalTotals`, `CapitalPeriod`, and
+    `TradePerformance` field together, including gross/net/charges/CF, NAV,
+    TWR, XIRR, drawdown, win counts, allocation, and ROC.
+18. A fixture asserts every `TradeSummary` field: quantities, averages, times,
+    gross/fees/net, return, R, status, unrealised, and totals.
 
 Store tests:
 

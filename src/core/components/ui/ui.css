@@ -3347,40 +3347,6 @@
   color: var(--atlas-fg);
 }
 
-.atlas-journal__metrics {
-  display: grid;
-  flex: 0 0 auto;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1px;
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--atlas-border);
-  background: var(--atlas-panel);
-}
-
-.atlas-journal__metric {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-}
-
-.atlas-journal__metric-label {
-  font-size: 9px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--atlas-muted);
-}
-
-.atlas-journal__metric-value {
-  overflow: hidden;
-  font-size: 13px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--atlas-fg);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .atlas-journal__table {
   display: flex;
   flex: 1 1 auto;
@@ -3495,13 +3461,11 @@
   color: var(--atlas-down);
 }
 
-.atlas-journal__cell[data-tone="up"],
-.atlas-journal__metric-value[data-tone="up"] {
+.atlas-journal__cell[data-tone="up"] {
   color: var(--atlas-up);
 }
 
-.atlas-journal__cell[data-tone="down"],
-.atlas-journal__metric-value[data-tone="down"] {
+.atlas-journal__cell[data-tone="down"] {
   color: var(--atlas-down);
 }
 
@@ -4612,36 +4576,94 @@
   cursor: pointer;
 }
 
-/* Journal performance: portfolio, NAV, XIRR, P&L, drawdown. */
+/* Journal performance cards: gross, net, capital, win rate, drawdown. */
 .atlas-journal__performance {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
-  gap: 8px 10px;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 6px;
   padding: 8px 10px;
   border-bottom: 1px solid var(--atlas-border);
   background: color-mix(in srgb, var(--atlas-accent) 4%, var(--atlas-panel));
 }
 
-.atlas-journal__portfolio {
+.atlas-journal__stat {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
   min-width: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
+  padding: 7px 8px;
+  border: 1px solid var(--atlas-border);
+  border-radius: 4px;
+  background: var(--atlas-panel);
   color: var(--atlas-fg);
   text-align: left;
+}
+
+button.atlas-journal__stat {
+  font: inherit;
   cursor: pointer;
 }
 
-.atlas-journal__portfolio:hover .atlas-journal__portfolio-value {
-  text-decoration: underline;
+button.atlas-journal__stat:hover {
+  border-color: color-mix(in srgb, var(--atlas-accent) 55%, var(--atlas-border));
 }
 
-.atlas-journal__portfolio-value {
-  overflow: hidden;
+.atlas-journal__stat.is-primary {
+  border-color: color-mix(in srgb, var(--atlas-accent) 55%, var(--atlas-border));
+}
+
+.atlas-journal__stat.is-primary .atlas-journal__stat-value {
   color: var(--atlas-accent);
+}
+
+.atlas-journal__stat.is-empty .atlas-journal__stat-value {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.atlas-journal__stat-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+}
+
+.atlas-journal__stat-label {
+  overflow: hidden;
+  color: var(--atlas-muted);
+  font-size: 8.5px;
+  letter-spacing: 0.04em;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.atlas-journal__stat-badge {
+  flex: 0 0 auto;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--atlas-fg) 8%, transparent);
+  color: var(--atlas-muted);
+  font-size: 9px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.atlas-journal__stat-badge[data-tone="up"] {
+  background: color-mix(in srgb, var(--atlas-up) 14%, transparent);
+  color: var(--atlas-up);
+}
+
+.atlas-journal__stat-badge[data-tone="down"] {
+  background: color-mix(in srgb, var(--atlas-down) 14%, transparent);
+  color: var(--atlas-down);
+}
+
+.atlas-journal__stat-value {
+  overflow: hidden;
+  color: var(--atlas-fg);
   font-size: 13px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -4649,29 +4671,36 @@
   white-space: nowrap;
 }
 
-.atlas-journal__portfolio-sub {
+.atlas-journal__stat-value[data-tone="up"] {
+  color: var(--atlas-up);
+}
+
+.atlas-journal__stat-value[data-tone="down"] {
+  color: var(--atlas-down);
+}
+
+.atlas-journal__stat-value.is-drawdown {
+  color: #f59e0b;
+}
+
+.atlas-journal__stat-sub {
   overflow: hidden;
   color: var(--atlas-muted);
   font-size: 9px;
+  line-height: 1.25;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.atlas-journal__portfolio.is-empty .atlas-journal__portfolio-value {
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.atlas-journal__performance-hint {
-  grid-column: span 2;
-  align-self: center;
+.atlas-journal__performance-note {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  gap: 3px 10px;
+  padding-top: 1px;
   color: var(--atlas-muted);
-  font-size: 10px;
-  line-height: 1.35;
-}
-
-.atlas-journal__metric-value--drawdown {
-  color: #f59e0b;
+  font-size: 9.5px;
+  font-variant-numeric: tabular-nums;
 }
 
 .atlas-journal__column:not(button) {

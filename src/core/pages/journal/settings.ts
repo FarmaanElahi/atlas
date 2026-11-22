@@ -82,6 +82,14 @@ export function parseSettings(raw: unknown): JournalSettings {
   };
 }
 
+export function periodStart(key: JournalPeriod, now = Date.now()): number | null {
+  if (key === "all") return null;
+  const date = new Date(now);
+  if (key === "ytd") return Date.UTC(date.getUTCFullYear(), 0, 1);
+  const days = key === "1w" ? 7 : key === "1m" ? 30 : key === "3m" ? 90 : key === "6m" ? 180 : 365;
+  return now - days * 24 * 60 * 60 * 1000;
+}
+
 export function toTradeQuery(settings: JournalSettings): TradeListQuery {
   const field = settings.sortColumn ? sortFieldForColumn(settings.sortColumn) : null;
   const query: TradeListQuery = {

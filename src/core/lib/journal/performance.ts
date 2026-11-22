@@ -58,12 +58,17 @@ export interface CapitalPeriod {
   startingNav: number;
   endingNav: number;
   returnPct: number;
+  /** Gross P&L as a share of starting capital. Includes carried-forward P&L. */
+  grossReturnPct: number;
   netInflows: number;
   grossPnl: number;
+  carriedForwardPnl: number;
   charges: number;
   netPnl: number;
   drawdownPct: number;
   closedTrades: number;
+  winningTrades: number;
+  losingTrades: number;
   winRate: number;
   /** Annual money-weighted return for the period. */
   xirrPct: number | null;
@@ -134,12 +139,16 @@ function zeroSummary(): CapitalSummary {
       startingNav: BASE_NAV,
       endingNav: BASE_NAV,
       returnPct: 0,
+      grossReturnPct: 0,
       netInflows: 0,
       grossPnl: 0,
+      carriedForwardPnl: 0,
       charges: 0,
       netPnl: 0,
       drawdownPct: 0,
       closedTrades: 0,
+      winningTrades: 0,
+      losingTrades: 0,
       winRate: 0,
       xirrPct: null,
     },
@@ -469,9 +478,11 @@ export function summarizeCapital(input: PerformanceInput): CapitalSummary {
 
   let periodNetInflows = 0;
   let periodGrossPnl = 0;
+  let periodCarriedForwardPnl = 0;
   let periodCharges = 0;
   let periodClosedTrades = 0;
   let periodWins = 0;
+  let periodLosses = 0;
   let periodPeak = startNav;
   let periodDrawdown = 0;
 
@@ -480,7 +491,10 @@ export function summarizeCapital(input: PerformanceInput): CapitalSummary {
     if (entry.eventType === "deposit") periodNetInflows += entry.amount;
     else if (entry.eventType === "withdrawal") periodNetInflows -= entry.amount;
     else if (entry.eventType === "charges") periodCharges += entry.amount;
-    else if (entry.eventType === "carried_forward_pnl") periodGrossPnl += entry.amount;
+    else if (entry.eventType === "carried_forward_pnl") {
+      periodCarriedForwardPnl += entry.amount;
+      periodGrossPnl += entry.amount;
+    }
   }
 
   for (const summary of closedTrades) {
@@ -489,6 +503,7 @@ export function summarizeCapital(input: PerformanceInput): CapitalSummary {
     periodGrossPnl += summary.grossPnl;
     periodCharges += summary.fees;
     if (summary.netPnl > EPSILON) periodWins += 1;
+    else if (summary.netPnl < -EPSILON) periodLosses += 1;
   }
 
   for (const point of snapshots) {
@@ -527,6 +542,7 @@ export function summarizeCapital(input: PerformanceInput): CapitalSummary {
 
   const allTimeXirr = xirr(allTimeFlows);
   const periodXirr = xirr(periodFlows);
+  const periodGrossReturnPct = start.capital > EPSILON ? (periodGrossPnl / start.capital) * 100 : 0;
 
   return {
     hasCapital: true,
@@ -555,12 +571,16 @@ export function summarizeCapital(input: PerformanceInput): CapitalSummary {
       startingNav: round(startNav, 4),
       endingNav: round(endNav, 4),
       returnPct: round(periodReturnPct, 4),
+      grossReturnPct: round(periodGrossReturnPct, 4),
       netInflows: round(periodNetInflows, 2),
       grossPnl: round(periodGrossPnl, 2),
+      carriedForwardPnl: round(periodCarriedForwardPnl, 2),
       charges: round(periodCharges, 2),
       netPnl: round(periodGrossPnl - periodCharges, 2),
       drawdownPct: round(periodDrawdown, 4),
       closedTrades: periodClosedTrades,
+      winningTrades: periodWins,
+      losingTrades: periodLosses,
       winRate: periodClosedTrades > 0 ? round((periodWins / periodClosedTrades) * 100, 2) : 0,
       xirrPct: periodXirr === null ? null : round(periodXirr, 4),
     },

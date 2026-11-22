@@ -23,7 +23,8 @@ Code:
 Related: [Widget bar API](widget-bar.md), [Platform Symbols API](platform-symbols.md),
 [Background bridge](background-bridge.md), [Storage API](storage.md),
 [Atlas architecture](../architecture.md),
-[Journal state](../architecture/journal-state.md).
+[Journal state](../architecture/journal-state.md),
+[Journal calculations](../architecture/journal-calculations.md).
 
 ## Purpose
 
@@ -107,7 +108,7 @@ interface TradeSummary {
   closedAt: number | null; // latest fill, or null while open
   durationMs: number | null;
   grossPnl: number; // realised on the closed quantity
-  fees: number;
+  fees: number; // realised fees; entry fees prorated to the closed quantity
   netPnl: number;
   returnPct: number;
   rMultiple: number | null;
@@ -244,7 +245,7 @@ avgExitPrice  = Σ(exit qty × price) / exitQuantity
 
 grossPnl = (Σ exit qty × price − Σ entry qty × price) × sign
            sign = +1 for long, −1 for short
-fees     = Σ fill fees
+fees     = entry fees × closedQuantity / entryQuantity + exit fees
 netPnl   = grossPnl − fees
 returnPct = netPnl / closedEntryValue × 100
             closedEntryValue = avgEntryPrice × closedQuantity
@@ -266,6 +267,10 @@ Two rules that are easy to get wrong:
 - A trade whose entries total 100 and exits total 40 is **open**, even though it
   has a realised P&L. `netPnl` covers the 40, `openQuantity` is 60, and the
   status is `open`.
+
+Entry fees are prorated to the closed quantity. An open trade with no exits has
+no realised fees and `netPnl` is zero; the entry fees stay attached to the open
+remainder.
 
 ## Capital ledger and NAV
 
@@ -357,13 +362,19 @@ interface CapitalSummary {
     endingCapital: number;
     startingNav: number;
     endingNav: number;
+    /** NAV time-weighted return. */
     returnPct: number;
+    /** Gross P&L over starting capital, including carried-forward P&L. */
+    grossReturnPct: number;
     netInflows: number;
     grossPnl: number;
+    carriedForwardPnl: number;
     charges: number;
     netPnl: number;
     drawdownPct: number;
     closedTrades: number;
+    winningTrades: number;
+    losingTrades: number;
     winRate: number;
     xirrPct: number | null;
   };
@@ -571,9 +582,26 @@ One page in the host widget bar, titled **Journal**, with two tabs.
 - **Executions** — journal accounts, their fills, import history, and account
   removal.
 
-The performance strip shows Portfolio (current equity), NAV return, XIRR, Net
-P&L, and Max DD for the selected period. With no capital ledger it offers **Set
-capital** instead of zeroes.
+The performance strip uses the terminal metric format for the selected period:
+
+| Card                    | Value                             | Badge / subtext                     |
+| ----------------------- | --------------------------------- | ----------------------------------- |
+| Gross P&L (Trades)      | trade gross + carried-forward P&L | gross ÷ starting capital; CF amount |
+| Net P&L (Post-Fees)     | gross − fees and capital charges  | NAV TWR; charges                    |
+| Total Portfolio Capital | current journal equity            | Unified all accounts                |
+| Win Rate                | wins ÷ closed trades              | winning / closed                    |
+| Max Drawdown            | peak-to-trough NAV drawdown       | open position count                 |
+
+`grossPnl` includes carried-forward P&L, matching the terminal's Gross P&L card.
+`netPnl` subtracts trade fees and capital charges once. The Net P&L badge is the
+NAV time-weighted return, so deposits and withdrawals do not distort it. A line
+below the cards shows NAV, XIRR, and unrealised P&L.
+
+With no capital ledger the strip offers **Set capital** instead of zeroes.
+
+Trade rows show **—** for Net P&L and Return while a trade has no exits. Entry
+fees on the open remainder are not realised yet, so an open position does not
+show a negative fee-only P&L.
 
 The header has **Capital ledger** (wallet), **New trade**, and on the Executions
 tab the Import action. The overflow has **New account**, **New journal**,
