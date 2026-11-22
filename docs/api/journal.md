@@ -453,6 +453,9 @@ tab.
 
 - Import creates executions and an import record for an existing account. It
   creates no trades directly.
+- A successful import refreshes the trade projection, performance strip, and
+  Executions tab immediately. **Done** only closes the dialog; closing with the
+  X cannot leave stale data.
 - Imported trades are a projection over the active journal's executions.
 - The account picker and the capital account picker show the same list.
 - Adding a second broker does not split the metrics; it only adds provenance.

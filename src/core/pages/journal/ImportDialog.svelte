@@ -8,10 +8,11 @@
     accounts: BrokerAccount[];
     onClose: () => void;
     onImported: () => void;
+    onCommitted: () => void;
     onAddAccount: () => void;
   }
 
-  let { accounts, onClose, onImported, onAddAccount }: Props = $props();
+  let { accounts, onClose, onImported, onCommitted, onAddAccount }: Props = $props();
 
   let accountId = $state("");
   let fileName = $state("");
@@ -105,6 +106,7 @@
         totalRows: parsed.totalRows,
       });
       committed = { inserted: result.inserted, duplicates: result.duplicates };
+      onCommitted();
     } catch (cause) {
       error = cause instanceof Error ? cause.message : String(cause);
     } finally {

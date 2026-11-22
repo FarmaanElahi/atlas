@@ -52,6 +52,7 @@
   let capitalOpen = $state(false);
   let accountOpen = $state(false);
   let accountReturnToCapital = $state(false);
+  let executionsRefresh = $state(0);
   let performanceSequence = 0;
   let settings = $state<JournalSettings>({ ...DEFAULT_SETTINGS });
   let page = $state<TradePage>({
@@ -466,6 +467,12 @@
 
   function onImported(): void {
     importOpen = false;
+    executionsRefresh += 1;
+    void refresh();
+  }
+
+  function onImportCommitted(): void {
+    executionsRefresh += 1;
     void refresh();
   }
 </script>
@@ -908,7 +915,7 @@
       onReload={refresh}
     />
   {:else}
-    {#key activeJournalId}
+    {#key `${activeJournalId}:${executionsRefresh}`}
       <JournalExecutions
         {accounts}
         onChanged={() => void refresh()}
@@ -937,6 +944,7 @@
     <ImportDialog
       {accounts}
       onClose={() => (importOpen = false)}
+      onCommitted={onImportCommitted}
       {onImported}
       onAddAccount={() => {
         importOpen = false;
