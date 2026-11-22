@@ -1,10 +1,11 @@
 # Journal API
 
-Status: **internal v1**
+Status: **internal v2**
 
 Code:
 
 - `src/core/lib/journal/types.ts` — `Trade`, `TradeFill`, `TradeSummary`, `Journal`, `BrokerAccount`
+- `src/core/lib/journal/brokers.ts` — broker ids and display names
 - `src/core/lib/journal/capital.ts` — `CapitalEntry` and `CapitalEventType`
 - `src/core/lib/journal/performance.ts` — NAV unitization, TWR, XIRR, drawdown, allocation
 - `src/core/lib/journal/trade.ts` — derived quantities, P&L, return, R, and status
@@ -15,7 +16,7 @@ Code:
 - `src/core/lib/journal/storage-executions.ts` — the execution ledger in `chrome.storage.local`, one key
 - `src/core/lib/journal/store.ts` — `ExecutionStore` for the CSV execution ledger
 - `src/core/lib/journal/summary.ts` — list totals
-- `src/core/lib/journal/adapters/` — the separate CSV ingestion path (see [Imports](#imports))
+- `src/core/lib/journal/adapters/` — the separate CSV ingestion path (see [Import](#import))
 - `src/core/pages/journal/` — the Journal widget and its trade editor
 - `public/manifest.json` — `unlimitedStorage` permission
 
@@ -37,17 +38,17 @@ vocabulary — entry, exit, long, short, risk — not broker vocabulary.
 
 ## Vocabulary
 
-| Term          | Meaning                                                              |
-| ------------- | -------------------------------------------------------------------- |
-| Trade         | One position, authored by the trader. The only stored unit.          |
-| Fill          | One execution inside a trade: side, quantity, price, time, fee.      |
-| Entry         | A fill that opens the position. Buys for a long, sells for a short.  |
-| Exit          | A fill that closes the position. Sells for a long, buys for a short. |
-| Direction     | `long` or `short`. Chosen by the trader, never inferred from fills.  |
-| Open quantity | Total entry quantity minus total exit quantity.                      |
-| Journal       | The book that owns trades. Independent of brokers.                   |
-| Account       | A broker book inside the journal. It owns executions, not trades.    |
-| R multiple    | Net P&L over the risk taken, when a stop-loss is recorded.           |
+| Term          | Meaning                                                                   |
+| ------------- | ------------------------------------------------------------------------- |
+| Trade         | One position, authored by the trader. The only stored unit.               |
+| Fill          | One execution inside a trade: side, quantity, price, time, fee.           |
+| Entry         | A fill that opens the position. Buys for a long, sells for a short.       |
+| Exit          | A fill that closes the position. Sells for a long, buys for a short.      |
+| Direction     | `long` or `short`. Chosen by the trader, never inferred from fills.       |
+| Open quantity | Total entry quantity minus total exit quantity.                           |
+| Journal       | The book that owns trades, accounts, and capital. Independent of brokers. |
+| Account       | A broker book inside one journal. It owns executions, not trades.         |
+| R multiple    | Net P&L over the risk taken, when a stop-loss is recorded.                |
 
 ## Data model
 
@@ -117,11 +118,34 @@ interface TradeSummary {
 `Trade` is the only stored shape. `TradeSummary` is rebuilt on every read, so a
 derived-value change — a correction to R, say — needs no migration.
 
+An account is stored once and scoped to a journal:
+
+```ts
+type BrokerId = "zerodha" | "dhan" | "upstox" | "angelone" | "other";
+
+interface BrokerAccount {
+  /** Journal-scoped account id. */
+  id: string;
+  journalId: string;
+  broker: BrokerId;
+  /** Broker client id, entered by the trader. */
+  accountId: string;
+  /** Display name; defaults to the client id. */
+  label: string;
+  createdAt: number;
+}
+```
+
+The same broker client id may be used in two journals. The journal is part of the
+account id, so their fills never collide. Accounts are provenance only: trades,
+NAV, TWR, XIRR, drawdown, and totals are always unified across every account in
+the journal. Per-account P&L and per-account NAV are not part of this API.
+
 ## Contract
 
 ```ts
 interface JournalApi {
-  readonly version: 1;
+  readonly version: 2;
   readonly ready: Promise<void>;
 
   state(): Promise<JournalState>; // { journal, accounts }
@@ -136,8 +160,13 @@ interface JournalApi {
   deleteCapital(id: string): Promise<void>;
   performance(input?: PerformanceQuery): Promise<CapitalSummary>;
 
-  addAccount(input: { broker: BrokerId; accountId: string }): Promise<BrokerAccount>;
+  addAccount(input: {
+    broker: BrokerId;
+    accountId: string;
+    label?: string;
+  }): Promise<BrokerAccount>;
   listAccounts(): Promise<BrokerAccount[]>;
+  deleteAccount(id: string): Promise<void>;
 
   dispose(): void;
 }
@@ -191,6 +220,15 @@ interface TradeTotals {
   imported execution.
 - `listTrades` derives every summary. `totals` follows the query filter, not the
   returned page.
+- `state()` and `listAccounts()` return only the active journal's accounts.
+- `addAccount` is explicit. It creates one account or returns the existing one
+  with the same broker and client id in that journal. It never creates from an
+  import.
+- `deleteAccount` removes the account, its executions, and its import records. It
+  is refused while a capital entry references the account.
+- v2 makes accounts journal-scoped, replaces `clearAccount` with
+  `deleteAccount`, requires an existing account for import, and requires an
+  account id on capital entries.
 
 ## Derived values
 
@@ -244,7 +282,8 @@ type CapitalEventType =
 interface CapitalEntry {
   id: string;
   journalId: string;
-  accountId: string | null; // display only; NAV is journal-wide
+  /** Journal account that received or paid the cash. Required for new entries. */
+  accountId: string;
   eventType: CapitalEventType;
   amount: number; // positive except carried_forward_pnl, which is signed
   at: number;
@@ -257,7 +296,8 @@ interface CapitalInput {
   amount: number;
   at: number;
   notes: string;
-  accountId?: string | null;
+  /** Must be an account in the active journal. */
+  accountId: string;
 }
 
 interface PerformanceQuery {
@@ -351,6 +391,11 @@ change the denominator.
 - XIRR is `null` when there is no positive and negative flow, when every flow
   shares one date, or when the ledger spans less than 30 days. Annualising a few
   days of flows produces meaningless numbers.
+- Every new capital entry names an account from the active journal. There is no
+  "all accounts / unspecified" choice.
+- A legacy entry written before accounts were required may have an empty account
+  id. It is shown as **Unassigned**, is never silently reassigned, and does not
+  block account management.
 
 ## Manual entry
 
@@ -380,32 +425,52 @@ The stored pair is what makes the later chart-marker feature a direct hand-off.
 
 ## Accounts and executions
 
-A journal may hold several broker accounts. An account is where **executions**
-come from — one CSV import targets one account — and it is not where a trade
-lives.
+A journal may hold several broker accounts. Accounts belong to the journal, not
+to the extension as a whole.
 
-That separation is the point:
+- Create an account from the Journal overflow: broker type, display label, client
+  id. The same broker client id can be used in two journals because the stored
+  account id includes the journal.
+- The account list is shared by the Executions tab, the import picker, and the
+  capital ledger.
+- Importing a tradebook requires one of those accounts. Import never creates an
+  account as a side effect.
+- Fills from another journal's accounts never enter the active journal's
+  projection.
+- Accounts are provenance, not a second scorecard. Trades, NAV, TWR, XIRR,
+  drawdown, and totals are unified across every account in the journal.
+- A capital entry names the account that received or paid the cash. Removing an
+  account is refused while a capital entry references it.
 
-- A trade belongs to the journal. It exists with no account, no broker, and no
-  login.
-- Executions belong to an account. They are evidence, and today they attach to
-  nothing.
-- When linking arrives, a fill becomes the join: it already knows its account and
-  its execution id, so provenance is added to the trade rather than a field
-  invented up front.
+The CSV adapter is chosen from the account's broker. Today the registered
+tradebook adapter is **Zerodha Console**; an account for another broker can still
+exist, but import is disabled until that broker's adapter is registered.
 
 ## Import
 
-CSV import and the execution ledger remain in the widget under the **Imports**
-tab, and are deliberately **unlinked** from trades.
+CSV import and the execution ledger remain in the widget under the **Executions**
+tab.
 
-- Import creates executions and an import record. It creates no trades.
-- The journal never reads executions, and a trade never references one.
-- Linking an execution to a trade — TradeZella-style auto-grouping — is parked.
-  See [Parked work](#parked-work).
+- Import creates executions and an import record for an existing account. It
+  creates no trades directly.
+- Imported trades are a projection over the active journal's executions.
+- The account picker and the capital account picker show the same list.
+- Adding a second broker does not split the metrics; it only adds provenance.
 
-Keeping the two apart is the point: the journal primitive must be usable, and
-correct, with no broker data at all.
+```ts
+interface CommitImportInput {
+  accountId: string; // stored journal account id
+  fileName: string;
+  raw: string;
+  executions: ParsedExecution[];
+  errors: ParseError[];
+  totalRows: number;
+}
+```
+
+`parse({ adapterId, content })` is pure and writes nothing. `commitImport`
+validates that `accountId` belongs to the active journal, stamps every execution
+with that account, and derives the import record's broker from the account.
 
 ### Derived, never stored
 
@@ -461,23 +526,31 @@ expanded panel draws that one fill. Repeating the same click clears the markers.
 Both ledgers live in `chrome.storage.local`, reached from the page through the
 [Storage API](storage.md):
 
-| Key                           | Holds                                       |
-| ----------------------------- | ------------------------------------------- |
-| `atlas.journal.v2.ledger`     | journals, trades, overrides, capital ledger |
-| `atlas.journal.v2.executions` | accounts, executions, imports, raw CSV      |
+| Key                           | Holds                                                   |
+| ----------------------------- | ------------------------------------------------------- |
+| `atlas.journal.v2.ledger`     | journals, trades, overrides, capital ledger             |
+| `atlas.journal.v2.executions` | accounts (journal-scoped), executions, imports, raw CSV |
 
 Two keys, not one: a trade edit rewrites the trade ledger only, so it never
 touches megabytes of imported fills. Each key is written whole, which makes every
 save atomic, and both are serialised through one queue per ledger.
 
+The execution ledger is version 3. An older account record has no `journalId` or
+`label`; it is adopted by the active journal on first read, its label defaults to
+the client id, and its existing account and execution ids are kept. New accounts
+receive a journal-scoped id. A legacy account's fills never move to another
+journal.
+
 The service worker is not in this path.
 
 ## State ownership
 
-- **Persisted**: trades, fills inside them, journals, and capital entries; and
-  separately, accounts, executions, and import records.
+- **Persisted**: trades, fills inside them, journals, capital entries, and the
+  journal's broker accounts; and separately, those accounts' executions and import
+  records.
 - **Derived**: every `TradeSummary` field, every total, and every NAV, TWR,
-  XIRR, drawdown, allocation, and ROC value. Never written.
+  XIRR, drawdown, allocation, and ROC value. Never written. Metrics are always
+  unified across all accounts in the active journal.
 - **Runtime**: the active journal id, the list query, and the open editor. Losing
   any of these changes no stored fact.
 
@@ -492,15 +565,25 @@ One page in the host widget bar, titled **Journal**, with two tabs.
 - **Trades** — a performance strip, totals, then a table of trades. Clicking a
   symbol expands the row to its fills, grouped as Entry and Exit with quantity,
   price, and IST time. An open trade labels the second group **Exit so far**.
-- **Imports** — the separate execution ledger and CSV import.
+- **Executions** — journal accounts, their fills, import history, and account
+  removal.
 
 The performance strip shows Portfolio (current equity), NAV return, XIRR, Net
 P&L, and Max DD for the selected period. With no capital ledger it offers **Set
 capital** instead of zeroes.
 
 The header has **Capital ledger** (wallet), **New trade**, and on the Executions
-tab the Import action. The capital dialog records starting balance, deposits,
-withdrawals, charges, and carried-forward P&L; it shows five summary cards, a
+tab the Import action. The overflow has **New account**, **New journal**,
+**Capital ledger**, and **Import tradebook**.
+
+The account dialog asks for the broker type, a display label, and the client id.
+That account then appears in the Executions tab, the import picker, and the
+capital ledger. Import is disabled when the selected broker has no CSV adapter;
+Zerodha is the registered adapter today.
+
+The capital dialog records starting balance, deposits, withdrawals, charges, and
+carried-forward P&L; every entry names an account from the current journal. There
+is no "all accounts / unspecified" choice. It shows five summary cards, a
 NAV/XIRR line, and the ledger history with delete.
 
 Column tiers, because the host bar is often about 330px wide:
@@ -519,56 +602,55 @@ a broker.
 
 ## Errors
 
-| Condition                   | Behavior                                                          |
-| --------------------------- | ----------------------------------------------------------------- |
-| No bridge or worker         | The call rejects after the bridge timeout; the page offers retry. |
-| Trade with no fills         | Rejected before any write.                                        |
-| Exits exceed entries        | Rejected — the trade would describe a position no broker allows.  |
-| Worker restarted mid-edit   | The editor holds the draft; saving is a single write.             |
-| Stop-loss on the wrong side | Allowed, with a warning.                                          |
+| Condition                      | Behavior                                                          |
+| ------------------------------ | ----------------------------------------------------------------- |
+| No bridge or worker            | The call rejects after the bridge timeout; the page offers retry. |
+| Trade with no fills            | Rejected before any write.                                        |
+| Exits exceed entries           | Rejected — the trade would describe a position no broker allows.  |
+| Worker restarted mid-edit      | The editor holds the draft; saving is a single write.             |
+| Stop-loss on the wrong side    | Allowed, with a warning.                                          |
+| Import without an account      | Disabled; add an account from the overflow first.                 |
+| Account in another journal     | Rejected — accounts never cross journals.                         |
+| Broker without a CSV adapter   | Import disabled; the account still exists for provenance.         |
+| Remove an account with capital | Rejected; delete the capital entries first.                       |
+| Duplicate broker and client id | Returns the existing account in that journal.                     |
 
 ## Non-goals
 
 - Broker authentication, API keys, and live position sync.
 - Orders, positions, holdings, margins, and tax P&L.
-- Auto-grouping executions into trades. See Parked work.
+- Per-account P&L, NAV, win rate, or a broker scorecard. Accounts are provenance;
+  journal metrics are unified.
 - Instrument metadata: asset type, contract multiplier, expiry, strike.
 - Attachments, screenshots, and a strategy/playbook library.
 - Currency conversion. Amounts are INR.
-- Unrealised P&L. Atlas has no market data for arbitrary symbols.
+- Open-position marks in historical NAV; current unrealised is a separate metric.
 
 ## Parked work
 
-### Linking executions to trades
+### Linking a manual trade to fills
 
-TradeZella groups fills into trades automatically. That is the goal, but it is a
-separate capability from the primitive: it needs a grouping policy, a collision
-rule for a trade the trader already wrote, and an undo. The ledger, the accounts,
-and the trade record are already shaped for it.
-
-### Entry and exit markers
-
-Plotting a trade's entry and exit on the chart. `Trade.symbol` is already the
-`{ exchange, tradingSymbol }` pair, so the hand-off needs no re-parsing. What is
-missing is a chart-graphics surface; Atlas renders only study-driven text labels.
+A manual trade is the trader's own record. Attaching it to broker fills needs a
+collision rule and an undo; the fill already knows its account and execution id,
+so the join is possible without inventing a new field.
 
 ### Trade page extras
 
-Stats and Executions ship. A playbook/strategy link, attachments, and a 1–5
-rating are deferred — they need libraries and file storage.
+A playbook/strategy link, attachments, and a 1–5 rating are deferred — they need
+libraries and file storage.
 
 ### Other
 
-- Multi-journal user interface. The model supports several journals; the UI
-  exposes the active one.
 - A viewport overlay that covers the whole broker page.
 - JSON, XLSX, and live-API ingestion.
 
 ## Delivery
 
-- PR1: execution ledger, CSV ingestion, worker store, bridge, docs.
-- PR2: the Journal page over derived trades.
-- PR3: the journal primitive — stored trades, manual entry, fills, derived
-  summaries — with derivation and the policy selector removed from the UI. The
-  import path stays, unlinked.
-- Later: linking executions to trades, then chart markers.
+- Journal primitive: stored trades, manual entry, fills, derived summaries.
+- Execution ledger and CSV ingestion.
+- Journal-scoped broker accounts, explicit account creation, shared account list
+  across the Executions tab, import picker, and capital ledger.
+- Import requires an existing account; fills never cross journals.
+- Capital ledger and NAV/XIRR performance, with every entry assigned to an
+  account while metrics stay unified.
+- Chart markers and merge/split corrections.

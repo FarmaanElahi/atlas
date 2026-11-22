@@ -3,7 +3,7 @@ import type { ExecutionPersistence, InsertResult } from "./store";
 import type { BrokerAccount, Execution, ImportRecord } from "./types";
 
 export const EXECUTION_LEDGER_KEY = "atlas.journal.v2.executions";
-const LEDGER_VERSION = 2;
+const LEDGER_VERSION = 3;
 
 interface ExecutionRecord {
   version: number;
@@ -25,9 +25,23 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function parseRecord(source: unknown): ExecutionRecord {
   if (!isRecord(source)) return emptyRecord();
 
+  const accounts = Array.isArray(source.accounts)
+    ? (source.accounts as BrokerAccount[]).map((account) => {
+        const legacy = account as BrokerAccount & { journalId?: string; label?: string };
+        return {
+          ...account,
+          journalId: typeof legacy.journalId === "string" ? legacy.journalId : "",
+          label:
+            typeof legacy.label === "string" && legacy.label.trim() !== ""
+              ? legacy.label
+              : account.accountId,
+        };
+      })
+    : [];
+
   return {
     version: LEDGER_VERSION,
-    accounts: Array.isArray(source.accounts) ? (source.accounts as BrokerAccount[]) : [],
+    accounts,
     executions: Array.isArray(source.executions) ? (source.executions as Execution[]) : [],
     imports: Array.isArray(source.imports) ? (source.imports as ImportRecord[]) : [],
     raw: isRecord(source.raw) ? (source.raw as Record<string, string>) : {},
@@ -45,6 +59,10 @@ export class StorageExecutionPersistence implements ExecutionPersistence {
 
   listAccounts(): Promise<BrokerAccount[]> {
     return this.read((record) => [...record.accounts]);
+  }
+
+  getAccount(id: string): Promise<BrokerAccount | null> {
+    return this.read((record) => record.accounts.find((account) => account.id === id) ?? null);
   }
 
   async putAccount(account: BrokerAccount): Promise<void> {

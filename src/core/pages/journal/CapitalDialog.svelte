@@ -3,7 +3,7 @@
   import type { CapitalEntry, CapitalEventType } from "@atlas/core/lib/journal/capital";
   import type { CapitalSummary } from "@atlas/core/lib/journal/performance";
   import type { BrokerAccount } from "@atlas/core/lib/journal/types";
-  import { accountLabel } from "./columns";
+  import { brokerName } from "@atlas/core/lib/journal/brokers";
   import {
     formatMoney,
     formatSignedMoney,
@@ -17,9 +17,10 @@
     accounts: BrokerAccount[];
     onClose: () => void;
     onChanged: () => Promise<void> | void;
+    onAddAccount: () => void;
   }
 
-  let { accounts, onClose, onChanged }: Props = $props();
+  let { accounts, onClose, onChanged, onAddAccount }: Props = $props();
 
   let entries = $state<CapitalEntry[]>([]);
   let summary = $state<CapitalSummary | null>(null);
@@ -36,6 +37,18 @@
   let notes = $state("");
 
   const canSetInitial = $derived(entries.length === 0);
+  const canAddCapital = $derived(accounts.length > 0);
+
+  // Keep the selection valid when an account is added or a journal is switched.
+  $effect(() => {
+    if (accounts.length === 0) {
+      if (accountId !== "") accountId = "";
+      return;
+    }
+    if (!accounts.some((account) => account.id === accountId)) {
+      accountId = accounts[0]?.id ?? "";
+    }
+  });
 
   onMount(() => {
     void load();
@@ -62,10 +75,10 @@
     }
   }
 
-  function accountName(id: string | null): string {
-    if (id === null) return "";
+  function accountName(id: string): string {
+    if (id === "") return "Unassigned";
     const account = accounts.find((item) => item.id === id);
-    return account ? accountLabel(account.id) : accountLabel(id);
+    return account ? `${account.label} (${brokerName(account.broker)})` : "Unknown account";
   }
 
   function eventLabel(entry: CapitalEntry): string {
@@ -129,6 +142,10 @@
       error = "Choose a valid date.";
       return;
     }
+    if (accountId === "") {
+      error = "Add a broker account before recording capital.";
+      return;
+    }
     if (eventType === "withdrawal" && summary && value > summary.allTime.currentCapital) {
       error = "The withdrawal is larger than current equity.";
       return;
@@ -145,7 +162,7 @@
         amount: value,
         at,
         notes,
-        accountId: accountId === "" ? null : accountId,
+        accountId,
       });
       amount = "";
       notes = "";
@@ -301,95 +318,109 @@
           </div>
         {/if}
 
-        <form class="atlas-capital__form" onsubmit={(event) => void submit(event)}>
-          <h3 class="atlas-capital__form-title">Record capital entry</h3>
+        {#if canAddCapital}
+          <form class="atlas-capital__form" onsubmit={(event) => void submit(event)}>
+            <h3 class="atlas-capital__form-title">Record capital entry</h3>
 
-          <div class="atlas-capital__grid">
-            <label class="atlas-journal__field">
-              <span class="atlas-journal__field-label">Event type</span>
-              <select
-                class="atlas-journal__input"
-                value={eventType}
-                onchange={(event) => {
-                  eventType = event.currentTarget.value as CapitalEventType;
-                }}
-              >
-                {#if canSetInitial}
-                  <option value="initial_balance">Initial starting balance</option>
-                {/if}
-                <option value="deposit">Deposit (+)</option>
-                <option value="withdrawal">Withdrawal (-)</option>
-                <option value="charges">Charges / fees (-)</option>
-                <option value="carried_forward_pnl"
-                  >Carried-forward P&amp;L (loss − / profit +)</option
+            <div class="atlas-capital__grid">
+              <label class="atlas-journal__field">
+                <span class="atlas-journal__field-label">Event type</span>
+                <select
+                  class="atlas-journal__input"
+                  value={eventType}
+                  onchange={(event) => {
+                    eventType = event.currentTarget.value as CapitalEventType;
+                  }}
                 >
-              </select>
-            </label>
+                  {#if canSetInitial}
+                    <option value="initial_balance">Initial starting balance</option>
+                  {/if}
+                  <option value="deposit">Deposit (+)</option>
+                  <option value="withdrawal">Withdrawal (-)</option>
+                  <option value="charges">Charges / fees (-)</option>
+                  <option value="carried_forward_pnl"
+                    >Carried-forward P&amp;L (loss − / profit +)</option
+                  >
+                </select>
+              </label>
+
+              <label class="atlas-journal__field">
+                <span class="atlas-journal__field-label">
+                  {eventType === "carried_forward_pnl" ? "P&L amount (₹)" : "Amount (₹)"}
+                </span>
+                <input
+                  class="atlas-journal__input"
+                  type="number"
+                  step="any"
+                  placeholder={eventType === "carried_forward_pnl" ? "e.g. -135000" : "e.g. 500000"}
+                  bind:value={amount}
+                  required
+                />
+                {#if eventType === "carried_forward_pnl"}
+                  <span class="atlas-journal__field-hint">Use a minus sign for a past loss.</span>
+                {/if}
+              </label>
+
+              <label class="atlas-journal__field">
+                <span class="atlas-journal__field-label">Date</span>
+                <input
+                  class="atlas-journal__input"
+                  type="date"
+                  max={toIstInputValue(Date.now()).slice(0, 10)}
+                  bind:value={date}
+                  required
+                />
+              </label>
+
+              <label class="atlas-journal__field">
+                <span class="atlas-journal__field-label">Account</span>
+                <select class="atlas-journal__input" bind:value={accountId} required>
+                  {#each accounts as account (account.id)}
+                    <option value={account.id}>
+                      {account.label} ({brokerName(account.broker)})
+                    </option>
+                  {/each}
+                </select>
+              </label>
+            </div>
 
             <label class="atlas-journal__field">
-              <span class="atlas-journal__field-label">
-                {eventType === "carried_forward_pnl" ? "P&L amount (₹)" : "Amount (₹)"}
-              </span>
+              <span class="atlas-journal__field-label">Notes (optional)</span>
               <input
                 class="atlas-journal__input"
-                type="number"
-                step="any"
-                placeholder={eventType === "carried_forward_pnl" ? "e.g. -135000" : "e.g. 500000"}
-                bind:value={amount}
-                required
-              />
-              {#if eventType === "carried_forward_pnl"}
-                <span class="atlas-journal__field-hint">Use a minus sign for a past loss.</span>
-              {/if}
-            </label>
-
-            <label class="atlas-journal__field">
-              <span class="atlas-journal__field-label">Date</span>
-              <input
-                class="atlas-journal__input"
-                type="date"
-                max={toIstInputValue(Date.now()).slice(0, 10)}
-                bind:value={date}
-                required
+                type="text"
+                placeholder="e.g. March 2026 Zerodha console STT and brokerage"
+                bind:value={notes}
               />
             </label>
 
-            <label class="atlas-journal__field">
-              <span class="atlas-journal__field-label">Linked account (optional)</span>
-              <select class="atlas-journal__input" bind:value={accountId}>
-                <option value="">All accounts / unspecified</option>
-                {#each accounts as account (account.id)}
-                  <option value={account.id}>
-                    {accountLabel(account.id)} ({account.broker})
-                  </option>
-                {/each}
-              </select>
-            </label>
+            {#if error}
+              <p class="atlas-journal__dialog-error" role="alert">{error}</p>
+            {/if}
+            {#if notice}
+              <p class="atlas-capital__notice" role="status">{notice}</p>
+            {/if}
+
+            <div class="atlas-journal__dialog-actions">
+              <button class="atlas-journal__primary" type="submit" disabled={busy}>
+                {busy ? "Adding…" : "Add entry"}
+              </button>
+            </div>
+          </form>
+        {:else}
+          <div class="atlas-capital__form atlas-capital__account-needed">
+            <h3 class="atlas-capital__form-title">Account required</h3>
+            <p class="atlas-journal__dialog-note">
+              Add a broker account first. The same account is used for execution imports and capital
+              entries.
+            </p>
+            <div class="atlas-journal__dialog-actions">
+              <button class="atlas-journal__primary" type="button" onclick={onAddAccount}>
+                Add account
+              </button>
+            </div>
           </div>
-
-          <label class="atlas-journal__field">
-            <span class="atlas-journal__field-label">Notes (optional)</span>
-            <input
-              class="atlas-journal__input"
-              type="text"
-              placeholder="e.g. March 2026 Zerodha console STT and brokerage"
-              bind:value={notes}
-            />
-          </label>
-
-          {#if error}
-            <p class="atlas-journal__dialog-error" role="alert">{error}</p>
-          {/if}
-          {#if notice}
-            <p class="atlas-capital__notice" role="status">{notice}</p>
-          {/if}
-
-          <div class="atlas-journal__dialog-actions">
-            <button class="atlas-journal__primary" type="submit" disabled={busy}>
-              {busy ? "Adding…" : "Add entry"}
-            </button>
-          </div>
-        </form>
+        {/if}
 
         <div class="atlas-capital__history">
           <div class="atlas-capital__history-head">
@@ -423,9 +454,7 @@
                   </div>
                   <div class="atlas-capital__entry-meta">
                     <span>{toIstInputValue(entry.at).slice(0, 10)}</span>
-                    {#if entry.accountId}
-                      <span>{accountName(entry.accountId)}</span>
-                    {/if}
+                    <span>{accountName(entry.accountId)}</span>
                     {#if entry.notes !== ""}
                       <span class="atlas-capital__entry-notes">{entry.notes}</span>
                     {/if}

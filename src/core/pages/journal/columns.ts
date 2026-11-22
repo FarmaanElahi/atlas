@@ -107,8 +107,3 @@ export function sortFieldForColumn(id: JournalColumnId): TradeSortField | null {
 export function sideLabel(summary: TradeSummary): string {
   return summary.trade.direction === "long" ? "Long" : "Short";
 }
-
-export function accountLabel(accountId: string): string {
-  const separator = accountId.indexOf(":");
-  return separator === -1 ? accountId : accountId.slice(separator + 1);
-}

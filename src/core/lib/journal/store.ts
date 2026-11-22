@@ -2,6 +2,7 @@ import type {
   BrokerAccount,
   BrokerId,
   CommitImportInput,
+  CreateAccountInput,
   Execution,
   ExecutionQuery,
   ImportRecord,
@@ -20,6 +21,7 @@ export interface InsertResult {
  */
 export interface ExecutionPersistence {
   listAccounts(): Promise<BrokerAccount[]>;
+  getAccount(id: string): Promise<BrokerAccount | null>;
   putAccount(account: BrokerAccount): Promise<void>;
   /** Removes the account, its executions, and its import records. */
   deleteAccount(accountId: string): Promise<void>;
@@ -40,8 +42,8 @@ function nextId(prefix: string, at: number): string {
   return `${prefix}-${at}-${idSequence}`;
 }
 
-export function accountKeyOf(broker: BrokerId, accountId: string): string {
-  return `${broker}:${accountId.trim()}`;
+export function accountKeyOf(journalId: string, broker: BrokerId, accountId: string): string {
+  return `${journalId}|${broker}:${accountId.trim()}`;
 }
 
 /** Accounts, executions, and imports. Trades are handled by `LedgerStore`. */
@@ -51,22 +53,53 @@ export class ExecutionStore {
     private readonly now: () => number = () => Date.now(),
   ) {}
 
-  async listAccounts(): Promise<BrokerAccount[]> {
-    return this.persistence.listAccounts();
+  /**
+   * Legacy accounts predate journal scoping. They join the active journal on
+   * first read; their ids and execution ids stay stable.
+   */
+  async listAccounts(journalId: string): Promise<BrokerAccount[]> {
+    const accounts = await this.persistence.listAccounts();
+    const visible: BrokerAccount[] = [];
+
+    for (const account of accounts) {
+      if (!account.journalId) {
+        const label = (account as { label?: string }).label?.trim() ?? "";
+        const adopted: BrokerAccount = {
+          ...account,
+          journalId,
+          label: label === "" ? account.accountId : label,
+        };
+        await this.persistence.putAccount(adopted);
+        visible.push(adopted);
+      } else if (account.journalId === journalId) {
+        visible.push(account);
+      }
+    }
+
+    return visible.sort((a, b) => a.createdAt - b.createdAt);
   }
 
-  async addAccount(input: { broker: BrokerId; accountId: string }): Promise<BrokerAccount> {
-    const accountId = input.accountId.trim();
-    if (accountId === "") throw new Error("An account id is required");
+  getAccount(id: string): Promise<BrokerAccount | null> {
+    return this.persistence.getAccount(id);
+  }
 
-    const existing = await this.persistence.listAccounts();
-    const match = existing.find((account) => account.id === accountKeyOf(input.broker, accountId));
+  async addAccount(journalId: string, input: CreateAccountInput): Promise<BrokerAccount> {
+    const accountId = input.accountId.trim();
+    if (accountId === "") throw new Error("A broker client id is required");
+
+    const existing = await this.listAccounts(journalId);
+    const match = existing.find(
+      (account) => account.broker === input.broker && account.accountId === accountId,
+    );
     if (match) return match;
 
+    const label = input.label?.trim() ?? "";
     const account: BrokerAccount = {
-      id: accountKeyOf(input.broker, accountId),
+      id: accountKeyOf(journalId, input.broker, accountId),
+      journalId,
       broker: input.broker,
       accountId,
+      label: label === "" ? accountId : label,
       createdAt: this.now(),
     };
 
@@ -74,7 +107,7 @@ export class ExecutionStore {
     return account;
   }
 
-  async clearAccount(accountId: string): Promise<void> {
+  async deleteAccount(accountId: string): Promise<void> {
     await this.persistence.deleteAccount(accountId);
   }
 
@@ -85,10 +118,11 @@ export class ExecutionStore {
   }
 
   async commitImport(input: CommitImportInput): Promise<ImportResult> {
-    const account = await this.addAccount({
-      broker: input.adapterId,
-      accountId: input.accountId,
-    });
+    const account = await this.persistence.getAccount(input.accountId);
+    if (!account) throw new Error("Choose an account that belongs to this journal.");
+    if (input.executions.some((execution) => execution.broker !== account.broker)) {
+      throw new Error("The tradebook broker does not match the account.");
+    }
 
     const importId = nextId("import", this.now());
     const executions = input.executions.map((execution) =>
@@ -99,7 +133,7 @@ export class ExecutionStore {
     const record: ImportRecord = {
       id: importId,
       accountId: account.id,
-      adapterId: input.adapterId,
+      adapterId: account.broker,
       fileName: input.fileName,
       importedAt: this.now(),
       totalRows: input.totalRows,
@@ -113,9 +147,13 @@ export class ExecutionStore {
     return { importId, inserted, duplicates, errors: input.errors };
   }
 
-  async listImports(accountId?: string): Promise<ImportRecord[]> {
-    const records = await this.persistence.listImports(accountId);
-    return records.sort((a, b) => b.importedAt - a.importedAt);
+  async listImports(accountIds?: readonly string[]): Promise<ImportRecord[]> {
+    const records = await this.persistence.listImports();
+    const filtered =
+      accountIds === undefined
+        ? records
+        : records.filter((record) => accountIds.includes(record.accountId));
+    return filtered.sort((a, b) => b.importedAt - a.importedAt);
   }
 
   async listExecutions(query: ExecutionQuery = {}): Promise<Execution[]> {

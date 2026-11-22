@@ -259,12 +259,19 @@ describe("LedgerStore capital", () => {
     const { store } = setup();
 
     const initial = await store.addCapital({
+      accountId: "account-1",
       eventType: "initial_balance",
       amount: 500_000,
       at: 1_000,
       notes: " Opening ",
     });
-    await store.addCapital({ eventType: "deposit", amount: 100_000, at: 2_000, notes: "" });
+    await store.addCapital({
+      accountId: "account-1",
+      eventType: "deposit",
+      amount: 100_000,
+      at: 2_000,
+      notes: "",
+    });
 
     const entries = await store.listCapital();
 
@@ -275,6 +282,7 @@ describe("LedgerStore capital", () => {
   it("refuses a second starting balance", async () => {
     const { store } = setup();
     await store.addCapital({
+      accountId: "account-1",
       eventType: "initial_balance",
       amount: 500_000,
       at: 1_000,
@@ -282,13 +290,20 @@ describe("LedgerStore capital", () => {
     });
 
     await expect(
-      store.addCapital({ eventType: "initial_balance", amount: 900_000, at: 2_000, notes: "" }),
+      store.addCapital({
+        accountId: "account-1",
+        eventType: "initial_balance",
+        amount: 900_000,
+        at: 2_000,
+        notes: "",
+      }),
     ).rejects.toThrow(/already recorded/);
   });
 
   it("keeps capital events on or after the starting balance", async () => {
     const { store } = setup();
     await store.addCapital({
+      accountId: "account-1",
       eventType: "initial_balance",
       amount: 500_000,
       at: 2_000,
@@ -296,7 +311,13 @@ describe("LedgerStore capital", () => {
     });
 
     await expect(
-      store.addCapital({ eventType: "deposit", amount: 100_000, at: 1_000, notes: "" }),
+      store.addCapital({
+        accountId: "account-1",
+        eventType: "deposit",
+        amount: 100_000,
+        at: 1_000,
+        notes: "",
+      }),
     ).rejects.toThrow(/before the starting balance/);
   });
 
@@ -304,10 +325,36 @@ describe("LedgerStore capital", () => {
     const { store } = setup();
 
     await expect(
-      store.addCapital({ eventType: "deposit", amount: 0, at: 1_000, notes: "" }),
+      store.addCapital({
+        accountId: "account-1",
+        eventType: "deposit",
+        amount: 0,
+        at: 1_000,
+        notes: "",
+      }),
     ).rejects.toThrow();
     await expect(
-      store.addCapital({ eventType: "carried_forward_pnl", amount: 0, at: 1_000, notes: "" }),
+      store.addCapital({
+        accountId: "account-1",
+        eventType: "carried_forward_pnl",
+        amount: 0,
+        at: 1_000,
+        notes: "",
+      }),
     ).rejects.toThrow();
+  });
+
+  it("requires an account for every capital entry", async () => {
+    const { store } = setup();
+
+    await expect(
+      store.addCapital({
+        accountId: "",
+        eventType: "initial_balance",
+        amount: 500_000,
+        at: 1_000,
+        notes: "",
+      }),
+    ).rejects.toThrow(/Choose an account/);
   });
 });

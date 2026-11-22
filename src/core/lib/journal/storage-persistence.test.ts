@@ -24,7 +24,7 @@ function entry(id: string, amount: number): CapitalEntry {
   return {
     id,
     journalId: "j1",
-    accountId: null,
+    accountId: "account-1",
     eventType: "deposit",
     amount,
     at: 1_000,
@@ -64,7 +64,7 @@ describe("StorageJournalPersistence capital", () => {
     await expect(persistence.listCapital("j1")).resolves.toEqual([entry("c1", 500_000)]);
   });
 
-  it("normalizes a missing accountId on old capital entries", async () => {
+  it("normalizes a missing accountId on old capital entries to empty", async () => {
     const { storage, api } = makeStorage();
     storage.values.set(JOURNAL_LEDGER_KEY, {
       version: 4,
@@ -88,7 +88,7 @@ describe("StorageJournalPersistence capital", () => {
     const persistence = new StorageJournalPersistence(api);
 
     await expect(persistence.listCapital("j1")).resolves.toEqual([
-      { ...entry("c1", 1), at: 1, createdAt: 1, accountId: null },
+      { ...entry("c1", 1), at: 1, createdAt: 1, accountId: "" },
     ]);
   });
 

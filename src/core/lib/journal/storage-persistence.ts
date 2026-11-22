@@ -41,7 +41,7 @@ function parseRecord(raw: unknown): LedgerRecord {
   const capital = Array.isArray(raw.capital)
     ? (raw.capital as CapitalEntry[]).map((entry) => ({
         ...entry,
-        accountId: (entry as { accountId?: string | null }).accountId ?? null,
+        accountId: (entry as { accountId?: string | null }).accountId ?? "",
       }))
     : [];
   const meta = isRecord(raw.meta)

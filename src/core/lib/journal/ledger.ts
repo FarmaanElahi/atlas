@@ -187,6 +187,7 @@ export class LedgerStore {
 
     if (!Number.isFinite(input.amount)) throw new Error("Enter a valid amount.");
     if (!Number.isFinite(input.at)) throw new Error("Enter a valid date.");
+    if (input.accountId.trim() === "") throw new Error("Choose an account for this entry.");
 
     if (eventType === "carried_forward_pnl") {
       if (input.amount === 0) throw new Error("Carried-forward P&L cannot be zero.");
@@ -208,7 +209,7 @@ export class LedgerStore {
     const entry: CapitalEntry = {
       id: nextId("capital", at),
       journalId: journal.id,
-      accountId: input.accountId ?? null,
+      accountId: input.accountId,
       eventType,
       amount: eventType === "carried_forward_pnl" ? input.amount : Math.abs(input.amount),
       at,

@@ -49,7 +49,9 @@ The service worker is the only writer of backup state. Pages never call Drive.
 | `atlas.watchlist.v1.*`, `atlas.chartink.v1.*`, `atlas.ipo.v1.*`, `atlas.journal.v1.settings`, `atlas.journal.v2.ledger`, `atlas.journal.v2.executions` (with `raw` stripped), `atlas.indicators.v1` |
 
 The journal ledger includes the capital ledger, so NAV performance restores with
-the trades. It needs no separate key or allowlist entry.
+the trades. It needs no separate key or allowlist entry. Broker accounts and their
+`journalId` live in the execution ledger; a legacy bundle's accounts are adopted
+by the active journal on first read.
 
 Excluded:
 

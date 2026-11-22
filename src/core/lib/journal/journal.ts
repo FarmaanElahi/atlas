@@ -13,6 +13,7 @@ import type {
   BrokerAccount,
   BrokerId,
   CommitImportInput,
+  CreateAccountInput,
   Execution,
   ExecutionQuery,
   ImportRecord,
@@ -35,7 +36,7 @@ export interface JournalState extends LedgerState {
  * one ledger key. The broker page's origin never holds journal data.
  */
 export class JournalApi {
-  readonly version = 1;
+  readonly version = 2;
   /** Resolves once the first round trip settles. It never rejects. */
   readonly ready: Promise<void>;
 
@@ -54,7 +55,7 @@ export class JournalApi {
 
   async state(): Promise<JournalState> {
     const ledger = await this.ledger.state();
-    const accounts = await this.executions.listAccounts().catch(() => []);
+    const accounts = await this.executions.listAccounts(ledger.journal.id);
 
     return { ...ledger, accounts };
   }
@@ -82,6 +83,12 @@ export class JournalApi {
   }
 
   async addCapital(input: CapitalInput): Promise<CapitalEntry> {
+    const { journal } = await this.ledger.state();
+    const accounts = await this.executions.listAccounts(journal.id);
+    if (!accounts.some((account) => account.id === input.accountId)) {
+      throw new Error("Choose an account that belongs to this journal.");
+    }
+
     return this.ledger.addCapital(input);
   }
 
@@ -109,8 +116,24 @@ export class JournalApi {
     });
   }
 
-  async addAccount(input: { broker: BrokerId; accountId: string }): Promise<BrokerAccount> {
-    return this.executions.addAccount(input);
+  async addAccount(input: CreateAccountInput): Promise<BrokerAccount> {
+    const { journal } = await this.ledger.state();
+    return this.executions.addAccount(journal.id, input);
+  }
+
+  async deleteAccount(id: string): Promise<void> {
+    const { journal } = await this.ledger.state();
+    const accounts = await this.executions.listAccounts(journal.id);
+    if (!accounts.some((account) => account.id === id)) {
+      throw new Error("That account does not belong to this journal.");
+    }
+
+    const capital = await this.ledger.listCapital();
+    if (capital.some((entry) => entry.accountId === id)) {
+      throw new Error("This account has capital entries. Delete those entries first.");
+    }
+
+    await this.executions.deleteAccount(id);
   }
 
   async createTrade(input: TradeInput): Promise<TradeSummary> {
@@ -221,8 +244,10 @@ export class JournalApi {
   }
 
   private async projectedTrades(journal: Journal): Promise<Trade[]> {
+    const accounts = await this.executions.listAccounts(journal.id);
+    const accountIds = accounts.map((account) => account.id);
     const [executions, manual, overrides] = await Promise.all([
-      this.executions.listExecutions(),
+      this.executions.listExecutions({ accountIds }),
       this.ledger.listManualTrades(),
       this.ledger.listOverrides(journal.id),
     ]);
@@ -273,19 +298,30 @@ export class JournalApi {
   }
 
   async commitImport(input: CommitImportInput): Promise<ImportResult> {
+    const { journal } = await this.ledger.state();
+    const accounts = await this.executions.listAccounts(journal.id);
+    if (!accounts.some((account) => account.id === input.accountId)) {
+      throw new Error("Choose an account that belongs to this journal.");
+    }
+
     return this.executions.commitImport(input);
   }
 
   async listImports(accountId?: string): Promise<ImportRecord[]> {
-    return this.executions.listImports(accountId);
-  }
-
-  async clearAccount(accountId: string): Promise<void> {
-    await this.executions.clearAccount(accountId);
+    const { journal } = await this.ledger.state();
+    const accounts = await this.executions.listAccounts(journal.id);
+    const ids = accounts.map((account) => account.id);
+    if (accountId !== undefined && !ids.includes(accountId)) return [];
+    return this.executions.listImports(accountId === undefined ? ids : [accountId]);
   }
 
   async listExecutions(query: ExecutionQuery = {}): Promise<Execution[]> {
-    return this.executions.listExecutions(query);
+    const { journal } = await this.ledger.state();
+    const accounts = await this.executions.listAccounts(journal.id);
+    const ids = accounts.map((account) => account.id);
+    const allowed = query.accountIds ? query.accountIds.filter((id) => ids.includes(id)) : ids;
+
+    return this.executions.listExecutions({ ...query, accountIds: allowed });
   }
 
   dispose(): void {

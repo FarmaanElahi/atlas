@@ -12,6 +12,7 @@
     focusTradeOnChart,
   } from "@atlas/core/lib/journal/chart-focus";
   import CapitalDialog from "./CapitalDialog.svelte";
+  import AccountDialog from "./AccountDialog.svelte";
   import ImportDialog from "./ImportDialog.svelte";
   import JournalExecutions from "./JournalExecutions.svelte";
   import JournalCreateDialog from "./JournalCreateDialog.svelte";
@@ -49,6 +50,8 @@
   let accounts = $state<BrokerAccount[]>([]);
   let capitalSummary = $state<CapitalSummary | null>(null);
   let capitalOpen = $state(false);
+  let accountOpen = $state(false);
+  let accountReturnToCapital = $state(false);
   let performanceSequence = 0;
   let settings = $state<JournalSettings>({ ...DEFAULT_SETTINGS });
   let page = $state<TradePage>({
@@ -156,6 +159,22 @@
   function openCapital(): void {
     overflowOpen = false;
     capitalOpen = true;
+  }
+
+  function openAccountDialog(returnToCapital = false): void {
+    overflowOpen = false;
+    capitalOpen = false;
+    accountReturnToCapital = returnToCapital;
+    accountOpen = true;
+  }
+
+  async function onAccountSaved(): Promise<void> {
+    accountOpen = false;
+    await refresh();
+    if (accountReturnToCapital) {
+      accountReturnToCapital = false;
+      capitalOpen = true;
+    }
   }
 
   const journalApi = () => window.atlasJournal;
@@ -568,6 +587,14 @@
               class="atlas-watchlist__menu-item atlas-watchlist__overflow-item"
               type="button"
               role="menuitem"
+              onclick={() => openAccountDialog()}
+            >
+              New account
+            </button>
+            <button
+              class="atlas-watchlist__menu-item atlas-watchlist__overflow-item"
+              type="button"
+              role="menuitem"
               onclick={openCapital}
             >
               Capital ledger
@@ -881,7 +908,14 @@
       onReload={refresh}
     />
   {:else}
-    <JournalExecutions onChanged={() => void refresh()} onImport={() => (importOpen = true)} />
+    {#key activeJournalId}
+      <JournalExecutions
+        {accounts}
+        onChanged={() => void refresh()}
+        onImport={() => (importOpen = true)}
+        onAddAccount={() => openAccountDialog()}
+      />
+    {/key}
   {/if}
 
   {#if createOpen}
@@ -900,10 +934,33 @@
   {/if}
 
   {#if importOpen}
-    <ImportDialog {accounts} onClose={() => (importOpen = false)} {onImported} />
+    <ImportDialog
+      {accounts}
+      onClose={() => (importOpen = false)}
+      {onImported}
+      onAddAccount={() => {
+        importOpen = false;
+        openAccountDialog(false);
+      }}
+    />
   {/if}
 
   {#if capitalOpen}
-    <CapitalDialog {accounts} onClose={() => (capitalOpen = false)} onChanged={refresh} />
+    <CapitalDialog
+      {accounts}
+      onClose={() => (capitalOpen = false)}
+      onChanged={refresh}
+      onAddAccount={() => openAccountDialog(true)}
+    />
+  {/if}
+
+  {#if accountOpen}
+    <AccountDialog
+      onClose={() => {
+        accountOpen = false;
+        accountReturnToCapital = false;
+      }}
+      onSaved={onAccountSaved}
+    />
   {/if}
 </div>

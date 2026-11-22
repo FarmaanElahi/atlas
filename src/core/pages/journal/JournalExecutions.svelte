@@ -1,23 +1,26 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { SvelteMap } from "svelte/reactivity";
-  import type { Execution, ImportRecord } from "@atlas/core/lib/journal/types";
-  import { accountLabel } from "./columns";
+  import type { BrokerAccount, Execution, ImportRecord } from "@atlas/core/lib/journal/types";
+  import { brokerName } from "@atlas/core/lib/journal/brokers";
   import { formatPrice, formatTimestamp } from "./format";
 
   interface Props {
+    accounts: BrokerAccount[];
     onChanged: () => void;
     onImport: () => void;
+    onAddAccount: () => void;
   }
 
-  let { onChanged, onImport }: Props = $props();
+  let { accounts, onChanged, onImport, onAddAccount }: Props = $props();
 
   let executions = $state<Execution[]>([]);
   let imports = $state<ImportRecord[]>([]);
   let loading = $state(true);
   let error = $state<string | null>(null);
-  let pendingClear = $state<string | null>(null);
-  let clearing = $state(false);
+  let actionError = $state<string | null>(null);
+  let pendingDelete = $state<string | null>(null);
+  let deleting = $state(false);
 
   const journalApi = () => window.atlasJournal;
 
@@ -28,7 +31,12 @@
       if (list) list.push(execution);
       else groups.set(execution.accountId, [execution]);
     }
-    return [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+    return groups;
+  });
+
+  let orphans = $derived.by(() => {
+    const known = new Set(accounts.map((account) => account.id));
+    return [...grouped.entries()].filter(([accountId]) => !known.has(accountId));
   });
 
   onMount(() => {
@@ -59,20 +67,25 @@
     }
   }
 
-  async function clearAccount(accountId: string): Promise<void> {
+  function rowsOf(accountId: string): Execution[] {
+    return grouped.get(accountId) ?? [];
+  }
+
+  async function removeAccount(accountId: string): Promise<void> {
     const api = journalApi();
     if (!api) return;
 
-    clearing = true;
+    deleting = true;
+    actionError = null;
     try {
-      await api.clearAccount(accountId);
-      pendingClear = null;
+      await api.deleteAccount(accountId);
+      pendingDelete = null;
       await load();
       onChanged();
     } catch (cause) {
-      error = cause instanceof Error ? cause.message : String(cause);
+      actionError = cause instanceof Error ? cause.message : String(cause);
     } finally {
-      clearing = false;
+      deleting = false;
     }
   }
 </script>
@@ -87,34 +100,40 @@
     </div>
   {:else if loading}
     <div class="atlas-watchlist__state">Loading executions…</div>
-  {:else if executions.length === 0}
+  {:else if accounts.length === 0 && executions.length === 0}
     <div class="atlas-watchlist__state is-empty">
-      <span>No imported executions.</span>
-      <button class="atlas-watchlist__empty-action" type="button" onclick={onImport}>
-        Import a tradebook
+      <span>No broker accounts yet.</span>
+      <button class="atlas-watchlist__empty-action" type="button" onclick={onAddAccount}>
+        Add an account
       </button>
     </div>
   {:else}
-    {#each grouped as [accountId, rows] (accountId)}
+    {#if actionError}
+      <p class="atlas-journal__dialog-error" role="alert">{actionError}</p>
+    {/if}
+
+    {#each accounts as account (account.id)}
       <section class="atlas-journal__account">
         <header class="atlas-journal__account-head">
-          <span class="atlas-journal__account-name">{accountLabel(accountId)}</span>
-          <span class="atlas-journal__account-count">{rows.length} fills</span>
+          <span class="atlas-journal__account-name">{account.label}</span>
+          <span class="atlas-journal__account-count">
+            {brokerName(account.broker)} · {account.accountId} · {rowsOf(account.id).length} fills
+          </span>
 
-          {#if pendingClear === accountId}
+          {#if pendingDelete === account.id}
             <span class="atlas-journal__confirm">
               <button
                 class="atlas-journal__danger"
                 type="button"
-                disabled={clearing}
-                onclick={() => void clearAccount(accountId)}
+                disabled={deleting}
+                onclick={() => void removeAccount(account.id)}
               >
-                {clearing ? "Clearing…" : "Confirm clear"}
+                {deleting ? "Removing…" : "Confirm remove"}
               </button>
               <button
                 class="atlas-journal__link"
                 type="button"
-                onclick={() => (pendingClear = null)}
+                onclick={() => (pendingDelete = null)}
               >
                 Cancel
               </button>
@@ -123,13 +142,45 @@
             <button
               class="atlas-journal__link"
               type="button"
-              onclick={() => (pendingClear = accountId)}
+              onclick={() => {
+                pendingDelete = account.id;
+                actionError = null;
+              }}
             >
-              Clear
+              Remove
             </button>
           {/if}
         </header>
 
+        {#if rowsOf(account.id).length === 0}
+          <span class="atlas-journal__execution-empty">No fills yet.</span>
+        {:else}
+          <div class="atlas-journal__execution-rows">
+            {#each rowsOf(account.id) as execution (execution.id)}
+              <div class="atlas-journal__execution" title={`#${execution.brokerTradeId}`}>
+                <span class="atlas-journal__execution-symbol">{execution.symbol.tradingSymbol}</span
+                >
+                <span class="atlas-journal__execution-side" data-side={execution.side}>
+                  {execution.side === "buy" ? "Buy" : "Sell"}
+                </span>
+                <span class="atlas-journal__execution-value">{execution.quantity}</span>
+                <span class="atlas-journal__execution-value">{formatPrice(execution.price)}</span>
+                <span class="atlas-journal__execution-time"
+                  >{formatTimestamp(execution.executedAt)}</span
+                >
+              </div>
+            {/each}
+          </div>
+        {/if}
+      </section>
+    {/each}
+
+    {#each orphans as [accountId, rows] (accountId)}
+      <section class="atlas-journal__account">
+        <header class="atlas-journal__account-head">
+          <span class="atlas-journal__account-name">Unknown account</span>
+          <span class="atlas-journal__account-count">{accountId} · {rows.length} fills</span>
+        </header>
         <div class="atlas-journal__execution-rows">
           {#each rows as execution (execution.id)}
             <div class="atlas-journal__execution" title={`#${execution.brokerTradeId}`}>
@@ -147,6 +198,15 @@
         </div>
       </section>
     {/each}
+
+    <div class="atlas-journal__execution-actions">
+      <button class="atlas-journal__link" type="button" onclick={onAddAccount}>
+        Add account
+      </button>
+      <button class="atlas-journal__link" type="button" onclick={onImport}>
+        Import tradebook
+      </button>
+    </div>
   {/if}
 
   {#if imports.length > 0}

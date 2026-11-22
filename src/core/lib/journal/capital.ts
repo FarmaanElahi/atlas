@@ -8,8 +8,8 @@ export type CapitalEventType =
 export interface CapitalEntry {
   id: string;
   journalId: string;
-  /** Optional broker account this event belongs to. Display only. */
-  accountId: string | null;
+  /** Journal account that received or paid the cash. Empty only for legacy data. */
+  accountId: string;
   eventType: CapitalEventType;
   /** Always positive except `carried_forward_pnl`, which is signed. */
   amount: number;
@@ -23,7 +23,8 @@ export interface CapitalInput {
   amount: number;
   at: number;
   notes: string;
-  accountId?: string | null;
+  /** Must be an account in the active journal. */
+  accountId: string;
 }
 
 export const CAPITAL_EVENT_TYPES: readonly CapitalEventType[] = [

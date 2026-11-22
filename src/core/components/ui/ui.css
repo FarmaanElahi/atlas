@@ -3529,6 +3529,7 @@
 
 .atlas-journal__account-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding-bottom: 4px;
@@ -4951,4 +4952,26 @@
 
 .atlas-capital__delete.is-confirm {
   color: var(--atlas-down);
+}
+
+/* Journal accounts and executions. */
+.atlas-journal__execution-empty {
+  padding: 4px 0 2px;
+  color: var(--atlas-muted);
+  font-size: 10.5px;
+}
+
+.atlas-journal__execution-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+.atlas-capital__account-needed {
+  border-style: dashed;
+}
+
+.atlas-capital__account-needed .atlas-journal__dialog-actions {
+  padding-top: 0;
 }

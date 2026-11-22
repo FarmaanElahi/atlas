@@ -58,8 +58,8 @@ type CapitalEventType =
 interface CapitalEntry {
   id: string;
   journalId: string;
-  /** Optional broker account for display. NAV stays journal-wide. */
-  accountId: string | null;
+  /** Journal account that received or paid the cash. */
+  accountId: string;
   eventType: CapitalEventType;
   /** Positive for cash events; signed for carried_forward_pnl. */
   amount: number;
@@ -69,6 +69,11 @@ interface CapitalEntry {
 }
 ```
 
+The account is required for new entries and must belong to the active journal.
+It is provenance, not a filter: NAV and all metrics stay unified across accounts.
+A legacy entry with an empty account id is displayed as **Unassigned** and is
+never silently reassigned.
+
 Why the same key:
 
 - One atomic write for the whole journal, as today.
@@ -76,7 +81,8 @@ Why the same key:
 - No migration of old data: a missing `capital` array parses as `[]`.
 - A capital entry edit rewrites one small array, not the execution ledger.
 
-The execution ledger (`atlas.journal.v2.executions`) is untouched.
+Accounts live in the execution ledger, scoped by journal. See
+[Journal state](journal-state.md) for the account model and migration.
 
 ### Event semantics
 
@@ -286,15 +292,22 @@ Form:
   withdrawal, charges, carried-forward P&L.
 - Amount; signed for carried-forward P&L.
 - Date.
-- Linked account (optional; display only).
+- Account: required. The picker is the same journal account list used by the
+  Executions tab and the import dialog. There is no "all accounts / unspecified"
+  option.
 - Notes.
 - Add entry.
 
+With no accounts, the dialog does not show the form. It explains that an account
+is required and offers **Add account**, which closes the ledger and opens the
+account form.
+
 History:
 
-- Date, type badge, linked account, amount, notes, delete with a second-click
+- Date, type badge, account, amount, notes, delete with a second-click
   confirmation.
 - Newest last, matching how the ledger is read.
+- A legacy row with no account shows **Unassigned**, never a selectable choice.
 
 ### Trade table
 
@@ -307,6 +320,8 @@ History:
 
 | Rule                                                  | Behavior                              |
 | ----------------------------------------------------- | ------------------------------------- |
+| Every capital entry names an account                  | Required; no unspecified option       |
+| Account must belong to the active journal             | Rejected                              |
 | Only one `initial_balance` per journal                | Rejected; delete the first to replace |
 | `initial_balance` must be the first event             | Rejected                              |
 | Any later event before the starting balance           | Rejected                              |
@@ -319,12 +334,15 @@ History:
 ## Storage, backup, and export
 
 - Ledger version becomes 4; old records parse with `capital: []`.
-- `atlas.journal.v2.ledger` is already in the backup allowlist and local export,
-  so no allowlist change is needed.
-- Restoring an old bundle leaves capital empty. Restoring a new bundle restores
-  the ledger exactly.
-- The Journal page listens for `atlas:backup:restored` today; it will reload
-  capital performance through the same path.
+- Execution ledger version 3 adds `journalId` and `label` to accounts. Legacy
+  accounts are adopted by the active journal on first read.
+- `atlas.journal.v2.ledger` and `atlas.journal.v2.executions` are already in the
+  backup allowlist and local export, so no allowlist change is needed.
+- Restoring an old bundle leaves capital empty and adopts its accounts into the
+  active journal. Restoring a new bundle restores accounts, capital, and their
+  journal links exactly.
+- The Journal page listens for `atlas:backup:restored` today; it reloads accounts
+  and capital performance through the same path.
 
 ## Tests
 
@@ -344,6 +362,8 @@ Unit tests for the engine:
 12. XIRR handles a mid-period deposit without treating it as return.
 13. XIRR returns `null` when there is no sign change or only one date.
 14. XIRR returns `null` before the ledger spans 30 days.
+15. A capital entry without an account from this journal is rejected.
+16. An account with capital history is not removed.
 
 Store tests:
 
@@ -366,7 +386,9 @@ All four decisions are resolved:
 
 1. **Open positions in NAV.** NAV stays realised-only; unrealised remains a
    separate metric. Historical NAV never invents marks.
-2. **Account scope.** The linked account is display-only; NAV is journal-wide.
+2. **Account scope.** Accounts belong to the journal. Every capital entry names
+   one, but NAV and all metrics remain journal-wide. Per-account analytics are
+   deliberately not built.
 3. **XIRR.** Included as the money-weighted companion to TWR.
 4. **Allocation/ROC.** Optional full-layout columns plus expanded-row details;
    display-only for now.

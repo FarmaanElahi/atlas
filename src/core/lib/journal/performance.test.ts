@@ -15,7 +15,7 @@ function capital(
   return {
     id,
     journalId: "journal-1",
-    accountId: null,
+    accountId: "account-1",
     eventType,
     amount,
     at,
