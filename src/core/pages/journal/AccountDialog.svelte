@@ -97,12 +97,7 @@
 
       <label class="atlas-journal__field">
         <span class="atlas-journal__field-label">Label (optional)</span>
-        <input
-          class="atlas-journal__input"
-          type="text"
-          placeholder="e.g. Zerodha — Insha"
-          bind:value={label}
-        />
+        <input class="atlas-journal__input" type="text" bind:value={label} />
         <span class="atlas-journal__field-hint">
           Shown in the ledger, account picker, and executions. Defaults to the client id.
         </span>
