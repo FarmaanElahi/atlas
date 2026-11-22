@@ -101,7 +101,9 @@ export class JournalApi {
    * filtering in the table does not narrow this: the denominator must always
    * cover the full book.
    */
-  async performance(input: Pick<PerformanceInput, "since" | "now"> = {}): Promise<CapitalSummary> {
+  async performance(
+    input: Pick<PerformanceInput, "since" | "until" | "now"> = {},
+  ): Promise<CapitalSummary> {
     const { journal } = await this.ledger.state();
     const [entries, trades] = await Promise.all([
       this.ledger.listCapital(),
@@ -112,6 +114,7 @@ export class JournalApi {
       entries,
       trades: trades.map((trade) => summarizeTrade(trade)),
       since: input.since,
+      until: input.until,
       now: input.now,
     });
   }

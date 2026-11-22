@@ -307,7 +307,8 @@ interface CapitalInput {
 
 interface PerformanceQuery {
   since?: number | null; // period start; null/absent means all time
-  now?: number;
+  until?: number; // period end; defaults to now and never exceeds it
+  now?: number; // all-time end
 }
 ```
 
@@ -334,6 +335,10 @@ capital, so a deposit cannot hide it.
 external flows. Deposits are negative cash flows, withdrawals positive, and
 closing equity positive. Charges and carried-forward P&L are performance, not
 external flows.
+
+`until` ends the period at that instant. `allTime` still runs to `now`; only the
+period slice is capped. A custom range uses inclusive IST calendar dates from
+00:00 on the first date to 23:59 on the last date.
 
 ```ts
 interface CapitalSummary {
@@ -582,6 +587,11 @@ One page in the host widget bar, titled **Journal**, with two tabs.
   side, quantity, average price, total value, fill count, and execution time.
 - **Executions** — journal accounts, their fills, import history, and account
   removal.
+
+The period strip includes presets (1W, 1M, 3M, 6M, 1Y, YTD, All) and **Custom**.
+Custom opens From/To date inputs; applying one filters both the table and the
+performance strip to that inclusive IST range. The period ends at the selected
+To date, not at today, when the custom range is in the past.
 
 The performance strip uses the terminal metric format for the selected period:
 

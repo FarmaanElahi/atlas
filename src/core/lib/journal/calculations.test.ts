@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CapitalEntry } from "./capital";
 import { summarizeCapital } from "./performance";
 import {
-  isTradeInPeriod,
+  isTradeInRange,
   markToMarket,
   orderLegs,
   summarizeTrade,
@@ -175,12 +175,13 @@ describe("trade calculations", () => {
     expect(totals.totalR).toBe(3.72);
   });
 
-  it("assigns a trade to the period it closed in, or opened in while open", () => {
-    expect(isTradeInPeriod(longClosed, START + 3 * DAY)).toBe(true);
-    expect(isTradeInPeriod(longClosed, START + 5 * DAY)).toBe(false);
-    expect(isTradeInPeriod(shortOpen, START + 4 * DAY)).toBe(true);
-    expect(isTradeInPeriod(shortOpen, START + 6 * DAY)).toBe(false);
-    expect(isTradeInPeriod(shortOpen, null)).toBe(true);
+  it("assigns a trade to the range it closed in, or opened in while open", () => {
+    expect(isTradeInRange(longClosed, START + 3 * DAY, START + 5 * DAY)).toBe(true);
+    expect(isTradeInRange(longClosed, START + 5 * DAY, START + 6 * DAY)).toBe(false);
+    expect(isTradeInRange(longClosed, null, START + 3 * DAY)).toBe(false);
+    expect(isTradeInRange(shortOpen, START + 4 * DAY, START + 7 * DAY)).toBe(true);
+    expect(isTradeInRange(shortOpen, START + 6 * DAY, START + 7 * DAY)).toBe(false);
+    expect(isTradeInRange(shortOpen, null, null)).toBe(true);
   });
 
   it("consolidates fills that share an order id", () => {
@@ -453,6 +454,40 @@ describe("capital calculations", () => {
 
     expect(after.tradeMetrics["trade-a"]).toEqual(before.tradeMetrics["trade-a"]);
     expect(after.tradeMetrics["trade-b"]).toEqual(before.tradeMetrics["trade-b"]);
+  });
+
+  it("caps a custom period at until without changing all-time totals", () => {
+    const summary = summarizeCapital({
+      entries,
+      trades,
+      since: START + 35 * DAY,
+      until: START + 75 * DAY,
+      now: START + 120 * DAY,
+    });
+
+    expect(summary.period).toMatchObject({
+      startingCapital: 1_249_000,
+      endingCapital: 1_118_500,
+      startingNav: 104.9,
+      netInflows: -100_000,
+      grossPnl: -30_000,
+      charges: 500,
+      netPnl: -30_500,
+      closedTrades: 1,
+      winningTrades: 0,
+      losingTrades: 1,
+      winRate: 0,
+    });
+    expect(summary.period.endingNav).toBeCloseTo(102.3384, 4);
+    expect(summary.period.returnPct).toBeCloseTo(-2.442, 3);
+    expect(summary.period.grossReturnPct).toBeCloseTo(-2.4019, 4);
+    expect(summary.period.drawdownPct).toBeCloseTo(2.442, 3);
+    expect(summary.period.xirrPct).not.toBeNull();
+
+    expect(summary.allTime.currentCapital).toBe(1_158_500);
+    expect(summary.allTime.grossPnl).toBe(70_000);
+    expect(summary.allTime.netPnl).toBe(58_500);
+    expect(summary.allTime.nav).toBeCloseTo(105.9982, 4);
   });
 
   it("solves a negative XIRR", () => {

@@ -2,7 +2,7 @@
   import { onDestroy, onMount } from "svelte";
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
   import type { Trade, TradePage, TradeSummary } from "@atlas/core/lib/journal/trade";
-  import { isTradeInPeriod, markToMarket } from "@atlas/core/lib/journal/trade";
+  import { isTradeInRange, markToMarket } from "@atlas/core/lib/journal/trade";
   import type { ChartApi } from "@atlas/types/chart";
   import type { BrokerAccount, MatchingPolicy } from "@atlas/core/lib/journal/types";
   import type { CapitalSummary } from "@atlas/core/lib/journal/performance";
@@ -19,7 +19,14 @@
   import JournalCreateDialog from "./JournalCreateDialog.svelte";
   import JournalTrades from "./JournalTrades.svelte";
   import TradeEditor from "./TradeEditor.svelte";
-  import { formatMoney, formatSignedMoney, formatSignedPercent, toneOf } from "./format";
+  import {
+    formatCalendarDate,
+    formatMoney,
+    formatSignedMoney,
+    formatSignedPercent,
+    toIstInputValue,
+    toneOf,
+  } from "./format";
   import {
     JOURNAL_COLUMNS,
     columnsFor,
@@ -30,7 +37,7 @@
   import {
     DEFAULT_SETTINGS,
     parseSettings,
-    periodStart,
+    periodRange,
     toTradeQuery,
     type JournalPeriod,
     type JournalSettings,
@@ -69,6 +76,11 @@
   let chartNote = $state<string | null>(null);
   let executionOpen = $state(false);
   let columnsOpen = $state(false);
+  let customOpen = $state(false);
+  let customFromDraft = $state("");
+  let customToDraft = $state("");
+  let customError = $state<string | null>(null);
+  const today = toIstInputValue(Date.now()).slice(0, 10);
 
   const POLICIES: { key: MatchingPolicy; label: string }[] = [
     { key: "fifo", label: "FIFO" },
@@ -113,11 +125,13 @@
     { key: "all", label: "All" },
   ];
 
+  function currentRange(now = Date.now()) {
+    return periodRange(settings.period, settings.customFrom, settings.customTo, now);
+  }
+
   let visibleTrades = $derived.by(() => {
-    const start = periodStart(settings.period);
-    return start === null
-      ? page.trades
-      : page.trades.filter((summary) => isTradeInPeriod(summary, start));
+    const range = currentRange();
+    return page.trades.filter((summary) => isTradeInRange(summary, range.since, range.until));
   });
 
   let openPositions = $derived(page.trades.filter((summary) => summary.status === "open").length);
@@ -138,6 +152,44 @@
 
   function setPeriod(period: JournalPeriod): void {
     settings = { ...settings, period };
+    customOpen = false;
+    customError = null;
+    void persist();
+    void refreshPerformance();
+  }
+
+  function openCustom(): void {
+    customError = null;
+    if (customOpen) {
+      customOpen = false;
+      return;
+    }
+
+    const range = periodRange("custom", settings.customFrom, settings.customTo);
+    customFromDraft =
+      settings.customFrom || toIstInputValue(range.since ?? Date.now()).slice(0, 10);
+    customToDraft = settings.customTo || toIstInputValue(range.until).slice(0, 10);
+    customOpen = true;
+  }
+
+  function applyCustom(): void {
+    if (customFromDraft === "" || customToDraft === "") {
+      customError = "Choose both dates.";
+      return;
+    }
+    if (customFromDraft > customToDraft) {
+      customError = "From must be on or before To.";
+      return;
+    }
+
+    settings = {
+      ...settings,
+      period: "custom",
+      customFrom: customFromDraft,
+      customTo: customToDraft,
+    };
+    customOpen = false;
+    customError = null;
     void persist();
     void refreshPerformance();
   }
@@ -171,9 +223,12 @@
 
     const sequence = ++performanceSequence;
     try {
+      const now = Date.now();
+      const range = periodRange(settings.period, settings.customFrom, settings.customTo, now);
       const summary = await api.performance({
-        since: periodStart(settings.period),
-        now: Date.now(),
+        since: range.since,
+        until: range.until,
+        now,
       });
       if (sequence === performanceSequence) capitalSummary = summary;
     } catch (cause) {
@@ -767,7 +822,57 @@
           {item.label}
         </button>
       {/each}
+      <button
+        class="atlas-journal__period"
+        class:is-active={settings.period === "custom"}
+        type="button"
+        role="tab"
+        aria-selected={settings.period === "custom"}
+        aria-expanded={customOpen}
+        onclick={openCustom}
+      >
+        Custom
+      </button>
     </div>
+
+    {#if customOpen}
+      <div class="atlas-journal__custom-range" role="group" aria-label="Custom date range">
+        <label>
+          <span>From</span>
+          <input
+            class="atlas-journal__input"
+            type="date"
+            bind:value={customFromDraft}
+            max={customToDraft || today}
+          />
+        </label>
+        <label>
+          <span>To</span>
+          <input
+            class="atlas-journal__input"
+            type="date"
+            bind:value={customToDraft}
+            min={customFromDraft}
+            max={today}
+          />
+        </label>
+        <div class="atlas-journal__custom-actions">
+          <button class="atlas-journal__link" type="button" onclick={() => (customOpen = false)}>
+            Cancel
+          </button>
+          <button class="atlas-journal__primary" type="button" onclick={applyCustom}>
+            Apply
+          </button>
+        </div>
+        {#if customError}
+          <p class="atlas-journal__dialog-error" role="alert">{customError}</p>
+        {/if}
+      </div>
+    {:else if settings.period === "custom"}
+      <div class="atlas-journal__custom-label">
+        {formatCalendarDate(settings.customFrom)} – {formatCalendarDate(settings.customTo)}
+      </div>
+    {/if}
 
     <div class="atlas-journal__performance">
       {#if capitalSummary?.hasCapital}

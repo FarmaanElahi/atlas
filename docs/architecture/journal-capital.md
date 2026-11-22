@@ -155,11 +155,14 @@ XIRR   = the r where NPV(r) = 0
 
 ### Periods
 
-The existing Journal period selector (`1W`, `1M`, `3M`, `6M`, `1Y`, `YTD`,
-`All`) also drives the performance strip.
+The Journal period selector (`1W`, `1M`, `3M`, `6M`, `1Y`, `YTD`, `All`) and a
+**Custom** From/To range drive the performance strip.
 
 - Period return uses the last NAV snapshot at or before the period start, and
-  the last snapshot at or before now.
+  the last snapshot at or before the period end. A preset ends at now; a custom
+  range ends at 23:59 IST on its To date.
+- Custom dates are inclusive IST calendar dates. The table and the performance
+  strip use the same range.
 - Period starting capital is the equity at that start snapshot.
 - Period gross P&L is closed-trade gross P&L plus carried-forward P&L entries in
   the period.
@@ -167,6 +170,8 @@ The existing Journal period selector (`1W`, `1M`, `3M`, `6M`, `1Y`, `YTD`,
 - Period net P&L is gross minus charges.
 - Trade fees are already included in each trade's `netPnl`; the summary reports
   them separately but never subtracts them twice.
+- `allTime` is always measured to today, even when the custom period ends in the
+  past.
 
 ### Trades and funding
 

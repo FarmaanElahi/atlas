@@ -234,9 +234,15 @@ export function summarizeTrades(trades: readonly Trade[]): TradeTotals {
 }
 
 /** Closed trades belong to the period they closed in; open trades by opening. */
-export function isTradeInPeriod(summary: TradeSummary, since: number | null): boolean {
-  if (since === null) return true;
-  return (summary.closedAt ?? summary.openedAt) >= since;
+export function isTradeInRange(
+  summary: TradeSummary,
+  since: number | null,
+  until: number | null,
+): boolean {
+  const at = summary.closedAt ?? summary.openedAt;
+  if (since !== null && at < since) return false;
+  if (until !== null && at > until) return false;
+  return true;
 }
 
 /** Mark-to-market P&L for the open quantity at one price. */

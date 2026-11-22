@@ -15,6 +15,13 @@ const dateTime = new Intl.DateTimeFormat("en-IN", {
   timeZone: IST,
 });
 
+const calendarDate = new Intl.DateTimeFormat("en-IN", {
+  day: "2-digit",
+  month: "short",
+  year: "numeric",
+  timeZone: IST,
+});
+
 const executionTime = new Intl.DateTimeFormat("en-IN", {
   day: "2-digit",
   month: "short",
@@ -80,6 +87,12 @@ export function formatClock(epochMs: number): string {
 /** Date and time with the year, for consolidated order legs. */
 export function formatExecutionTime(epochMs: number): string {
   return executionTime.format(new Date(epochMs));
+}
+
+/** A `YYYY-MM-DD` IST calendar date, for the custom range label. */
+export function formatCalendarDate(value: string): string {
+  const parsed = fromIstInputValue(`${value}T12:00`);
+  return parsed === null ? value : calendarDate.format(new Date(parsed));
 }
 
 /** `up` and `down` are presentation tones, not business states. */

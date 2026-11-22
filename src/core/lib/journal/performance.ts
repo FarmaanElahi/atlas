@@ -87,6 +87,8 @@ export interface PerformanceInput {
   trades: readonly TradeSummary[];
   /** Period start in epoch milliseconds. Null or absent means all time. */
   since?: number | null;
+  /** Period end in epoch milliseconds. Defaults to now and never exceeds it. */
+  until?: number;
   now?: number;
 }
 
@@ -275,8 +277,18 @@ export function xirr(flows: readonly CashFlow[]): number | null {
   return ((low + high) / 2) * 100;
 }
 
+function snapshotAtOrBefore(snapshots: readonly Snapshot[], at: number): Snapshot | null {
+  let found: Snapshot | null = null;
+  for (const point of snapshots) {
+    if (point.at <= at) found = point;
+    else break;
+  }
+  return found;
+}
+
 export function summarizeCapital(input: PerformanceInput): CapitalSummary {
   const now = input.now ?? Date.now();
+  const until = Math.min(input.until ?? now, now);
   const entries = input.entries.filter((entry) => entry.at <= now);
   if (entries.length === 0) return zeroSummary();
 
@@ -462,7 +474,7 @@ export function summarizeCapital(input: PerformanceInput): CapitalSummary {
     flowStartCapital = start.capital;
     // A period that starts before the first funding still has capital at its
     // beginning: the first deposit. Use NAV 100, matching the unit base.
-    if (start.capital <= EPSILON && startingCapital > EPSILON) {
+    if (until >= firstAt && start.capital <= EPSILON && startingCapital > EPSILON) {
       start = { at: since, capital: startingCapital, nav: BASE_NAV };
     }
   } else {
@@ -471,7 +483,12 @@ export function summarizeCapital(input: PerformanceInput): CapitalSummary {
     start = snapshots[0] ?? base;
   }
 
-  const end = snapshots[snapshots.length - 1] ?? base;
+  const allTimeEnd = snapshots[snapshots.length - 1] ?? base;
+  const end = snapshotAtOrBefore(snapshots, until) ?? {
+    at: until,
+    capital: 0,
+    nav: BASE_NAV,
+  };
   const startNav = start.nav > EPSILON ? start.nav : BASE_NAV;
   const endNav = end.nav > EPSILON ? end.nav : startNav;
   const periodReturnPct = startNav > EPSILON ? (endNav / startNav - 1) * 100 : 0;
@@ -488,6 +505,7 @@ export function summarizeCapital(input: PerformanceInput): CapitalSummary {
 
   for (const entry of sortedEntries) {
     if (since !== null && entry.at < since) continue;
+    if (entry.at > until) continue;
     if (entry.eventType === "deposit") periodNetInflows += entry.amount;
     else if (entry.eventType === "withdrawal") periodNetInflows -= entry.amount;
     else if (entry.eventType === "charges") periodCharges += entry.amount;
@@ -499,6 +517,7 @@ export function summarizeCapital(input: PerformanceInput): CapitalSummary {
 
   for (const summary of closedTrades) {
     if (since !== null && (summary.closedAt ?? 0) < since) continue;
+    if ((summary.closedAt ?? 0) > until) continue;
     periodClosedTrades += 1;
     periodGrossPnl += summary.grossPnl;
     periodCharges += summary.fees;
@@ -528,6 +547,7 @@ export function summarizeCapital(input: PerformanceInput): CapitalSummary {
     }
 
     if (since !== null && entry.at < since) continue;
+    if (entry.at > until) continue;
     if (entry.eventType === "initial_balance" || entry.eventType === "deposit") {
       periodFlows.push({ at: entry.at, amount: -entry.amount });
     } else if (entry.eventType === "withdrawal") {
@@ -535,9 +555,11 @@ export function summarizeCapital(input: PerformanceInput): CapitalSummary {
     }
   }
 
+  if (allTimeEnd.capital > EPSILON) {
+    allTimeFlows.push({ at: now, amount: allTimeEnd.capital });
+  }
   if (end.capital > EPSILON) {
-    allTimeFlows.push({ at: now, amount: end.capital });
-    periodFlows.push({ at: now, amount: end.capital });
+    periodFlows.push({ at: until, amount: end.capital });
   }
 
   const allTimeXirr = xirr(allTimeFlows);

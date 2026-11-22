@@ -5094,3 +5094,49 @@ button.atlas-journal__stat:hover {
 .atlas-capital__account-needed .atlas-journal__dialog-actions {
   padding-top: 0;
 }
+
+/* Custom journal period. */
+.atlas-journal__custom-range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px 8px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--atlas-border);
+  background: var(--atlas-panel);
+}
+
+.atlas-journal__custom-range label {
+  display: flex;
+  flex: 1 1 120px;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--atlas-muted);
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.atlas-journal__custom-range .atlas-journal__input {
+  width: 100%;
+}
+
+.atlas-journal__custom-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.atlas-journal__custom-range .atlas-journal__dialog-error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.atlas-journal__custom-label {
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--atlas-border);
+  color: var(--atlas-muted);
+  font-size: 9.5px;
+  font-variant-numeric: tabular-nums;
+}
