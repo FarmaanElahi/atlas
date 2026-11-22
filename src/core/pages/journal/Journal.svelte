@@ -20,7 +20,6 @@
   import JournalTrades from "./JournalTrades.svelte";
   import TradeEditor from "./TradeEditor.svelte";
   import {
-    formatCalendarDate,
     formatMoney,
     formatSignedMoney,
     formatSignedPercent,
@@ -76,11 +75,10 @@
   let chartNote = $state<string | null>(null);
   let executionOpen = $state(false);
   let columnsOpen = $state(false);
-  let customOpen = $state(false);
   let customFromDraft = $state("");
   let customToDraft = $state("");
   let customError = $state<string | null>(null);
-  const today = toIstInputValue(Date.now()).slice(0, 10);
+  const today = toIstInputValue(Date.now());
 
   const POLICIES: { key: MatchingPolicy; label: string }[] = [
     { key: "fifo", label: "FIFO" },
@@ -150,29 +148,36 @@
     return markToMarket(summary, price);
   }
 
+  function inputValue(value: string, endOfDay: boolean): string {
+    return value.length === 10 ? `${value}T${endOfDay ? "23:59" : "00:00"}` : value;
+  }
+
+  function syncRangeDrafts(period: JournalPeriod): void {
+    if (period === "custom") {
+      customFromDraft = inputValue(settings.customFrom, false);
+      customToDraft = inputValue(settings.customTo, true);
+      return;
+    }
+    if (period === "all") {
+      customFromDraft = "";
+      customToDraft = "";
+      return;
+    }
+
+    const range = periodRange(period, "", "", Date.now());
+    customFromDraft = toIstInputValue(range.since ?? Date.now());
+    customToDraft = toIstInputValue(range.until);
+  }
+
   function setPeriod(period: JournalPeriod): void {
     settings = { ...settings, period };
-    customOpen = false;
     customError = null;
+    syncRangeDrafts(period);
     void persist();
     void refreshPerformance();
   }
 
-  function openCustom(): void {
-    customError = null;
-    if (customOpen) {
-      customOpen = false;
-      return;
-    }
-
-    const range = periodRange("custom", settings.customFrom, settings.customTo);
-    customFromDraft =
-      settings.customFrom || toIstInputValue(range.since ?? Date.now()).slice(0, 10);
-    customToDraft = settings.customTo || toIstInputValue(range.until).slice(0, 10);
-    customOpen = true;
-  }
-
-  function applyCustom(): void {
+  function applyRange(): void {
     if (customFromDraft === "" || customToDraft === "") {
       customError = "Choose both dates.";
       return;
@@ -188,7 +193,6 @@
       customFrom: customFromDraft,
       customTo: customToDraft,
     };
-    customOpen = false;
     customError = null;
     void persist();
     void refreshPerformance();
@@ -371,6 +375,7 @@
       try {
         const stored = await storageApi()?.get<unknown>(JOURNAL_SETTINGS_KEY);
         settings = parseSettings(stored);
+        syncRangeDrafts(settings.period);
         await refresh();
       } catch (cause) {
         status = "error";
@@ -427,6 +432,19 @@
   async function persist(): Promise<void> {
     // `$state` values are proxies; the bridge needs a structured-cloneable value.
     await storageApi()?.set(JOURNAL_SETTINGS_KEY, $state.snapshot(settings));
+  }
+
+  function money(value: number): string {
+    return settings.privacy ? "***" : formatMoney(value);
+  }
+
+  function signedMoney(value: number): string {
+    return settings.privacy ? "***" : formatSignedMoney(value);
+  }
+
+  function togglePrivacy(): void {
+    settings = { ...settings, privacy: !settings.privacy };
+    void persist();
   }
 
   function activateTab(tab: JournalTab): void {
@@ -771,6 +789,18 @@
             >
               {settings.selectMode ? "✓ " : ""}Select trades
             </button>
+            <button
+              class="atlas-watchlist__menu-item atlas-watchlist__overflow-item"
+              type="button"
+              role="menuitemcheckbox"
+              aria-checked={settings.privacy}
+              onclick={() => {
+                togglePrivacy();
+                overflowOpen = false;
+              }}
+            >
+              {settings.privacy ? "✓ " : ""}Privacy mode
+            </button>
           </div>
         {/if}
       </div>
@@ -822,57 +852,47 @@
           {item.label}
         </button>
       {/each}
-      <button
-        class="atlas-journal__period"
-        class:is-active={settings.period === "custom"}
-        type="button"
-        role="tab"
-        aria-selected={settings.period === "custom"}
-        aria-expanded={customOpen}
-        onclick={openCustom}
-      >
-        Custom
-      </button>
     </div>
 
-    {#if customOpen}
-      <div class="atlas-journal__custom-range" role="group" aria-label="Custom date range">
-        <label>
-          <span>From</span>
-          <input
-            class="atlas-journal__input"
-            type="date"
-            bind:value={customFromDraft}
-            max={customToDraft || today}
-          />
-        </label>
-        <label>
-          <span>To</span>
-          <input
-            class="atlas-journal__input"
-            type="date"
-            bind:value={customToDraft}
-            min={customFromDraft}
-            max={today}
-          />
-        </label>
-        <div class="atlas-journal__custom-actions">
-          <button class="atlas-journal__link" type="button" onclick={() => (customOpen = false)}>
-            Cancel
+    <div
+      class="atlas-journal__custom-range"
+      class:is-active={settings.period === "custom"}
+      role="group"
+      aria-label="Custom date range"
+    >
+      <label>
+        <span>From</span>
+        <input
+          class="atlas-journal__input"
+          type="datetime-local"
+          bind:value={customFromDraft}
+          max={customToDraft || today}
+        />
+      </label>
+      <label>
+        <span>To</span>
+        <input
+          class="atlas-journal__input"
+          type="datetime-local"
+          bind:value={customToDraft}
+          min={customFromDraft}
+          max={today}
+        />
+      </label>
+      <div class="atlas-journal__custom-actions">
+        {#if settings.period === "custom"}
+          <button class="atlas-journal__link" type="button" onclick={() => setPeriod("all")}>
+            Clear
           </button>
-          <button class="atlas-journal__primary" type="button" onclick={applyCustom}>
-            Apply
-          </button>
-        </div>
-        {#if customError}
-          <p class="atlas-journal__dialog-error" role="alert">{customError}</p>
         {/if}
+        <button class="atlas-journal__primary" type="button" onclick={applyRange}>
+          Apply range
+        </button>
       </div>
-    {:else if settings.period === "custom"}
-      <div class="atlas-journal__custom-label">
-        {formatCalendarDate(settings.customFrom)} – {formatCalendarDate(settings.customTo)}
-      </div>
-    {/if}
+      {#if customError}
+        <p class="atlas-journal__dialog-error" role="alert">{customError}</p>
+      {/if}
+    </div>
 
     <div class="atlas-journal__performance">
       {#if capitalSummary?.hasCapital}
@@ -891,12 +911,12 @@
             class="atlas-journal__stat-value"
             data-tone={toneOf(capitalSummary.period.grossPnl)}
           >
-            {formatSignedMoney(capitalSummary.period.grossPnl)}
+            {signedMoney(capitalSummary.period.grossPnl)}
           </span>
           <span class="atlas-journal__stat-sub">
             {capitalSummary.period.carriedForwardPnl === 0
               ? "Pure trade executions"
-              : `Incl. ${formatSignedMoney(capitalSummary.period.carriedForwardPnl)} CF`}
+              : `Incl. ${settings.privacy ? "***" : formatSignedMoney(capitalSummary.period.carriedForwardPnl)} CF`}
           </span>
         </div>
 
@@ -912,11 +932,11 @@
             </span>
           </div>
           <span class="atlas-journal__stat-value" data-tone={toneOf(capitalSummary.period.netPnl)}>
-            {formatSignedMoney(capitalSummary.period.netPnl)}
+            {signedMoney(capitalSummary.period.netPnl)}
           </span>
           <span class="atlas-journal__stat-sub">
             {capitalSummary.period.charges > 0
-              ? `Incl. -${formatMoney(capitalSummary.period.charges)} charges`
+              ? `Incl. -${settings.privacy ? "***" : formatMoney(capitalSummary.period.charges)} charges`
               : "True TWR unitization"}
           </span>
         </div>
@@ -929,7 +949,7 @@
         >
           <span class="atlas-journal__stat-label">Total Portfolio Capital</span>
           <span class="atlas-journal__stat-value">
-            {formatMoney(capitalSummary.allTime.currentCapital)}
+            {money(capitalSummary.allTime.currentCapital)}
           </span>
           <span class="atlas-journal__stat-sub">Unified all accounts</span>
         </button>
@@ -964,8 +984,41 @@
               : formatSignedPercent(capitalSummary.period.xirrPct)}
           </span>
           <span>
-            Unrealised {unrealised === null ? "—" : formatSignedMoney(unrealised)}
+            Unrealised {unrealised === null ? "—" : signedMoney(unrealised)}
           </span>
+          <button
+            class="atlas-journal__privacy-toggle"
+            type="button"
+            title={settings.privacy ? "Show monetary values" : "Hide monetary values"}
+            aria-label={settings.privacy ? "Show monetary values" : "Hide monetary values"}
+            aria-pressed={settings.privacy}
+            onclick={togglePrivacy}
+          >
+            {#if settings.privacy}
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path
+                  d="M2 2l12 12M6.2 6.2A2.2 2.2 0 0 0 8 10.2c.6 0 1.1-.2 1.5-.6M4.1 4.4C2.6 5.3 1.5 6.7 1.5 8c0 0 2.4 4.5 6.5 4.5 1.1 0 2.1-.3 2.9-.8M6.5 3.7c.5-.1 1-.2 1.5-.2 4.1 0 6.5 4.5 6.5 4.5-.4.7-.9 1.4-1.6 2"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                ></path>
+              </svg>
+            {:else}
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path
+                  d="M1.5 8S3.9 3.5 8 3.5 14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8Z"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.2"
+                  stroke-linejoin="round"
+                ></path>
+                <circle cx="8" cy="8" r="2" fill="none" stroke="currentColor" stroke-width="1.2"
+                ></circle>
+              </svg>
+            {/if}
+          </button>
         </div>
       {:else}
         <button
@@ -995,6 +1048,7 @@
       sortDescending={settings.sortDescending}
       visibleColumns={settings.visibleColumns}
       selectable={settings.selectMode}
+      privacy={settings.privacy}
       tradeMetrics={capitalSummary?.tradeMetrics ?? {}}
       onSort={sortBy}
       onNew={openNew}
@@ -1045,6 +1099,7 @@
   {#if capitalOpen}
     <CapitalDialog
       {accounts}
+      privacy={settings.privacy}
       onClose={() => (capitalOpen = false)}
       onChanged={refresh}
       onAddAccount={() => openAccountDialog(true)}

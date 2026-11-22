@@ -126,21 +126,21 @@ before the deposit stay identical.
 
 ### Period windows — `src/core/pages/journal/settings.ts`
 
-| Window   | Start                       | Test               |
-| -------- | --------------------------- | ------------------ |
-| `1w`     | now − 7 days                | `settings.test.ts` |
-| `1m`     | now − 30 days               | `settings.test.ts` |
-| `3m`     | now − 90 days               | `settings.test.ts` |
-| `6m`     | now − 180 days              | `settings.test.ts` |
-| `1y`     | now − 365 days              | `settings.test.ts` |
-| `ytd`    | January 1 UTC               | `settings.test.ts` |
-| `all`    | no start                    | `settings.test.ts` |
-| `custom` | inclusive IST From/To dates | `settings.test.ts` |
+| Window   | Start                            | Test               |
+| -------- | -------------------------------- | ------------------ |
+| `1w`     | now − 7 days                     | `settings.test.ts` |
+| `1m`     | now − 30 days                    | `settings.test.ts` |
+| `3m`     | now − 90 days                    | `settings.test.ts` |
+| `6m`     | now − 180 days                   | `settings.test.ts` |
+| `1y`     | now − 365 days                   | `settings.test.ts` |
+| `ytd`    | January 1 UTC                    | `settings.test.ts` |
+| `all`    | no start                         | `settings.test.ts` |
+| `custom` | inclusive IST From/To date-times | `settings.test.ts` |
 
 `isTradeInRange` assigns a closed trade to the range it closed in and an open
 trade to the range it opened in; tested in `calculations.test.ts`. A custom
-range ends at 23:59 IST on its To date. The performance engine's `until` caps
-the period, while `allTime` still runs to today.
+range ends at its To date-time; a date-only To means 23:59 IST. The performance
+engine's `until` caps the period, while `allTime` still runs to today.
 
 ### Display formatting — `src/core/pages/journal/format.ts`
 

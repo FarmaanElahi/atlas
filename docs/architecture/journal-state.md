@@ -342,7 +342,8 @@ never silently reassigned, and new entries require a journal account.
 - Realised and unrealised totals, with live marks from the host quote feed.
 - Period filtering uses `closedAt` for closed trades and `openedAt` for open
   trades, persisted with the page settings. Presets are rolling from now; a
-  custom range uses inclusive IST From/To dates and ends at 23:59 on To.
+  custom range uses inclusive IST From/To date-times and ends exactly at To
+  (date-only To means 23:59).
 - Column selection in the overflow, one preference shared by every journal and
   saved with the page settings. With no explicit choice, the panel width decides.
 - Selection mode in the overflow, off by default.

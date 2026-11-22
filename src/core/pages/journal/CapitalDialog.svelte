@@ -15,12 +15,13 @@
 
   interface Props {
     accounts: BrokerAccount[];
+    privacy: boolean;
     onClose: () => void;
     onChanged: () => Promise<void> | void;
     onAddAccount: () => void;
   }
 
-  let { accounts, onClose, onChanged, onAddAccount }: Props = $props();
+  let { accounts, privacy, onClose, onChanged, onAddAccount }: Props = $props();
 
   let entries = $state<CapitalEntry[]>([]);
   let summary = $state<CapitalSummary | null>(null);
@@ -265,7 +266,7 @@
             <div class="atlas-capital__card">
               <span class="atlas-capital__card-label">Starting capital</span>
               <span class="atlas-capital__card-value">
-                {formatMoney(summary.allTime.startingCapital)}
+                {privacy ? "***" : formatMoney(summary.allTime.startingCapital)}
               </span>
             </div>
             <div class="atlas-capital__card">
@@ -274,7 +275,7 @@
                 class="atlas-capital__card-value"
                 data-tone={toneOf(summary.allTime.netInflows)}
               >
-                {formatSignedMoney(summary.allTime.netInflows)}
+                {privacy ? "***" : formatSignedMoney(summary.allTime.netInflows)}
               </span>
             </div>
             <div class="atlas-capital__card">
@@ -283,19 +284,19 @@
                 class="atlas-capital__card-value"
                 data-tone={toneOf(summary.allTime.carriedForwardPnl)}
               >
-                {formatSignedMoney(summary.allTime.carriedForwardPnl)}
+                {privacy ? "***" : formatSignedMoney(summary.allTime.carriedForwardPnl)}
               </span>
             </div>
             <div class="atlas-capital__card">
               <span class="atlas-capital__card-label">Total charges</span>
               <span class="atlas-capital__card-value">
-                {formatMoney(summary.allTime.totalCharges)}
+                {privacy ? "***" : formatMoney(summary.allTime.totalCharges)}
               </span>
             </div>
             <div class="atlas-capital__card is-primary">
               <span class="atlas-capital__card-label">Current equity</span>
               <span class="atlas-capital__card-value">
-                {formatMoney(summary.allTime.currentCapital)}
+                {privacy ? "***" : formatMoney(summary.allTime.currentCapital)}
               </span>
             </div>
           </div>
@@ -445,11 +446,13 @@
                     </span>
                     <span
                       class="atlas-capital__entry-amount"
-                      data-tone={entry.eventType === "carried_forward_pnl"
-                        ? toneOf(entry.amount)
-                        : "flat"}
+                      data-tone={privacy
+                        ? "flat"
+                        : entry.eventType === "carried_forward_pnl"
+                          ? toneOf(entry.amount)
+                          : "flat"}
                     >
-                      {entryAmount(entry)}
+                      {privacy ? "***" : entryAmount(entry)}
                     </span>
                   </div>
                   <div class="atlas-capital__entry-meta">

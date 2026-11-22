@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   formatClock,
-  formatCalendarDate,
   formatDuration,
   formatExecutionTime,
   formatMoney,
@@ -105,11 +104,5 @@ describe("formatExecutionTime", () => {
     const value = Date.parse("2026-11-03T10:15:30+05:30");
     expect(formatExecutionTime(value)).toContain("2026");
     expect(formatExecutionTime(value)).toContain("10:15");
-  });
-});
-
-describe("formatCalendarDate", () => {
-  it("renders an IST calendar date", () => {
-    expect(formatCalendarDate("2026-11-01")).toBe("01 Nov 2026");
   });
 });

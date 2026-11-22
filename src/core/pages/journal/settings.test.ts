@@ -29,6 +29,11 @@ describe("parseSettings", () => {
     });
   });
 
+  it("parses privacy mode", () => {
+    expect(parseSettings({ privacy: true }).privacy).toBe(true);
+    expect(parseSettings({}).privacy).toBe(false);
+  });
+
   it("drops an unknown column and an unknown tab", () => {
     const parsed = parseSettings({ sortColumn: "not-a-column", tab: "unknown" });
 
@@ -109,6 +114,13 @@ describe("custom period", () => {
 
     expect(range.since).toBe(Date.parse("2026-06-01T00:00:00+05:30"));
     expect(range.until).toBe(Date.parse("2026-06-10T23:59:00+05:30"));
+  });
+
+  it("uses exact IST times when supplied", () => {
+    const range = periodRange("custom", "2026-06-01T09:15", "2026-06-01T15:30", now);
+
+    expect(range.since).toBe(Date.parse("2026-06-01T09:15:00+05:30"));
+    expect(range.until).toBe(Date.parse("2026-06-01T15:30:00+05:30"));
   });
 
   it("swaps a reversed range and falls back to the last 30 days", () => {

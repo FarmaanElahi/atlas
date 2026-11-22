@@ -32,6 +32,7 @@
     onFocusTrade: (trade: Trade) => void;
     onFocusFills: (trade: Trade, fillIds: string[]) => void;
     selectable: boolean;
+    privacy: boolean;
     visibleColumns: JournalColumnId[] | null;
     tradeMetrics: Record<string, TradePerformance>;
   }
@@ -49,6 +50,7 @@
     onFocusTrade,
     onFocusFills,
     selectable,
+    privacy,
     visibleColumns,
     tradeMetrics,
   }: Props = $props();
@@ -328,6 +330,8 @@
             {:else if column.id === "netPnl"}
               {#if summary.status === "open" && summary.exitQuantity === 0}
                 <span class="atlas-journal__cell is-right atlas-journal__open">—</span>
+              {:else if privacy}
+                <span class="atlas-journal__cell is-right atlas-journal__open">***</span>
               {:else}
                 <span class="atlas-journal__cell is-right" data-tone={toneOf(summary.netPnl)}>
                   {formatSignedMoney(summary.netPnl)}
@@ -368,11 +372,13 @@
               {#if metricOf(summary)}
                 <span>
                   Portfolio at Entry
-                  <strong>{formatMoney(metricOf(summary)?.capitalAtEntry ?? 0)}</strong>
+                  <strong>
+                    {privacy ? "***" : formatMoney(metricOf(summary)?.capitalAtEntry ?? 0)}
+                  </strong>
                 </span>
                 <span>
                   Peak Allocation <strong>{allocationText(summary)}</strong>
-                  ({formatMoney(metricOf(summary)?.peakPositionValue ?? 0)} max)
+                  ({privacy ? "***" : formatMoney(metricOf(summary)?.peakPositionValue ?? 0)} max)
                 </span>
                 <span>
                   Portfolio ROC:
@@ -433,7 +439,7 @@
                       <span class="is-right">
                         {formatPrice(leg.quantity > 0 ? leg.value / leg.quantity : 0)}
                       </span>
-                      <span class="is-right">{formatMoney(leg.value)}</span>
+                      <span class="is-right">{privacy ? "***" : formatMoney(leg.value)}</span>
                       <span class="is-right">{leg.fills}</span>
                       <span class="is-right">{formatExecutionTime(leg.at)}</span>
                     </div>
@@ -455,7 +461,7 @@
                         </span>
                         <span>{leg.quantity}</span>
                         <span class="atlas-journal__order-leg-value">
-                          {formatMoney(leg.value)}
+                          {privacy ? "***" : formatMoney(leg.value)}
                         </span>
                       </div>
                       <div class="atlas-journal__order-leg-meta">

@@ -5096,6 +5096,11 @@ button.atlas-journal__stat:hover {
 }
 
 /* Custom journal period. */
+.atlas-journal__custom-range.is-active {
+  border-bottom-color: color-mix(in srgb, var(--atlas-accent) 55%, var(--atlas-border));
+  background: color-mix(in srgb, var(--atlas-accent) 5%, var(--atlas-panel));
+}
+
 .atlas-journal__custom-range {
   display: flex;
   flex-wrap: wrap;
@@ -5119,13 +5124,15 @@ button.atlas-journal__stat:hover {
 
 .atlas-journal__custom-range .atlas-journal__input {
   width: 100%;
+  min-width: 0;
 }
 
 .atlas-journal__custom-actions {
   display: flex;
+  flex-basis: 100%;
   align-items: center;
+  justify-content: flex-end;
   gap: 8px;
-  margin-left: auto;
 }
 
 .atlas-journal__custom-range .atlas-journal__dialog-error {
@@ -5133,10 +5140,27 @@ button.atlas-journal__stat:hover {
   margin: 0;
 }
 
-.atlas-journal__custom-label {
-  padding: 4px 10px;
-  border-bottom: 1px solid var(--atlas-border);
+.atlas-journal__privacy-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
   color: var(--atlas-muted);
-  font-size: 9.5px;
-  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.atlas-journal__privacy-toggle:hover {
+  background: var(--atlas-hover);
+  color: var(--atlas-fg);
+}
+
+.atlas-journal__privacy-toggle svg {
+  width: 14px;
+  height: 14px;
 }

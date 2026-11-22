@@ -337,8 +337,8 @@ closing equity positive. Charges and carried-forward P&L are performance, not
 external flows.
 
 `until` ends the period at that instant. `allTime` still runs to `now`; only the
-period slice is capped. A custom range uses inclusive IST calendar dates from
-00:00 on the first date to 23:59 on the last date.
+period slice is capped. A custom range uses IST date-times; a date-only value
+means the start of day for From and 23:59 for To.
 
 ```ts
 interface CapitalSummary {
@@ -588,10 +588,11 @@ One page in the host widget bar, titled **Journal**, with two tabs.
 - **Executions** — journal accounts, their fills, import history, and account
   removal.
 
-The period strip includes presets (1W, 1M, 3M, 6M, 1Y, YTD, All) and **Custom**.
-Custom opens From/To date inputs; applying one filters both the table and the
-performance strip to that inclusive IST range. The period ends at the selected
-To date, not at today, when the custom range is in the past.
+The period strip includes presets (1W, 1M, 3M, 6M, 1Y, YTD, All) plus an
+always-visible From/To range selector. The selector uses IST date-time inputs;
+applying one filters both the table and the performance strip to that inclusive
+range. The period ends at the selected To time, not at today, when the range is
+in the past.
 
 The performance strip uses the terminal metric format for the selected period:
 

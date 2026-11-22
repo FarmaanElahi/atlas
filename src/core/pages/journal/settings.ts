@@ -2,7 +2,7 @@ import { JOURNAL_COLUMNS, sortFieldForColumn, type JournalColumnId } from "./col
 import type { TradeListQuery } from "@atlas/core/lib/journal/trade";
 import { fromIstInputValue, toIstInputValue } from "./format";
 
-export const JOURNAL_SETTINGS_VERSION = 3;
+export const JOURNAL_SETTINGS_VERSION = 4;
 
 export type JournalTab = "trades" | "executions";
 export type JournalPeriod = "1w" | "1m" | "3m" | "6m" | "1y" | "ytd" | "all" | "custom";
@@ -19,6 +19,8 @@ export interface JournalSettings {
   /** Inclusive IST date range for the custom period, `YYYY-MM-DD`. */
   customFrom: string;
   customTo: string;
+  /** Mask monetary values while keeping returns and entries visible. */
+  privacy: boolean;
   /** Row checkboxes for merge and split. Off by default. */
   selectMode: boolean;
   /**
@@ -37,6 +39,7 @@ export const DEFAULT_SETTINGS: JournalSettings = {
   period: "all",
   customFrom: "",
   customTo: "",
+  privacy: false,
   selectMode: false,
   visibleColumns: null,
 };
@@ -83,8 +86,9 @@ export function parseSettings(raw: unknown): JournalSettings {
     symbolFilter: typeof raw.symbolFilter === "string" ? raw.symbolFilter : "",
     tab: raw.tab === "executions" ? "executions" : "trades",
     period: isPeriod(raw.period) ? raw.period : "all",
-    customFrom: isIsoDate(raw.customFrom) ? raw.customFrom : "",
-    customTo: isIsoDate(raw.customTo) ? raw.customTo : "",
+    customFrom: isRangeValue(raw.customFrom) ? raw.customFrom : "",
+    customTo: isRangeValue(raw.customTo) ? raw.customTo : "",
+    privacy: raw.privacy === true,
     selectMode: raw.selectMode === true,
     visibleColumns: parseColumns(raw.visibleColumns),
   };
@@ -95,13 +99,18 @@ export interface JournalPeriodRange {
   until: number;
 }
 
-function isIsoDate(value: unknown): value is string {
-  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
+function isRangeValue(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    (/^\d{4}-\d{2}-\d{2}$/.test(value) || /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value))
+  );
 }
 
-function parseIsoDate(value: string, endOfDay: boolean): number | null {
-  if (!isIsoDate(value)) return null;
-  return fromIstInputValue(`${value}T${endOfDay ? "23:59" : "00:00"}`);
+function parseRangeValue(value: string, endOfDay: boolean): number | null {
+  if (!isRangeValue(value)) return null;
+  return fromIstInputValue(
+    value.length === 10 ? `${value}T${endOfDay ? "23:59" : "00:00"}` : value,
+  );
 }
 
 function isoDateOf(epoch: number): string {
@@ -129,11 +138,11 @@ export function periodRange(
 
   const fallbackFrom = isoDateOf(now - 30 * 24 * 60 * 60 * 1000);
   const fallbackTo = isoDateOf(now);
-  const from = isIsoDate(customFrom) ? customFrom : fallbackFrom;
-  const to = isIsoDate(customTo) ? customTo : fallbackTo;
-  const [startDate, endDate] = from <= to ? [from, to] : [to, from];
-  const start = parseIsoDate(startDate, false) ?? now - 30 * 24 * 60 * 60 * 1000;
-  const end = parseIsoDate(endDate, true) ?? now;
+  const from = isRangeValue(customFrom) ? customFrom : fallbackFrom;
+  const to = isRangeValue(customTo) ? customTo : fallbackTo;
+  const [startValue, endValue] = from <= to ? [from, to] : [to, from];
+  const start = parseRangeValue(startValue, false) ?? now - 30 * 24 * 60 * 60 * 1000;
+  const end = parseRangeValue(endValue, true) ?? now;
 
   return { since: start, until: end };
 }
