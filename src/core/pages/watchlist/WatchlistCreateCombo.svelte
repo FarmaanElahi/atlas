@@ -1,5 +1,15 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { Button } from "@ui-sdk/svelte/button";
+  import { Checkbox, CheckboxGroup, CheckboxIndicator } from "@ui-sdk/svelte/checkbox";
+  import {
+    Dialog,
+    DialogBackdrop,
+    DialogClose,
+    DialogContent,
+    DialogTitle,
+  } from "@ui-sdk/svelte/dialog";
+  import { Field, FieldLabel, FieldLegend, FieldSet, FieldError } from "@ui-sdk/svelte/field";
+  import { Input } from "@ui-sdk/svelte/input";
   import type { WatchList } from "@atlas/core/lib/watchlist/watchlist";
 
   interface Props {
@@ -20,29 +30,18 @@
     heading = "Add combo list",
   }: Props = $props();
 
-  let dialog = $state<HTMLDialogElement>();
-  let input = $state<HTMLInputElement>();
-  let title = $state("");
-  let selectedIds = $state<string[]>([]);
+  const NAME_ID = "atlas-combo-name";
+
+  let open = $state(true);
+  // svelte-ignore state_referenced_locally
+  let title = $state(initialTitle);
+  // svelte-ignore state_referenced_locally
+  let selectedIds = $state<string[]>([...initialMemberListIds]);
   let saving = $state(false);
   let error = $state("");
 
   let hostLists = $derived(Object.values(lists).filter((list) => list.kind === "host"));
   let canSave = $derived(!!title.trim() && selectedIds.length > 0 && !saving);
-
-  onMount(() => {
-    title = initialTitle;
-    selectedIds = [...initialMemberListIds];
-    dialog?.showModal();
-    input?.focus();
-    input?.select();
-  });
-
-  function toggle(id: string): void {
-    selectedIds = selectedIds.includes(id)
-      ? selectedIds.filter((item) => item !== id)
-      : [...selectedIds, id];
-  }
 
   async function submit(event: SubmitEvent): Promise<void> {
     event.preventDefault();
@@ -52,8 +51,7 @@
     error = "";
     try {
       await onSave(title.trim(), selectedIds);
-      dialog?.close();
-      onClose();
+      open = false;
     } catch (reason) {
       error = reason instanceof Error ? reason.message : "Could not save the combo list.";
     } finally {
@@ -63,79 +61,81 @@
 
   function close(): void {
     if (saving) return;
-    dialog?.close();
-    onClose();
+    open = false;
+  }
+
+  function onOpenChange(next: boolean, details: { cancel: () => void }): void {
+    if (next) return;
+    if (saving) details.cancel();
+  }
+
+  function onOpenChangeComplete(next: boolean): void {
+    if (!next) onClose();
   }
 </script>
 
-<dialog
-  class="atlas-watchlist__dialog is-compact"
-  aria-label={heading}
-  bind:this={dialog}
-  oncancel={(event) => {
-    event.preventDefault();
-    close();
-  }}
->
-  <form class="atlas-watchlist__form" onsubmit={(event) => void submit(event)}>
-    <div class="atlas-watchlist__panel-header">
-      <span>{heading}</span>
-      <button
-        class="atlas-watchlist__panel-close"
-        type="button"
-        aria-label={`Close ${heading.toLowerCase()}`}
-        disabled={saving}
-        onclick={close}
-      >
-        ×
-      </button>
-    </div>
+<Dialog bind:open modal {onOpenChange} {onOpenChangeComplete}>
+  <DialogBackdrop />
+  <DialogContent aria-label={heading} initialFocus={`#${NAME_ID}`}>
+    <form class="atlas-dialog-form" onsubmit={(event) => void submit(event)}>
+      <div class="atlas-dialog-title-row">
+        <DialogTitle>{heading}</DialogTitle>
+        <DialogClose aria-label="Close" disabled={saving}>
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path
+              d="m4 4 8 8M12 4l-8 8"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.4"
+              stroke-linecap="round"
+            ></path>
+          </svg>
+        </DialogClose>
+      </div>
 
-    <div class="atlas-watchlist__form-body">
-      <label class="atlas-watchlist__field">
-        <span>Name</span>
-        <input
-          class="atlas-watchlist__field-input"
-          type="text"
-          bind:this={input}
+      <Field>
+        <FieldLabel>Name</FieldLabel>
+        <Input
+          id={NAME_ID}
           bind:value={title}
           placeholder="Combo name"
-          maxlength="80"
+          maxlength={80}
           disabled={saving}
         />
-      </label>
+      </Field>
 
-      <div class="atlas-watchlist__combo-lists">
-        <span class="atlas-watchlist__field-label">Lists in this combo</span>
-        {#each hostLists as list (list.id)}
-          <label class="atlas-watchlist__combo-option">
-            <input
-              type="checkbox"
-              checked={selectedIds.includes(list.id)}
-              disabled={saving}
-              onchange={() => toggle(list.id)}
-            />
-            <span>{list.title}</span>
-          </label>
-        {/each}
+      <FieldSet disabled={saving}>
+        <FieldLegend>Lists in this combo</FieldLegend>
+        <CheckboxGroup
+          value={selectedIds}
+          onValueChange={(next) => (selectedIds = next)}
+          disabled={saving}
+        >
+          {#each hostLists as list (list.id)}
+            <label class="atlas-watchlist__combo-option">
+              <Checkbox value={list.id}>
+                <CheckboxIndicator />
+              </Checkbox>
+              <span>{list.title}</span>
+            </label>
+          {/each}
+        </CheckboxGroup>
         {#if !hostLists.length}
           <span class="atlas-watchlist__panel-state">No host watchlists available.</span>
         {/if}
-      </div>
+      </FieldSet>
 
       {#if !selectedIds.length && hostLists.length}
         <p class="atlas-watchlist__panel-state">Select at least one list.</p>
       {/if}
-      {#if error}<p class="atlas-watchlist__panel-error">{error}</p>{/if}
-    </div>
+      {#if error}<FieldError match>{error}</FieldError>{/if}
 
-    <div class="atlas-watchlist__form-actions">
-      <button class="atlas-watchlist__button" type="button" disabled={saving} onclick={close}>
-        Cancel
-      </button>
-      <button class="atlas-watchlist__button is-primary" type="submit" disabled={!canSave}>
-        {saving ? "Saving…" : "Save"}
-      </button>
-    </div>
-  </form>
-</dialog>
+      <div class="atlas-dialog-actions">
+        <Button type="button" disabled={saving} onclick={close}>Cancel</Button>
+        <Button type="submit" disabled={!canSave}>
+          {saving ? "Saving…" : "Save"}
+        </Button>
+      </div>
+    </form>
+  </DialogContent>
+</Dialog>

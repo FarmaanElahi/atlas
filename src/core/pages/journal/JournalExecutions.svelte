@@ -1,5 +1,25 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import {
+    AlertDialog,
+    AlertDialogBackdrop,
+    AlertDialogClose,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogTitle,
+  } from "@ui-sdk/svelte/alert-dialog";
+  import { Button } from "@ui-sdk/svelte/button";
+  import { Toolbar, ToolbarButton } from "@ui-sdk/svelte/toolbar";
+  import { FieldError } from "@ui-sdk/svelte/field";
+  import {
+    Timeline,
+    TimelineConnector,
+    TimelineDescription,
+    TimelineItem,
+    TimelineMarker,
+    TimelineTime,
+    TimelineTitle,
+  } from "@ui-sdk/svelte/timeline";
   import { SvelteMap } from "svelte/reactivity";
   import type { BrokerAccount, Execution, ImportRecord } from "@atlas/core/lib/journal/types";
   import { brokerName } from "@atlas/core/lib/journal/brokers";
@@ -20,7 +40,6 @@
   let error = $state<string | null>(null);
   let actionError = $state<string | null>(null);
   let pendingDelete = $state<string | null>(null);
-  let deleting = $state(false);
 
   const journalApi = () => window.atlasJournal;
 
@@ -73,9 +92,8 @@
 
   async function removeAccount(accountId: string): Promise<void> {
     const api = journalApi();
-    if (!api) return;
+    if (!api) throw new Error("Journal API is not available.");
 
-    deleting = true;
     actionError = null;
     try {
       await api.deleteAccount(accountId);
@@ -84,34 +102,50 @@
       onChanged();
     } catch (cause) {
       actionError = cause instanceof Error ? cause.message : String(cause);
-    } finally {
-      deleting = false;
+      // Keep the alert dialog open so the error is readable.
+      throw cause;
     }
   }
 </script>
+
+{#snippet executionTimeline(rows: Execution[], label: string)}
+  <Timeline class="atlas-journal__timeline" aria-label={`${label} executions`}>
+    {#each [...rows].sort((left, right) => left.executedAt - right.executedAt) as execution (execution.id)}
+      <TimelineItem class="atlas-journal__timeline-item">
+        <TimelineMarker class="atlas-journal__timeline-marker" />
+        <TimelineConnector class="atlas-journal__timeline-connector" />
+        <TimelineTitle class="atlas-journal__timeline-title">
+          {execution.symbol.tradingSymbol} · {execution.side === "buy" ? "Buy" : "Sell"}
+          {execution.quantity}
+        </TimelineTitle>
+        <TimelineTime
+          class="atlas-journal__timeline-time"
+          datetime={new Date(execution.executedAt).toISOString()}
+        >
+          {formatTimestamp(execution.executedAt)}
+        </TimelineTime>
+        <TimelineDescription class="atlas-journal__timeline-description">
+          {formatPrice(execution.price)} · #{execution.brokerTradeId}
+        </TimelineDescription>
+      </TimelineItem>
+    {/each}
+  </Timeline>
+{/snippet}
 
 <div class="atlas-journal__executions">
   {#if error}
     <div class="atlas-watchlist__state is-empty">
       <span>{error}</span>
-      <button class="atlas-watchlist__empty-action" type="button" onclick={() => void load()}>
-        Try again
-      </button>
+      <Button onclick={() => void load()}>Try again</Button>
     </div>
   {:else if loading}
     <div class="atlas-watchlist__state">Loading executions…</div>
   {:else if accounts.length === 0 && executions.length === 0}
     <div class="atlas-watchlist__state is-empty">
       <span>No broker accounts yet.</span>
-      <button class="atlas-watchlist__empty-action" type="button" onclick={onAddAccount}>
-        Add an account
-      </button>
+      <Button onclick={onAddAccount}>Add an account</Button>
     </div>
   {:else}
-    {#if actionError}
-      <p class="atlas-journal__dialog-error" role="alert">{actionError}</p>
-    {/if}
-
     {#each accounts as account (account.id)}
       <section class="atlas-journal__account">
         <header class="atlas-journal__account-head">
@@ -120,57 +154,51 @@
             {brokerName(account.broker)} · {account.accountId} · {rowsOf(account.id).length} fills
           </span>
 
-          {#if pendingDelete === account.id}
-            <span class="atlas-journal__confirm">
-              <button
-                class="atlas-journal__danger"
-                type="button"
-                disabled={deleting}
-                onclick={() => void removeAccount(account.id)}
-              >
-                {deleting ? "Removing…" : "Confirm remove"}
-              </button>
-              <button
-                class="atlas-journal__link"
-                type="button"
-                onclick={() => (pendingDelete = null)}
-              >
-                Cancel
-              </button>
-            </span>
-          {:else}
-            <button
-              class="atlas-journal__link"
-              type="button"
-              onclick={() => {
-                pendingDelete = account.id;
+          <Button
+            onclick={() => {
+              pendingDelete = account.id;
+              actionError = null;
+            }}
+          >
+            Remove
+          </Button>
+
+          <AlertDialog
+            open={pendingDelete === account.id}
+            onOpenChange={(next) => {
+              if (!next) {
+                pendingDelete = null;
                 actionError = null;
-              }}
-            >
-              Remove
-            </button>
-          {/if}
+              }
+            }}
+          >
+            <AlertDialogBackdrop />
+            <AlertDialogContent aria-label={`Remove ${account.label}`}>
+              <AlertDialogTitle>Remove this account?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This removes {account.label} and its imported fills and imports. Trades already created
+                from them stay in the journal.
+              </AlertDialogDescription>
+              {#if actionError}<FieldError match>{actionError}</FieldError>{/if}
+              <div class="atlas-dialog-actions">
+                <AlertDialogClose>Cancel</AlertDialogClose>
+                <AlertDialogClose
+                  data-variant="destructive"
+                  action={() => removeAccount(account.id)}
+                >
+                  {#snippet children(state)}
+                    {state.pending ? "Removing…" : "Remove account"}
+                  {/snippet}
+                </AlertDialogClose>
+              </div>
+            </AlertDialogContent>
+          </AlertDialog>
         </header>
 
         {#if rowsOf(account.id).length === 0}
           <span class="atlas-journal__execution-empty">No fills yet.</span>
         {:else}
-          <div class="atlas-journal__execution-rows">
-            {#each rowsOf(account.id) as execution (execution.id)}
-              <div class="atlas-journal__execution" title={`#${execution.brokerTradeId}`}>
-                <span class="atlas-journal__execution-symbol">{execution.symbol.tradingSymbol}</span
-                >
-                <span class="atlas-journal__execution-side" data-side={execution.side}>
-                  {execution.side === "buy" ? "Buy" : "Sell"}
-                </span>
-                <span class="atlas-journal__execution-value">{execution.quantity}</span>
-                <span class="atlas-journal__execution-value">{formatPrice(execution.price)}</span>
-                <span class="atlas-journal__execution-time"
-                  >{formatTimestamp(execution.executedAt)}</span
-                >
-              </div>
-            {/each}
-          </div>
+          {@render executionTimeline(rowsOf(account.id), account.label)}
         {/if}
       </section>
     {/each}
@@ -181,32 +209,14 @@
           <span class="atlas-journal__account-name">Unknown account</span>
           <span class="atlas-journal__account-count">{accountId} · {rows.length} fills</span>
         </header>
-        <div class="atlas-journal__execution-rows">
-          {#each rows as execution (execution.id)}
-            <div class="atlas-journal__execution" title={`#${execution.brokerTradeId}`}>
-              <span class="atlas-journal__execution-symbol">{execution.symbol.tradingSymbol}</span>
-              <span class="atlas-journal__execution-side" data-side={execution.side}>
-                {execution.side === "buy" ? "Buy" : "Sell"}
-              </span>
-              <span class="atlas-journal__execution-value">{execution.quantity}</span>
-              <span class="atlas-journal__execution-value">{formatPrice(execution.price)}</span>
-              <span class="atlas-journal__execution-time"
-                >{formatTimestamp(execution.executedAt)}</span
-              >
-            </div>
-          {/each}
-        </div>
+        {@render executionTimeline(rows, "Unknown account")}
       </section>
     {/each}
 
-    <div class="atlas-journal__execution-actions">
-      <button class="atlas-journal__link" type="button" onclick={onAddAccount}>
-        Add account
-      </button>
-      <button class="atlas-journal__link" type="button" onclick={onImport}>
-        Import tradebook
-      </button>
-    </div>
+    <Toolbar class="atlas-journal__execution-actions" aria-label="Execution actions">
+      <ToolbarButton onclick={onAddAccount}>Add account</ToolbarButton>
+      <ToolbarButton onclick={onImport}>Import tradebook</ToolbarButton>
+    </Toolbar>
   {/if}
 
   {#if imports.length > 0}

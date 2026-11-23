@@ -110,8 +110,9 @@ describe("IPO page", () => {
       ?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: 100, clientY: 100 }));
 
     await vi.waitFor(() => {
-      expect(target?.querySelector(".atlas-watchlist__context")).not.toBeNull();
+      expect(target?.querySelector('[data-slot="menu-content"]')).not.toBeNull();
     });
+    expect(target.textContent).toContain("Flag NEW");
   });
 
   it("moves row focus with keyboard navigation", async () => {

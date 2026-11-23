@@ -6,6 +6,23 @@
   import { EditorView, keymap } from "@codemirror/view";
   import { tags } from "@lezer/highlight";
   import { onMount, tick } from "svelte";
+  import { confirm } from "@ui-sdk/svelte/alert-dialog";
+  import { Button } from "@ui-sdk/svelte/button";
+  import { Toolbar, ToolbarButton } from "@ui-sdk/svelte/toolbar";
+  import { createInputController, Input } from "@ui-sdk/svelte/input";
+  import {
+    Menu,
+    MenuCheckboxItem,
+    MenuContent,
+    MenuGroupLabel,
+    MenuItem,
+    MenuItemIndicator,
+    MenuRadioGroup,
+    MenuRadioItem,
+    MenuSeparator,
+    MenuTrigger,
+  } from "@ui-sdk/svelte/menu";
+  import { OverlayHost } from "@ui-sdk/svelte/overlays";
 
   import { indicatorStore, type IndicatorScript } from "../../lib/indicator/store";
 
@@ -135,13 +152,13 @@
   let scripts = $state<EditorScript[]>([]);
   let activeId = $state<string | null>(null);
   let status = $state("");
-  let menuOpen = $state(false);
   let cursorLine = $state(1);
   let cursorCol = $state(1);
 
+  const TITLE_ID = "atlas-pine-title";
+  let pageRoot: HTMLDivElement;
   let editorHost: HTMLDivElement;
-  let nameInput = $state<HTMLInputElement>();
-  let menuRoot: HTMLDivElement;
+  const nameField = createInputController();
   let editor: EditorView | null = null;
   let syncing = false;
 
@@ -207,7 +224,6 @@
   }
 
   function selectScript(id: string): void {
-    menuOpen = false;
     const script = scripts.find((item) => item.id === id) ?? null;
     activeId = script?.id ?? null;
     setEditorSource(script?.source ?? "");
@@ -244,7 +260,6 @@
   }
 
   async function newScript(): Promise<void> {
-    menuOpen = false;
     const id = crypto.randomUUID();
     const name = nextUntitledName();
     const script: EditorScript = {
@@ -264,12 +279,12 @@
     markDirty();
 
     await tick();
-    nameInput?.focus();
-    nameInput?.select();
+    nameField.focus();
+    const input = pageRoot.ownerDocument.getElementById(TITLE_ID);
+    if (input?.tagName === "INPUT") (input as HTMLInputElement).select();
   }
 
   async function save(): Promise<void> {
-    menuOpen = false;
     const script = activeScript;
     if (!script) return;
 
@@ -310,10 +325,14 @@
   }
 
   async function deleteScript(): Promise<void> {
-    menuOpen = false;
     const script = activeScript;
     if (!script) return;
-    if (!window.confirm(`Delete "${script.name}"?`)) return;
+    const agreed = await confirm({
+      title: `Delete "${script.name}"?`,
+      description: "This removes the script from the chart.",
+      confirmLabel: "Delete",
+    });
+    if (!agreed) return;
 
     if (script.saved) {
       try {
@@ -345,21 +364,20 @@
   }
 
   function reload(): void {
-    menuOpen = false;
     status = "Reloading chart…";
     window.location.reload();
   }
 
-  function toggleMenu(event: MouseEvent): void {
-    event.stopPropagation();
-    menuOpen = !menuOpen;
+  function handleMenuAction(value: string): void {
+    if (value === "save") void save();
+    else if (value === "delete") void deleteScript();
+    else if (value === "new") void newScript();
   }
 
-  function toggleEnabled(): void {
+  function setEnabled(checked: boolean): void {
     const script = activeScript;
     if (!script) return;
-    script.enabled = !script.enabled;
-    menuOpen = false;
+    script.enabled = checked;
     markDirty();
   }
 
@@ -372,7 +390,6 @@
 
   // Keep the chart's symbol search and other key handlers from seeing editor keys.
   function stopKeys(event: KeyboardEvent): void {
-    if (event.key === "Escape") menuOpen = false;
     event.stopPropagation();
   }
 
@@ -385,17 +402,7 @@
 
     void load();
 
-    const frameDocument = editorHost.ownerDocument;
-    const closeMenuOnPointerDown = (event: PointerEvent) => {
-      if (!menuOpen) return;
-      const target = event.target as Node | null;
-      if (target && menuRoot?.contains(target)) return;
-      menuOpen = false;
-    };
-    frameDocument.addEventListener("pointerdown", closeMenuOnPointerDown);
-
     return () => {
-      frameDocument.removeEventListener("pointerdown", closeMenuOnPointerDown);
       editor?.destroy();
     };
   });
@@ -410,15 +417,11 @@
   onkeydown={stopKeys}
   onkeypress={stopKeys}
   onkeyup={stopKeys}
+  bind:this={pageRoot}
 >
   <div class="atlas-pine-header">
     <span class="atlas-pine-header-title">Pine JS</span>
-    <button
-      class="atlas-pine-header-button"
-      type="button"
-      title="New script"
-      onclick={() => void newScript()}
-    >
+    <Button aria-label="New script" onclick={() => void newScript()}>
       <svg
         viewBox="0 0 24 24"
         fill="none"
@@ -429,10 +432,10 @@
       >
         <path d="M12 5v14M5 12h14" />
       </svg>
-    </button>
+    </Button>
   </div>
 
-  <div class="atlas-pine-title-row" bind:this={menuRoot}>
+  <div class="atlas-pine-title-row">
     <span class="atlas-pine-logo" aria-hidden="true">
       <svg
         viewBox="0 0 44 44"
@@ -447,208 +450,101 @@
       </svg>
     </span>
 
-    {#if activeScript && !activeScript.saved}
-      <input
-        class="atlas-pine-title-input"
-        bind:this={nameInput}
-        value={activeScript.name}
-        placeholder="Name"
-        spellcheck="false"
-        oninput={(event) => onName(event.currentTarget.value)}
-      />
-      <button
-        class="atlas-pine-chevron-button"
-        type="button"
-        title="Script menu"
-        onclick={toggleMenu}
-      >
-        <svg
-          class="atlas-pine-chevron"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M6 9l6 6 6-6" />
-        </svg>
-      </button>
-    {:else}
-      <button class="atlas-pine-title" type="button" title="Script menu" onclick={toggleMenu}>
-        <span class="atlas-pine-title-text">{activeScript?.name ?? "No script"}</span>
-        <svg
-          class="atlas-pine-chevron"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M6 9l6 6 6-6" />
-        </svg>
-      </button>
-    {/if}
-
-    <button
-      class="atlas-pine-play"
-      type="button"
-      title="Reload chart"
-      disabled={!activeScript}
-      onclick={reload}
+    <Menu
+      onAction={handleMenuAction}
+      onCheckedChange={(checked, details) => {
+        if (details.value === "enabled") setEnabled(checked);
+      }}
     >
-      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-        <path d="M8 5v14l11-7z" />
-      </svg>
-    </button>
-    <button
-      class="atlas-pine-save"
-      type="button"
-      disabled={!activeScript}
-      onclick={() => void save()}
-    >
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <path d="M7 18a4 4 0 0 1 0-8 5 5 0 0 1 9.6-1.5A3.5 3.5 0 0 1 17 18" />
-        <path d="M12 12v6M9.5 14.5 12 12l2.5 2.5" />
-      </svg>
-      Save
-    </button>
-
-    {#if menuOpen}
-      <div class="atlas-pine-menu" role="menu">
-        {#if activeScript}
-          <button
-            class="atlas-pine-menu-item"
-            type="button"
-            role="menuitem"
-            onclick={() => void save()}
-          >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M7 18a4 4 0 0 1 0-8 5 5 0 0 1 9.6-1.5A3.5 3.5 0 0 1 17 18" />
-              <path d="M12 12v6M9.5 14.5 12 12l2.5 2.5" />
-            </svg>
-            <span class="atlas-pine-menu-name">Save script</span>
-            <span class="atlas-pine-shortcut">⌘S</span>
-          </button>
-          <button
-            class="atlas-pine-menu-item"
-            type="button"
-            role="menuitemcheckbox"
-            aria-checked={activeScript.enabled}
-            onclick={toggleEnabled}
-          >
-            <span class="atlas-pine-check">
-              {#if activeScript.enabled}
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M5 12l5 5L20 7" />
-                </svg>
-              {/if}
-            </span>
-            <span class="atlas-pine-menu-name">Enabled</span>
-          </button>
-          <button
-            class="atlas-pine-menu-item"
-            type="button"
-            role="menuitem"
-            onclick={() => void deleteScript()}
-          >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13" />
-            </svg>
-            <span class="atlas-pine-menu-name">Delete script</span>
-          </button>
-          <div class="atlas-pine-menu-separator"></div>
-        {/if}
-
-        <button
-          class="atlas-pine-menu-item"
-          type="button"
-          role="menuitem"
-          onclick={() => void newScript()}
-        >
+      {#if activeScript && !activeScript.saved}
+        <Input
+          controller={nameField}
+          id={TITLE_ID}
+          class="atlas-pine-title-input"
+          value={activeScript.name}
+          placeholder="Name"
+          spellcheck="false"
+          onValueChange={onName}
+        />
+        <MenuTrigger aria-label="Script menu">
           <svg
+            class="atlas-pine-chevron"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
             stroke-width="2"
             stroke-linecap="round"
+            stroke-linejoin="round"
             aria-hidden="true"
           >
-            <path d="M12 5v14M5 12h14" />
+            <path d="M6 9l6 6 6-6" />
           </svg>
-          <span class="atlas-pine-menu-name">New script</span>
-        </button>
-
-        <div class="atlas-pine-menu-separator"></div>
-        <div class="atlas-pine-menu-label">Scripts</div>
-
-        {#each scripts as script (script.id)}
-          <button
-            class="atlas-pine-menu-item"
-            class:active={script.id === activeId}
-            type="button"
-            role="menuitem"
-            onclick={() => selectScript(script.id)}
+        </MenuTrigger>
+      {:else}
+        <MenuTrigger aria-label="Script menu">
+          <span class="atlas-pine-title-text">{activeScript?.name ?? "No script"}</span>
+          <svg
+            class="atlas-pine-chevron"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
           >
-            <span class="atlas-pine-check">
-              {#if script.id === activeId}
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M5 12l5 5L20 7" />
-                </svg>
-              {/if}
-            </span>
-            <span class="atlas-pine-menu-name">{script.name}{script.saved ? "" : " *"}</span>
-          </button>
-        {/each}
+            <path d="M6 9l6 6 6-6" />
+          </svg>
+        </MenuTrigger>
+      {/if}
 
-        {#if scripts.length === 0}
-          <div class="atlas-pine-menu-empty">No scripts</div>
+      <MenuContent align="start" sideOffset={4}>
+        {#if activeScript}
+          <MenuItem value="save">Save script</MenuItem>
+          <MenuCheckboxItem value="enabled" checked={activeScript.enabled}>
+            Enabled
+          </MenuCheckboxItem>
+          <MenuItem value="delete" destructive>Delete script</MenuItem>
+          <MenuSeparator />
         {/if}
-      </div>
-    {/if}
+        <MenuItem value="new">New script</MenuItem>
+        <MenuSeparator />
+        <MenuRadioGroup value={activeId ?? ""} onValueChange={(value) => selectScript(value)}>
+          <MenuGroupLabel>Scripts</MenuGroupLabel>
+          {#if scripts.length === 0}
+            <MenuItem value="empty" disabled>No scripts</MenuItem>
+          {:else}
+            {#each scripts as script (script.id)}
+              <MenuRadioItem value={script.id}>
+                <MenuItemIndicator keepMounted>
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M5 12l5 5L20 7" />
+                  </svg>
+                </MenuItemIndicator>
+                {script.name}{script.saved ? "" : " *"}
+              </MenuRadioItem>
+            {/each}
+          {/if}
+        </MenuRadioGroup>
+      </MenuContent>
+    </Menu>
+
+    <Toolbar class="atlas-pine-actions" aria-label="Script actions">
+      <ToolbarButton aria-label="Reload chart" disabled={!activeScript} onclick={reload}>
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M8 5v14l11-7z" />
+        </svg>
+      </ToolbarButton>
+      <ToolbarButton disabled={!activeScript} onclick={() => void save()}>Save</ToolbarButton>
+    </Toolbar>
   </div>
 
   <div class="atlas-indicators-editor" bind:this={editorHost}></div>
@@ -659,3 +555,5 @@
     <span class="atlas-pine-mode">Pine JS</span>
   </div>
 </div>
+
+<OverlayHost />

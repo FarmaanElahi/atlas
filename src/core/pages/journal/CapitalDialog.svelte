@@ -1,5 +1,17 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { Button } from "@ui-sdk/svelte/button";
+  import {
+    Dialog,
+    DialogBackdrop,
+    DialogClose,
+    DialogContent,
+    DialogDescription,
+    DialogTitle,
+  } from "@ui-sdk/svelte/dialog";
+  import { Field, FieldLabel, FieldError } from "@ui-sdk/svelte/field";
+  import { Input } from "@ui-sdk/svelte/input";
+  import { Select, SelectContent, SelectTrigger, SelectValue } from "@ui-sdk/svelte/select";
   import type { CapitalEntry, CapitalEventType } from "@atlas/core/lib/journal/capital";
   import type { CapitalSummary } from "@atlas/core/lib/journal/performance";
   import type { BrokerAccount } from "@atlas/core/lib/journal/types";
@@ -37,8 +49,23 @@
   let accountId = $state("");
   let notes = $state("");
 
+  let open = $state(true);
+
   const canSetInitial = $derived(entries.length === 0);
   const canAddCapital = $derived(accounts.length > 0);
+  const eventTypeItems = $derived([
+    ...(canSetInitial ? [{ value: "initial_balance", label: "Initial starting balance" }] : []),
+    { value: "deposit", label: "Deposit (+)" },
+    { value: "withdrawal", label: "Withdrawal (-)" },
+    { value: "charges", label: "Charges / fees (-)" },
+    { value: "carried_forward_pnl", label: "Carried-forward P&L (loss − / profit +)" },
+  ]);
+  const accountItems = $derived(
+    accounts.map((account) => ({
+      value: account.id,
+      label: `${account.label} (${brokerName(account.broker)})`,
+    })),
+  );
 
   // Keep the selection valid when an account is added or a journal is switched.
   $effect(() => {
@@ -203,14 +230,16 @@
   }
 </script>
 
-<div class="atlas-journal__overlay" role="presentation">
-  <div
-    class="atlas-journal__dialog atlas-capital"
-    role="dialog"
-    aria-modal="true"
-    aria-labelledby="atlas-capital-title"
-  >
-    <header class="atlas-journal__dialog-head atlas-capital__head">
+<Dialog
+  bind:open
+  modal
+  onOpenChangeComplete={(next) => {
+    if (!next) onClose();
+  }}
+>
+  <DialogBackdrop />
+  <DialogContent aria-label="Capital Ledger & Portfolio Sizing" class="atlas-capital">
+    <div class="atlas-dialog-title-row">
       <div class="atlas-capital__heading">
         <span class="atlas-capital__icon" aria-hidden="true">
           <svg viewBox="0 0 16 16">
@@ -232,31 +261,30 @@
           </svg>
         </span>
         <div>
-          <h2 class="atlas-journal__dialog-title" id="atlas-capital-title">
-            Capital Ledger &amp; Portfolio Sizing
-          </h2>
-          <p class="atlas-capital__subtitle">
+          <DialogTitle>Capital Ledger &amp; Portfolio Sizing</DialogTitle>
+          <DialogDescription>
             Starting capital, deposits, withdrawals, and charges for true NAV returns.
-          </p>
+          </DialogDescription>
         </div>
       </div>
-      <button
-        class="atlas-journal__dialog-close"
-        type="button"
-        aria-label="Close"
-        onclick={onClose}
-      >
-        ×
-      </button>
-    </header>
+      <DialogClose aria-label="Close">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path
+            d="m4 4 8 8M12 4l-8 8"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.4"
+            stroke-linecap="round"
+          ></path>
+        </svg>
+      </DialogClose>
+    </div>
 
-    <div class="atlas-journal__dialog-body atlas-capital__body">
+    <div class="atlas-dialog-body atlas-capital__body">
       {#if status === "error"}
-        <p class="atlas-journal__dialog-error" role="alert">{error ?? "Could not load capital."}</p>
-        <div class="atlas-journal__dialog-actions">
-          <button class="atlas-journal__link" type="button" onclick={() => void load()}>
-            Try again
-          </button>
+        <FieldError match>{error ?? "Could not load capital."}</FieldError>
+        <div class="atlas-dialog-actions">
+          <Button onclick={() => void load()}>Try again</Button>
         </div>
       {:else if status === "loading"}
         <p class="atlas-journal__dialog-note">Loading capital ledger…</p>
@@ -324,33 +352,25 @@
             <h3 class="atlas-capital__form-title">Record capital entry</h3>
 
             <div class="atlas-capital__grid">
-              <label class="atlas-journal__field">
-                <span class="atlas-journal__field-label">Event type</span>
-                <select
-                  class="atlas-journal__input"
+              <Field>
+                <FieldLabel>Event type</FieldLabel>
+                <Select
+                  items={eventTypeItems}
                   value={eventType}
-                  onchange={(event) => {
-                    eventType = event.currentTarget.value as CapitalEventType;
-                  }}
+                  onValueChange={(value) => (eventType = value as CapitalEventType)}
                 >
-                  {#if canSetInitial}
-                    <option value="initial_balance">Initial starting balance</option>
-                  {/if}
-                  <option value="deposit">Deposit (+)</option>
-                  <option value="withdrawal">Withdrawal (-)</option>
-                  <option value="charges">Charges / fees (-)</option>
-                  <option value="carried_forward_pnl"
-                    >Carried-forward P&amp;L (loss − / profit +)</option
-                  >
-                </select>
-              </label>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent />
+                </Select>
+              </Field>
 
-              <label class="atlas-journal__field">
-                <span class="atlas-journal__field-label">
+              <Field>
+                <FieldLabel>
                   {eventType === "carried_forward_pnl" ? "P&L amount (₹)" : "Amount (₹)"}
-                </span>
-                <input
-                  class="atlas-journal__input"
+                </FieldLabel>
+                <Input
                   type="number"
                   step="any"
                   placeholder={eventType === "carried_forward_pnl" ? "e.g. -135000" : "e.g. 500000"}
@@ -360,52 +380,53 @@
                 {#if eventType === "carried_forward_pnl"}
                   <span class="atlas-journal__field-hint">Use a minus sign for a past loss.</span>
                 {/if}
-              </label>
+              </Field>
 
-              <label class="atlas-journal__field">
-                <span class="atlas-journal__field-label">Date</span>
-                <input
-                  class="atlas-journal__input"
+              <Field>
+                <FieldLabel>Date</FieldLabel>
+                <Input
                   type="date"
                   max={toIstInputValue(Date.now()).slice(0, 10)}
                   bind:value={date}
                   required
                 />
-              </label>
+              </Field>
 
-              <label class="atlas-journal__field">
-                <span class="atlas-journal__field-label">Account</span>
-                <select class="atlas-journal__input" bind:value={accountId} required>
-                  {#each accounts as account (account.id)}
-                    <option value={account.id}>
-                      {account.label} ({brokerName(account.broker)})
-                    </option>
-                  {/each}
-                </select>
-              </label>
+              <Field>
+                <FieldLabel>Account</FieldLabel>
+                <Select
+                  items={accountItems}
+                  value={accountId}
+                  onValueChange={(value) => (accountId = String(value))}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent />
+                </Select>
+              </Field>
             </div>
 
-            <label class="atlas-journal__field">
-              <span class="atlas-journal__field-label">Notes (optional)</span>
-              <input
-                class="atlas-journal__input"
+            <Field>
+              <FieldLabel>Notes (optional)</FieldLabel>
+              <Input
                 type="text"
                 placeholder="e.g. March 2026 Zerodha console STT and brokerage"
                 bind:value={notes}
               />
-            </label>
+            </Field>
 
             {#if error}
-              <p class="atlas-journal__dialog-error" role="alert">{error}</p>
+              <FieldError match>{error}</FieldError>
             {/if}
             {#if notice}
               <p class="atlas-capital__notice" role="status">{notice}</p>
             {/if}
 
-            <div class="atlas-journal__dialog-actions">
-              <button class="atlas-journal__primary" type="submit" disabled={busy}>
+            <div class="atlas-dialog-actions">
+              <Button data-variant="solid" type="submit" disabled={busy}>
                 {busy ? "Adding…" : "Add entry"}
-              </button>
+              </Button>
             </div>
           </form>
         {:else}
@@ -415,10 +436,8 @@
               Add a broker account first. The same account is used for execution imports and capital
               entries.
             </p>
-            <div class="atlas-journal__dialog-actions">
-              <button class="atlas-journal__primary" type="button" onclick={onAddAccount}>
-                Add account
-              </button>
+            <div class="atlas-dialog-actions">
+              <Button data-variant="solid" onclick={onAddAccount}>Add account</Button>
             </div>
           </div>
         {/if}
@@ -461,10 +480,9 @@
                     {#if entry.notes !== ""}
                       <span class="atlas-capital__entry-notes">{entry.notes}</span>
                     {/if}
-                    <button
-                      class="atlas-journal__link atlas-capital__delete"
-                      class:is-confirm={deleting === entry.id}
-                      type="button"
+                    <Button
+                      class="atlas-capital__delete"
+                      data-confirm={deleting === entry.id ? "" : undefined}
                       disabled={busy}
                       onclick={() => void remove(entry)}
                       onblur={() => {
@@ -472,7 +490,7 @@
                       }}
                     >
                       {deleting === entry.id ? "Confirm delete" : "Delete"}
-                    </button>
+                    </Button>
                   </div>
                 </div>
               {/each}
@@ -481,5 +499,5 @@
         </div>
       {/if}
     </div>
-  </div>
-</div>
+  </DialogContent>
+</Dialog>

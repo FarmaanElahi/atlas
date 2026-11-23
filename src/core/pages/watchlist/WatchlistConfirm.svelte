@@ -1,5 +1,13 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import {
+    AlertDialog,
+    AlertDialogBackdrop,
+    AlertDialogClose,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogTitle,
+  } from "@ui-sdk/svelte/alert-dialog";
+  import { FieldError } from "@ui-sdk/svelte/field";
 
   interface Props {
     heading: string;
@@ -11,73 +19,42 @@
 
   let { heading, message, confirmLabel = "Delete", onConfirm, onClose }: Props = $props();
 
-  let dialog = $state<HTMLDialogElement>();
-  let busy = $state(false);
+  const CANCEL_ID = "atlas-confirm-cancel";
+
+  let open = $state(true);
   let error = $state("");
 
-  onMount(() => {
-    dialog?.showModal();
-  });
-
-  async function confirm(event: SubmitEvent): Promise<void> {
-    event.preventDefault();
-    if (busy) return;
-
-    busy = true;
+  async function confirm(): Promise<void> {
     error = "";
     try {
       await onConfirm();
-      dialog?.close();
-      onClose();
     } catch (reason) {
       error = reason instanceof Error ? reason.message : "Could not complete the action.";
-    } finally {
-      busy = false;
+      // A rejection keeps the alert dialog open, so the error stays readable.
+      throw reason;
     }
-  }
-
-  function close(): void {
-    if (busy) return;
-    dialog?.close();
-    onClose();
   }
 </script>
 
-<dialog
-  class="atlas-watchlist__dialog is-compact"
-  aria-label={heading}
-  bind:this={dialog}
-  oncancel={(event) => {
-    event.preventDefault();
-    close();
+<AlertDialog
+  bind:open
+  onOpenChangeComplete={(next) => {
+    if (!next) onClose();
   }}
 >
-  <form class="atlas-watchlist__form" onsubmit={(event) => void confirm(event)}>
-    <div class="atlas-watchlist__panel-header">
-      <span>{heading}</span>
-      <button
-        class="atlas-watchlist__panel-close"
-        type="button"
-        aria-label={`Close ${heading.toLowerCase()}`}
-        disabled={busy}
-        onclick={close}
-      >
-        ×
-      </button>
-    </div>
+  <AlertDialogBackdrop />
+  <AlertDialogContent aria-label={heading} initialFocus={`#${CANCEL_ID}`}>
+    <AlertDialogTitle>{heading}</AlertDialogTitle>
+    <AlertDialogDescription>{message}</AlertDialogDescription>
+    {#if error}<FieldError match>{error}</FieldError>{/if}
 
-    <div class="atlas-watchlist__form-body">
-      <p class="atlas-watchlist__confirm-message">{message}</p>
-      {#if error}<p class="atlas-watchlist__panel-error">{error}</p>{/if}
+    <div class="atlas-dialog-actions">
+      <AlertDialogClose id={CANCEL_ID}>Cancel</AlertDialogClose>
+      <AlertDialogClose value="confirm" data-variant="destructive" action={confirm}>
+        {#snippet children(state)}
+          {state.pending ? "Deleting…" : confirmLabel}
+        {/snippet}
+      </AlertDialogClose>
     </div>
-
-    <div class="atlas-watchlist__form-actions">
-      <button class="atlas-watchlist__button" type="button" disabled={busy} onclick={close}>
-        Cancel
-      </button>
-      <button class="atlas-watchlist__button is-danger" type="submit" disabled={busy}>
-        {busy ? "Deleting…" : confirmLabel}
-      </button>
-    </div>
-  </form>
-</dialog>
+  </AlertDialogContent>
+</AlertDialog>

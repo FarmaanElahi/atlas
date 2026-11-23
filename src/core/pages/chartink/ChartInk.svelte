@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { Button } from "@ui-sdk/svelte/button";
+  import { Toast, ToastRegion, ToastTitle, toast } from "@ui-sdk/svelte/toast";
   import { onMount, untrack } from "svelte";
   import { CHARTINK_REFRESH_MS } from "@atlas/core/lib/chartink/protocol";
   import type {
@@ -50,8 +52,6 @@
   let groupLists = $state<ListSummary[]>([]);
   let groups = $state<ShortcutGroup[]>([]);
   let bindings = $state<ShortcutBindings>({});
-  let toast = $state<string | null>(null);
-  let toastTimer: ReturnType<typeof setTimeout> | undefined;
   let chartCleanup: (() => void) | null = null;
   let selectGeneration = 0;
   let nextRefreshAt: number | null = null;
@@ -263,7 +263,6 @@
       resize?.disconnect();
       window.document.removeEventListener("visibilitychange", onVisibilityChange);
       pageDocument.removeEventListener("keydown", onKeydown);
-      if (toastTimer) clearTimeout(toastTimer);
     };
   });
 
@@ -488,14 +487,7 @@
   }
 
   function showToast(message: string): void {
-    toast = message;
-    if (toastTimer) clearTimeout(toastTimer);
-
-    // Transient feedback for a chart-link or watchlist action.
-    toastTimer = setTimeout(() => {
-      toast = null;
-      toastTimer = undefined;
-    }, 3500);
+    toast(message);
   }
 </script>
 
@@ -521,7 +513,7 @@
   {#if errorWithRows}
     <div class="atlas-chartink__error">
       <span>{viewState.error}</span>
-      <button type="button" onclick={() => void refresh()}>Retry</button>
+      <Button class="atlas-chartink__retry" onclick={() => void refresh()}>Retry</Button>
     </div>
   {/if}
 
@@ -593,8 +585,10 @@
       onClose={() => (groupsOpen = false)}
     />
   {/if}
-
-  {#if toast}
-    <div class="atlas-chartink__toast" role="status">{toast}</div>
-  {/if}
 </div>
+
+<ToastRegion>
+  <Toast>
+    <ToastTitle />
+  </Toast>
+</ToastRegion>

@@ -162,8 +162,19 @@ describe("Watchlist", () => {
     const lists = await watchlist.getAllLists();
 
     expect(Object.keys(lists)).toEqual(["default", "red"]);
-    expect(lists.default).toMatchObject({ id: "default", title: "Watchlist", kind: "host" });
-    expect(lists.red).toMatchObject({ id: "red", title: "red", kind: "host", color: "Red" });
+    expect(lists.default).toMatchObject({
+      id: "default",
+      title: "Watchlist",
+      kind: "host",
+      count: 2,
+    });
+    expect(lists.red).toMatchObject({
+      id: "red",
+      title: "red",
+      kind: "host",
+      color: "Red",
+      count: 1,
+    });
   });
 
   it("reads symbols for a host list", async () => {
@@ -235,6 +246,7 @@ describe("Watchlist", () => {
       title: "Combo",
       kind: "combo",
       memberListIds: ["default", "red"],
+      count: 3,
     });
   });
 

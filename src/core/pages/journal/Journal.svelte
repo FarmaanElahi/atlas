@@ -1,5 +1,47 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
+  import { Button } from "@ui-sdk/svelte/button";
+  import {
+    CalendarDay,
+    CalendarGrid,
+    CalendarHeading,
+    CalendarNext,
+    CalendarPrevious,
+    CalendarWeekday,
+    CalendarWeekdays,
+    CalendarWeeks,
+    DatePicker,
+    DatePickerContent,
+    type DatePickerValue,
+  } from "@ui-sdk/svelte/date-picker";
+  import { Field, FieldLabel, FieldError } from "@ui-sdk/svelte/field";
+  import { Meter, MeterIndicator, MeterTrack } from "@ui-sdk/svelte/meter";
+  import { Progress, ProgressIndicator, ProgressTrack } from "@ui-sdk/svelte/progress";
+  import {
+    Menu,
+    MenuCheckboxItem,
+    MenuContent,
+    MenuGroup,
+    MenuGroupLabel,
+    MenuItem,
+    MenuItemIndicator,
+    MenuRadioGroup,
+    MenuRadioItem,
+    MenuSeparator,
+    MenuSub,
+    MenuSubContent,
+    MenuSubTrigger,
+    MenuTrigger,
+  } from "@ui-sdk/svelte/menu";
+  import {
+    SegmentedControl,
+    SegmentedControlIndicator,
+    SegmentedControlItem,
+  } from "@ui-sdk/svelte/segmented-control";
+  import { Tabs, TabsList, TabsTab } from "@ui-sdk/svelte/tabs";
+  import { Toast, ToastRegion, ToastTitle, toast } from "@ui-sdk/svelte/toast";
+  import { Switch, SwitchThumb } from "@ui-sdk/svelte/switch";
+  import { TimeInput } from "@ui-sdk/svelte/time-input";
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
   import type { Trade, TradePage, TradeSummary } from "@atlas/core/lib/journal/trade";
   import { isTradeInRange, markToMarket } from "@atlas/core/lib/journal/trade";
@@ -51,10 +93,7 @@
   let journals = $state<{ id: string; name: string }[]>([]);
   let activeJournalId = $state("");
   let policy = $state<MatchingPolicy>("fifo");
-  let switcherOpen = $state(false);
   let createOpen = $state(false);
-  let overflowOpen = $state(false);
-  let overflowMenu = $state<HTMLDivElement>();
   let accounts = $state<BrokerAccount[]>([]);
   let capitalSummary = $state<CapitalSummary | null>(null);
   let capitalOpen = $state(false);
@@ -73,13 +112,18 @@
   let editing = $state<Trade | null>(null);
   let importOpen = $state(false);
   let chartNote = $state<string | null>(null);
-  let executionOpen = $state(false);
-  let columnsOpen = $state(false);
+
+  $effect(() => {
+    if (chartNote) toast(chartNote);
+  });
   let customOpen = $state(false);
-  let customFromDraft = $state("");
-  let customToDraft = $state("");
+  let customValue = $state<DatePickerValue>(null);
+  let customFromTime = $state<string | null>("00:00");
+  let customToTime = $state<string | null>("23:59");
   let customError = $state<string | null>(null);
+  let rangeAnchor = $state<HTMLSpanElement>();
   const today = toIstInputValue(Date.now());
+  const todayDate = today.slice(0, 10);
 
   const POLICIES: { key: MatchingPolicy; label: string }[] = [
     { key: "fifo", label: "FIFO" },
@@ -161,25 +205,26 @@
     void refreshPerformance();
   }
 
-  function openCustom(): void {
+  function prepareCustomRange(): void {
     customError = null;
-    if (customOpen) {
-      customOpen = false;
-      return;
-    }
 
+    let from: string;
+    let to: string;
     if (settings.period === "custom") {
-      customFromDraft = inputValue(settings.customFrom, false);
-      customToDraft = inputValue(settings.customTo, true);
+      from = inputValue(settings.customFrom, false);
+      to = inputValue(settings.customTo, true);
     } else {
       const range =
         settings.period === "all"
           ? periodRange("custom", "", "", Date.now())
           : periodRange(settings.period, "", "", Date.now());
-      customFromDraft = toIstInputValue(range.since ?? Date.now());
-      customToDraft = toIstInputValue(range.until);
+      from = toIstInputValue(range.since ?? Date.now());
+      to = toIstInputValue(range.until);
     }
-    customOpen = true;
+
+    customValue = [from.slice(0, 10), to.slice(0, 10)];
+    customFromTime = from.slice(11, 16) || "00:00";
+    customToTime = to.slice(11, 16) || "23:59";
   }
 
   function customRangeLabel(): string {
@@ -189,11 +234,20 @@
   }
 
   function applyRange(): void {
-    if (customFromDraft === "" || customToDraft === "") {
+    if (!Array.isArray(customValue)) {
       customError = "Choose both dates.";
       return;
     }
-    if (customFromDraft > customToDraft) {
+
+    const [fromDate, toDate] = customValue;
+    if (!fromDate || !toDate) {
+      customError = "Choose both dates.";
+      return;
+    }
+
+    const from = `${fromDate}T${customFromTime ?? "00:00"}`;
+    const to = `${toDate}T${customToTime ?? "23:59"}`;
+    if (from > to) {
       customError = "From must be on or before To.";
       return;
     }
@@ -201,8 +255,8 @@
     settings = {
       ...settings,
       period: "custom",
-      customFrom: customFromDraft,
-      customTo: customToDraft,
+      customFrom: from,
+      customTo: to,
     };
     customOpen = false;
     customError = null;
@@ -211,12 +265,10 @@
   }
 
   function openCapital(): void {
-    overflowOpen = false;
     capitalOpen = true;
   }
 
   function openAccountDialog(returnToCapital = false): void {
-    overflowOpen = false;
     capitalOpen = false;
     accountReturnToCapital = returnToCapital;
     accountOpen = true;
@@ -394,23 +446,11 @@
       }
     })();
 
-    const document = root.ownerDocument;
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Node | null;
-      if (!overflowOpen || !target || overflowMenu?.contains(target)) return;
-      if (root.querySelector(".atlas-watchlist__overflow-button")?.contains(target)) return;
-      overflowOpen = false;
-      executionOpen = false;
-      columnsOpen = false;
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-
     const onRestored = () => void refresh();
     window.addEventListener("atlas:backup:restored", onRestored);
 
     return () => {
       observer?.disconnect();
-      document.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("atlas:backup:restored", onRestored);
       clearChartMarkers();
     };
@@ -453,11 +493,6 @@
     return settings.privacy ? "***" : formatSignedMoney(value);
   }
 
-  function togglePrivacy(): void {
-    settings = { ...settings, privacy: !settings.privacy };
-    void persist();
-  }
-
   function activateTab(tab: JournalTab): void {
     settings = { ...settings, tab };
     void persist();
@@ -490,12 +525,6 @@
     void refresh();
   }
 
-  function choosePolicy(next: MatchingPolicy): void {
-    overflowOpen = false;
-    executionOpen = false;
-    void changePolicy(next);
-  }
-
   async function changePolicy(next: MatchingPolicy): Promise<void> {
     const api = journalApi();
     if (!api || next === policy) return;
@@ -511,14 +540,10 @@
 
   async function switchJournal(id: string): Promise<void> {
     const api = journalApi();
-    if (!api || id === activeJournalId) {
-      switcherOpen = false;
-      return;
-    }
+    if (!api || id === activeJournalId) return;
 
     try {
       await api.setActiveJournal(id);
-      switcherOpen = false;
       await refresh();
     } catch (cause) {
       error = cause instanceof Error ? cause.message : String(cause);
@@ -530,8 +555,27 @@
     if (!api) throw new Error("Journal API is not available.");
 
     await api.createJournal(name);
-    switcherOpen = false;
     await refresh();
+  }
+
+  function onOverflowAction(value: string): void {
+    if (value === "new-journal") createOpen = true;
+    else if (value === "new-account") openAccountDialog();
+    else if (value === "capital") openCapital();
+    else if (value === "import") importOpen = true;
+  }
+
+  function onOverflowChecked(checked: boolean, details: { value: unknown }): void {
+    const value = String(details.value);
+    if (value.startsWith("column:")) {
+      toggleColumn(value.slice(7) as JournalColumnId);
+    } else if (value === "select") {
+      settings = { ...settings, selectMode: checked };
+      void persist();
+    } else if (value === "privacy") {
+      settings = { ...settings, privacy: checked };
+      void persist();
+    }
   }
 
   function onImported(): void {
@@ -549,36 +593,46 @@
 <div class="atlas-page atlas-journal" bind:this={root}>
   <header class="atlas-journal__header">
     <div class="atlas-journal__switcher">
-      <button
-        class="atlas-journal__switcher-button"
-        type="button"
-        aria-expanded={switcherOpen}
-        onclick={() => (switcherOpen = !switcherOpen)}
+      <Menu
+        onAction={(value) => {
+          if (value === "new-journal") createOpen = true;
+        }}
       >
-        <span class="atlas-journal__name">{journalName}</span>
-        <span class="atlas-journal__switcher-caret" aria-hidden="true">▾</span>
-      </button>
-
-      {#if switcherOpen}
-        <div class="atlas-journal__switcher-menu" role="menu">
-          {#each journals as journal (journal.id)}
-            <button
-              class="atlas-journal__switcher-item"
-              class:is-active={journal.id === activeJournalId}
-              type="button"
-              onclick={() => void switchJournal(journal.id)}
-            >
-              {journal.name}
-            </button>
-          {/each}
-        </div>
-      {/if}
+        <MenuTrigger class="atlas-journal__switcher-button">
+          <span class="atlas-journal__name">{journalName}</span>
+          <span class="atlas-journal__switcher-caret" aria-hidden="true">▾</span>
+        </MenuTrigger>
+        <MenuContent align="start" class="atlas-journal__switcher-menu">
+          <MenuRadioGroup
+            value={activeJournalId}
+            onValueChange={(value) => void switchJournal(String(value))}
+          >
+            {#each journals as journal (journal.id)}
+              <MenuRadioItem value={journal.id}>
+                <MenuItemIndicator keepMounted>
+                  <svg viewBox="0 0 12 12" aria-hidden="true">
+                    <path
+                      d="M2.5 6.5 5 9l4.5-6"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    ></path>
+                  </svg>
+                </MenuItemIndicator>{journal.name}</MenuRadioItem
+              >
+            {/each}
+          </MenuRadioGroup>
+          <MenuSeparator />
+          <MenuItem value="new-journal">New journal…</MenuItem>
+        </MenuContent>
+      </Menu>
     </div>
 
     <div class="atlas-watchlist__header-actions">
-      <button
+      <Button
         class="atlas-watchlist__header-action"
-        type="button"
         title="Capital ledger"
         aria-label="Capital ledger"
         onclick={openCapital}
@@ -600,11 +654,10 @@
             stroke-linejoin="round"
           ></path>
         </svg>
-      </button>
+      </Button>
 
-      <button
+      <Button
         class="atlas-watchlist__header-action"
-        type="button"
         title="New trade"
         aria-label="New trade"
         onclick={openNew}
@@ -618,110 +671,44 @@
             stroke-linecap="round"
           ></path>
         </svg>
-      </button>
+      </Button>
 
-      <div class="atlas-watchlist__overflow">
-        <button
+      <Menu onAction={onOverflowAction} onCheckedChange={onOverflowChecked}>
+        <MenuTrigger
           class="atlas-watchlist__header-action atlas-watchlist__overflow-button"
-          type="button"
           title="More journal actions"
           aria-label="More journal actions"
-          aria-haspopup="menu"
-          aria-expanded={overflowOpen}
-          onclick={() => {
-            overflowOpen = !overflowOpen;
-            executionOpen = false;
-            columnsOpen = false;
-          }}
         >
           <svg viewBox="0 0 16 16" aria-hidden="true">
             <circle cx="3.2" cy="8" r="1.25" fill="currentColor"></circle>
             <circle cx="8" cy="8" r="1.25" fill="currentColor"></circle>
             <circle cx="12.8" cy="8" r="1.25" fill="currentColor"></circle>
           </svg>
-        </button>
+        </MenuTrigger>
 
-        {#if overflowOpen}
-          <div
-            class="atlas-watchlist__menu atlas-watchlist__overflow-menu"
-            role="menu"
-            aria-label="Journal actions"
-            bind:this={overflowMenu}
-          >
-            <button
-              class="atlas-watchlist__menu-item atlas-watchlist__overflow-item"
-              type="button"
-              role="menuitem"
-              onclick={() => {
-                overflowOpen = false;
-                createOpen = true;
-              }}
-            >
-              New journal
-            </button>
-            <button
-              class="atlas-watchlist__menu-item atlas-watchlist__overflow-item"
-              type="button"
-              role="menuitem"
-              onclick={() => openAccountDialog()}
-            >
-              New account
-            </button>
-            <button
-              class="atlas-watchlist__menu-item atlas-watchlist__overflow-item"
-              type="button"
-              role="menuitem"
-              onclick={openCapital}
-            >
-              Capital ledger
-            </button>
-            <button
-              class="atlas-watchlist__menu-item atlas-watchlist__overflow-item"
-              type="button"
-              role="menuitem"
-              onclick={() => {
-                overflowOpen = false;
-                importOpen = true;
-              }}
-            >
-              Import tradebook
-            </button>
-            <div class="atlas-watchlist__menu-divider"></div>
-            <button
-              class="atlas-watchlist__menu-item atlas-watchlist__overflow-item"
-              type="button"
-              role="menuitem"
-              aria-haspopup="menu"
-              aria-expanded={executionOpen}
-              onclick={() => {
-                executionOpen = !executionOpen;
-                columnsOpen = false;
-              }}
-            >
-              <span class="atlas-watchlist__menu-title">Execution</span>
+        <MenuContent align="end">
+          <MenuItem value="new-journal">New journal</MenuItem>
+          <MenuItem value="new-account">New account</MenuItem>
+          <MenuItem value="capital">Capital ledger</MenuItem>
+          <MenuItem value="import">Import tradebook</MenuItem>
+          <MenuSeparator />
+          <MenuSub>
+            <MenuSubTrigger>
+              Execution
               <span class="atlas-journal__submenu-value">
                 {policyLabel(policy)}
-                <span
-                  class="atlas-journal__submenu-caret"
-                  class:is-open={executionOpen}
-                  aria-hidden="true">▾</span
-                >
+                <span class="atlas-journal__submenu-caret" aria-hidden="true">›</span>
               </span>
-            </button>
-            {#if executionOpen}
-              <div class="atlas-journal__submenu" role="group" aria-label="Execution matching">
+            </MenuSubTrigger>
+            <MenuSubContent>
+              <MenuRadioGroup
+                value={policy}
+                onValueChange={(value) => void changePolicy(String(value) as MatchingPolicy)}
+              >
                 {#each POLICIES as item (item.key)}
-                  <button
-                    class="atlas-watchlist__menu-item atlas-journal__submenu-item"
-                    class:is-active={policy === item.key}
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={policy === item.key}
-                    onclick={() => choosePolicy(item.key)}
-                  >
-                    <span class="atlas-watchlist__menu-title">{item.label}</span>
-                    {#if policy === item.key}
-                      <svg class="atlas-watchlist__check" viewBox="0 0 12 12" aria-hidden="true">
+                  <MenuRadioItem value={item.key}>
+                    <MenuItemIndicator keepMounted>
+                      <svg viewBox="0 0 12 12" aria-hidden="true">
                         <path
                           d="M2.5 6.5 5 9l4.5-6"
                           fill="none"
@@ -731,48 +718,32 @@
                           stroke-linejoin="round"
                         ></path>
                       </svg>
-                    {/if}
-                  </button>
+                    </MenuItemIndicator>
+                    {item.label}
+                  </MenuRadioItem>
                 {/each}
-              </div>
-            {/if}
-            <button
-              class="atlas-watchlist__menu-item atlas-watchlist__overflow-item"
-              type="button"
-              role="menuitem"
-              aria-haspopup="menu"
-              aria-expanded={columnsOpen}
-              onclick={() => {
-                columnsOpen = !columnsOpen;
-                executionOpen = false;
-              }}
-            >
-              <span class="atlas-watchlist__menu-title">Columns</span>
+              </MenuRadioGroup>
+            </MenuSubContent>
+          </MenuSub>
+          <MenuSub>
+            <MenuSubTrigger>
+              Columns
               <span class="atlas-journal__submenu-value">
                 {visibleColumns.length}/{JOURNAL_COLUMNS.length}
-                <span
-                  class="atlas-journal__submenu-caret"
-                  class:is-open={columnsOpen}
-                  aria-hidden="true">▾</span
-                >
+                <span class="atlas-journal__submenu-caret" aria-hidden="true">›</span>
               </span>
-            </button>
-            {#if columnsOpen}
-              <div class="atlas-journal__submenu" role="group" aria-label="Visible columns">
+            </MenuSubTrigger>
+            <MenuSubContent>
+              <MenuGroup>
+                <MenuGroupLabel>Visible columns</MenuGroupLabel>
                 {#each JOURNAL_COLUMNS as column (column.id)}
-                  <button
-                    class="atlas-watchlist__menu-item atlas-journal__submenu-item"
-                    class:is-active={visibleColumns.includes(column.id)}
-                    type="button"
-                    role="menuitemcheckbox"
-                    aria-checked={visibleColumns.includes(column.id)}
+                  <MenuCheckboxItem
+                    value={`column:${column.id}`}
+                    checked={visibleColumns.includes(column.id)}
                     disabled={column.id === "symbol"}
-                    title={column.id === "symbol" ? "The symbol always shows" : undefined}
-                    onclick={() => toggleColumn(column.id)}
                   >
-                    <span class="atlas-watchlist__menu-title">{column.label}</span>
-                    {#if visibleColumns.includes(column.id)}
-                      <svg class="atlas-watchlist__check" viewBox="0 0 12 12" aria-hidden="true">
+                    <MenuItemIndicator keepMounted>
+                      <svg viewBox="0 0 12 12" aria-hidden="true">
                         <path
                           d="M2.5 6.5 5 9l4.5-6"
                           fill="none"
@@ -782,163 +753,199 @@
                           stroke-linejoin="round"
                         ></path>
                       </svg>
-                    {/if}
-                  </button>
+                    </MenuItemIndicator>
+                    {column.label}
+                  </MenuCheckboxItem>
                 {/each}
-              </div>
-            {/if}
-            <div class="atlas-watchlist__menu-divider"></div>
-            <button
-              class="atlas-watchlist__menu-item atlas-watchlist__overflow-item"
-              type="button"
-              role="menuitemcheckbox"
-              aria-checked={settings.selectMode}
-              onclick={() => {
-                settings = { ...settings, selectMode: !settings.selectMode };
-                void persist();
-              }}
-            >
-              {settings.selectMode ? "✓ " : ""}Select trades
-            </button>
-            <button
-              class="atlas-watchlist__menu-item atlas-watchlist__overflow-item"
-              type="button"
-              role="menuitemcheckbox"
-              aria-checked={settings.privacy}
-              onclick={() => {
-                togglePrivacy();
-                overflowOpen = false;
-              }}
-            >
-              {settings.privacy ? "✓ " : ""}Privacy mode
-            </button>
-          </div>
-        {/if}
-      </div>
-      <nav class="atlas-journal__tabs" aria-label="Journal views">
-        <button
-          class="atlas-journal__tab"
-          class:is-active={settings.tab === "trades"}
-          type="button"
-          onclick={() => activateTab("trades")}
-        >
-          Trades
-        </button>
-        <button
-          class="atlas-journal__tab"
-          class:is-active={settings.tab === "executions"}
-          type="button"
-          onclick={() => activateTab("executions")}
-        >
-          Executions
-        </button>
-      </nav>
+              </MenuGroup>
+            </MenuSubContent>
+          </MenuSub>
+          <MenuSeparator />
+          <MenuCheckboxItem value="select" checked={settings.selectMode}>
+            <MenuItemIndicator keepMounted>
+              <svg viewBox="0 0 12 12" aria-hidden="true">
+                <path
+                  d="M2.5 6.5 5 9l4.5-6"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                ></path>
+              </svg>
+            </MenuItemIndicator>
+            Select trades
+          </MenuCheckboxItem>
+          <MenuCheckboxItem value="privacy" checked={settings.privacy}>
+            <MenuItemIndicator keepMounted>
+              <svg viewBox="0 0 12 12" aria-hidden="true">
+                <path
+                  d="M2.5 6.5 5 9l4.5-6"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                ></path>
+              </svg>
+            </MenuItemIndicator>
+            Privacy mode
+          </MenuCheckboxItem>
+        </MenuContent>
+      </Menu>
+
+      <Tabs value={settings.tab} onValueChange={(value) => activateTab(value as JournalTab)}>
+        <TabsList class="atlas-journal__tabs" aria-label="Journal views">
+          <TabsTab value="trades">Trades</TabsTab>
+          <TabsTab value="executions">Executions</TabsTab>
+        </TabsList>
+      </Tabs>
     </div>
   </header>
-
-  {#if chartNote}
-    <div class="atlas-journal__notice">{chartNote}</div>
-  {/if}
 
   {#if status === "error"}
     <div class="atlas-watchlist__state is-empty">
       <span>{error ?? "Could not load the journal."}</span>
-      <button class="atlas-watchlist__empty-action" type="button" onclick={() => void refresh()}>
+      <Button class="atlas-watchlist__empty-action" onclick={() => void refresh()}>
         Try again
-      </button>
+      </Button>
     </div>
   {:else if status === "loading"}
-    <div class="atlas-watchlist__state">Loading journal…</div>
+    <div class="atlas-watchlist__state">
+      <Progress aria-label="Loading journal">
+        <ProgressTrack><ProgressIndicator /></ProgressTrack>
+      </Progress>
+      <span>Loading journal…</span>
+    </div>
   {:else if settings.tab === "trades"}
     <div class="atlas-journal__periodbar">
-      <div class="atlas-journal__periods" role="tablist" aria-label="Period">
-        {#each PERIODS as item (item.key)}
-          <button
-            class="atlas-journal__period"
-            class:is-active={settings.period === item.key}
-            type="button"
-            role="tab"
-            aria-selected={settings.period === item.key}
-            onclick={() => setPeriod(item.key)}
-          >
-            {item.label}
-          </button>
-        {/each}
-      </div>
-
-      <!-- A range is not a preset: it appears as "Custom" only once applied. -->
-      <button
-        class="atlas-journal__range"
-        class:is-active={settings.period === "custom"}
-        type="button"
-        aria-expanded={customOpen}
-        title={settings.period === "custom"
-          ? `Custom range ${customRangeLabel()}`
-          : "Select a custom time range"}
-        onclick={openCustom}
+      <SegmentedControl
+        aria-label="Period"
+        value={settings.period === "custom" ? null : settings.period}
+        onValueChange={(value) => {
+          if (value) setPeriod(value as JournalPeriod);
+        }}
       >
-        <svg viewBox="0 0 16 16" aria-hidden="true">
-          <rect
-            x="2"
-            y="3.5"
-            width="12"
-            height="10.5"
-            rx="1.5"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.2"
-          ></rect>
-          <path
-            d="M2 6.75h12M5.5 2.25v2.5M10.5 2.25v2.5"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.2"
-            stroke-linecap="round"
-          ></path>
-        </svg>
-        <span>{settings.period === "custom" ? "Custom" : "Range"}</span>
-      </button>
-    </div>
+        <SegmentedControlIndicator />
+        {#each PERIODS as item (item.key)}
+          <SegmentedControlItem value={item.key}>{item.label}</SegmentedControlItem>
+        {/each}
+      </SegmentedControl>
 
-    {#if customOpen}
-      <div class="atlas-journal__custom-range" role="group" aria-label="Custom time range">
-        <label>
-          <span>From</span>
-          <input
-            class="atlas-journal__input"
-            type="datetime-local"
-            bind:value={customFromDraft}
-            max={customToDraft || today}
-          />
-        </label>
-        <label>
-          <span>To</span>
-          <input
-            class="atlas-journal__input"
-            type="datetime-local"
-            bind:value={customToDraft}
-            min={customFromDraft}
-            max={today}
-          />
-        </label>
-        <div class="atlas-journal__custom-actions">
-          {#if settings.period === "custom"}
-            <button class="atlas-journal__link" type="button" onclick={() => setPeriod("all")}>
-              Clear
-            </button>
+      <DatePicker
+        class="atlas-journal__range-picker"
+        bind:open={customOpen}
+        bind:value={customValue}
+        mode="range"
+        locale="en-IN"
+        weekStartsOn={1}
+        max={todayDate}
+        today={todayDate}
+        closeOnSelect={false}
+      >
+        <span class="atlas-journal__range-anchor" bind:this={rangeAnchor}>
+          <Button
+            class="atlas-journal__range"
+            data-active={settings.period === "custom" ? "" : undefined}
+            aria-haspopup="dialog"
+            aria-expanded={customOpen}
+            title={settings.period === "custom"
+              ? `Custom range ${customRangeLabel()}`
+              : "Select a custom time range"}
+            onclick={() => {
+              prepareCustomRange();
+              customOpen = true;
+            }}
+          >
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <rect
+                x="2"
+                y="3.5"
+                width="12"
+                height="10.5"
+                rx="1.5"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.2"
+              ></rect>
+              <path
+                d="M2 6.75h12M5.5 2.25v2.5M10.5 2.25v2.5"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.2"
+                stroke-linecap="round"
+              ></path>
+            </svg>
+            <span>{settings.period === "custom" ? "Custom" : "Range"}</span>
+          </Button>
+        </span>
+
+        <DatePickerContent anchor={rangeAnchor} align="start" class="atlas-journal__custom-range">
+          <div class="atlas-journal__calendar-nav">
+            <CalendarPrevious aria-label="Previous month">
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path
+                  d="M9.5 3.5 5 8l4.5 4.5"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                ></path>
+              </svg>
+            </CalendarPrevious>
+            <CalendarHeading />
+            <CalendarNext aria-label="Next month">
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path
+                  d="M6.5 3.5 11 8l-4.5 4.5"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                ></path>
+              </svg>
+            </CalendarNext>
+          </div>
+
+          <CalendarGrid>
+            <CalendarWeekdays>
+              {#snippet children(index)}
+                <CalendarWeekday {index} />
+              {/snippet}
+            </CalendarWeekdays>
+            <CalendarWeeks>
+              {#snippet children(cell)}
+                <CalendarDay value={cell.date} />
+              {/snippet}
+            </CalendarWeeks>
+          </CalendarGrid>
+
+          <div class="atlas-journal__custom-times">
+            <Field>
+              <FieldLabel>From time</FieldLabel>
+              <TimeInput hourCycle={24} bind:value={customFromTime} />
+            </Field>
+            <Field>
+              <FieldLabel>To time</FieldLabel>
+              <TimeInput hourCycle={24} bind:value={customToTime} />
+            </Field>
+          </div>
+
+          <div class="atlas-journal__custom-actions">
+            {#if settings.period === "custom"}
+              <Button onclick={() => setPeriod("all")}>Clear</Button>
+            {/if}
+            <Button onclick={() => (customOpen = false)}>Cancel</Button>
+            <Button data-variant="solid" onclick={applyRange}>Apply range</Button>
+          </div>
+          {#if customError}
+            <FieldError match>{customError}</FieldError>
           {/if}
-          <button class="atlas-journal__link" type="button" onclick={() => (customOpen = false)}>
-            Cancel
-          </button>
-          <button class="atlas-journal__primary" type="button" onclick={applyRange}>
-            Apply range
-          </button>
-        </div>
-        {#if customError}
-          <p class="atlas-journal__dialog-error" role="alert">{customError}</p>
-        {/if}
-      </div>
-    {/if}
+        </DatePickerContent>
+      </DatePicker>
+    </div>
 
     <div class="atlas-journal__performance">
       {#if capitalSummary?.hasCapital}
@@ -1005,6 +1012,13 @@
           <span class="atlas-journal__stat-value">
             {capitalSummary.period.winRate.toFixed(1)}%
           </span>
+          <Meter
+            class="atlas-journal__meter"
+            value={capitalSummary.period.winRate}
+            aria-label="Win rate"
+          >
+            <MeterTrack><MeterIndicator /></MeterTrack>
+          </Meter>
           <span class="atlas-journal__stat-sub">
             ({capitalSummary.period.winningTrades}/{capitalSummary.period.closedTrades} closed)
           </span>
@@ -1017,6 +1031,13 @@
               ? `-${capitalSummary.period.drawdownPct.toFixed(1)}%`
               : "0.0%"}
           </span>
+          <Meter
+            class="atlas-journal__meter"
+            value={Math.max(0, capitalSummary.period.drawdownPct)}
+            aria-label="Max drawdown"
+          >
+            <MeterTrack><MeterIndicator /></MeterTrack>
+          </Meter>
           <span class="atlas-journal__stat-sub">
             Open: {openPositions} position{openPositions === 1 ? "" : "s"}
           </span>
@@ -1032,39 +1053,18 @@
           <span>
             Unrealised {unrealised === null ? "—" : signedMoney(unrealised)}
           </span>
-          <button
-            class="atlas-journal__privacy-toggle"
-            type="button"
-            title={settings.privacy ? "Show monetary values" : "Hide monetary values"}
-            aria-label={settings.privacy ? "Show monetary values" : "Hide monetary values"}
-            aria-pressed={settings.privacy}
-            onclick={togglePrivacy}
-          >
-            {#if settings.privacy}
-              <svg viewBox="0 0 16 16" aria-hidden="true">
-                <path
-                  d="M2 2l12 12M6.2 6.2A2.2 2.2 0 0 0 8 10.2c.6 0 1.1-.2 1.5-.6M4.1 4.4C2.6 5.3 1.5 6.7 1.5 8c0 0 2.4 4.5 6.5 4.5 1.1 0 2.1-.3 2.9-.8M6.5 3.7c.5-.1 1-.2 1.5-.2 4.1 0 6.5 4.5 6.5 4.5-.4.7-.9 1.4-1.6 2"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                ></path>
-              </svg>
-            {:else}
-              <svg viewBox="0 0 16 16" aria-hidden="true">
-                <path
-                  d="M1.5 8S3.9 3.5 8 3.5 14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8Z"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.2"
-                  stroke-linejoin="round"
-                ></path>
-                <circle cx="8" cy="8" r="2" fill="none" stroke="currentColor" stroke-width="1.2"
-                ></circle>
-              </svg>
-            {/if}
-          </button>
+          <label class="atlas-journal__privacy">
+            <span>Hide values</span>
+            <Switch
+              checked={settings.privacy}
+              onCheckedChange={(checked) => {
+                settings = { ...settings, privacy: checked };
+                void persist();
+              }}
+            >
+              <SwitchThumb />
+            </Switch>
+          </label>
         </div>
       {:else}
         <button
@@ -1162,3 +1162,9 @@
     />
   {/if}
 </div>
+
+<ToastRegion>
+  <Toast>
+    <ToastTitle />
+  </Toast>
+</ToastRegion>

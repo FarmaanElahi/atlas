@@ -1,5 +1,15 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { confirm } from "@ui-sdk/svelte/alert-dialog";
+  import { Button } from "@ui-sdk/svelte/button";
+  import { FileInput, FileInputDropzone, FileInputTrigger } from "@ui-sdk/svelte/file-input";
+  import { OverlayHost } from "@ui-sdk/svelte/overlays";
+  import {
+    SegmentedControl,
+    SegmentedControlIndicator,
+    SegmentedControlItem,
+  } from "@ui-sdk/svelte/segmented-control";
+  import { Toast, ToastRegion, ToastTitle, toast } from "@ui-sdk/svelte/toast";
   import { BACKUP_SETTINGS_KEY, BACKUP_STATE_KEY } from "@atlas/core/lib/backup/bundle";
   import type {
     BackupEntry,
@@ -12,11 +22,6 @@
   let entries = $state<BackupEntry[]>([]);
   let busy = $state<"idle" | "load" | "connect" | "backup" | "restore" | "erase">("idle");
   let error = $state<string | null>(null);
-  let pendingRestore = $state<string | null>(null);
-  let confirmErase = $state(false);
-  let pendingImport = $state<BackupFile | null>(null);
-  let importName = $state("");
-  let fileMessage = $state<string | null>(null);
 
   const api = () => window.atlasBackup;
 
@@ -74,12 +79,21 @@
     await run("backup", () => backup.backupNow());
   }
 
-  async function restore(id: string): Promise<void> {
+  async function restore(entry: BackupEntry): Promise<void> {
     const backup = api();
     if (!backup) return;
+
+    const agreed = await confirm({
+      title: "Restore this backup?",
+      description: `Replace all current Atlas data with the backup from ${new Date(
+        entry.createdAt,
+      ).toLocaleString()}.`,
+      confirmLabel: "Restore",
+    });
+    if (!agreed) return;
+
     await run("restore", async () => {
-      await backup.restore(id);
-      pendingRestore = null;
+      await backup.restore(entry.id);
       window.dispatchEvent(new Event("atlas:backup:restored"));
     });
   }
@@ -105,7 +119,6 @@
 
     busy = "load";
     error = null;
-    fileMessage = null;
     try {
       const file = await backup.exportBundle();
       const blob = new Blob([JSON.stringify(file, null, 2)], { type: "application/json" });
@@ -117,7 +130,7 @@
       link.click();
       link.remove();
       requestAnimationFrame(() => URL.revokeObjectURL(url));
-      fileMessage = `Exported ${Object.keys(file.keys).length} keys.`;
+      toast("Export ready", { description: `${Object.keys(file.keys).length} keys.` });
     } catch (cause) {
       error = cause instanceof Error ? cause.message : String(cause);
     } finally {
@@ -125,36 +138,35 @@
     }
   }
 
-  async function chooseImport(event: Event): Promise<void> {
-    const input = event.currentTarget as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = "";
+  async function stageImport(files: File[]): Promise<void> {
+    const file = files[0];
     if (!file) return;
 
+    let parsed: BackupFile;
     try {
-      const parsed: unknown = JSON.parse(await file.text());
-      pendingImport = parsed as BackupFile;
-      importName = file.name;
-      fileMessage = null;
-      error = null;
+      parsed = JSON.parse(await file.text()) as BackupFile;
     } catch {
       error = "That file is not valid JSON.";
+      return;
     }
-  }
 
-  async function confirmImport(): Promise<void> {
+    const agreed = await confirm({
+      title: `Import ${file.name}?`,
+      description: "This replaces the current Atlas data.",
+      confirmLabel: "Import",
+    });
+    if (!agreed) return;
+
     const backup = api();
-    if (!backup || !pendingImport) return;
+    if (!backup) return;
 
-    const name = importName;
-    // A state proxy cannot cross the page bridge; snapshot before sending.
-    const file = $state.snapshot(pendingImport);
     busy = "load";
     error = null;
+    // A state proxy cannot cross the page bridge; snapshot before sending.
+    const snapshot = $state.snapshot(parsed);
     try {
-      await backup.importBundle(file);
-      pendingImport = null;
-      fileMessage = `Imported ${name}.`;
+      await backup.importBundle(snapshot);
+      toast("Import complete", { description: file.name });
       window.dispatchEvent(new Event("atlas:backup:restored"));
       await refresh();
     } catch (cause) {
@@ -167,9 +179,16 @@
   async function eraseCloud(): Promise<void> {
     const backup = api();
     if (!backup) return;
+
+    const agreed = await confirm({
+      title: "Erase every cloud backup?",
+      description: "This deletes every Atlas backup from Drive and disconnects.",
+      confirmLabel: "Erase cloud",
+    });
+    if (!agreed) return;
+
     await run("erase", async () => {
       await backup.eraseCloud();
-      confirmErase = false;
       entries = [];
     });
   }
@@ -182,8 +201,8 @@
 </script>
 
 <div class="atlas-page atlas-backup">
-  <header class="atlas-watchlist__header">
-    <span class="atlas-backup__title">Backup</span>
+  <header>
+    <h1>Backup</h1>
   </header>
 
   <div class="atlas-backup__body">
@@ -194,46 +213,32 @@
         Back up every Atlas key to your Google Drive. The data stays in this browser; Drive holds a
         copy that can be restored later.
       </p>
-      <button
-        class="atlas-backup__button"
-        type="button"
-        disabled={busy !== "idle"}
-        onclick={() => void connect()}
-      >
+      <Button disabled={busy !== "idle"} onclick={() => void connect()}>
         {busy === "connect" ? "Connecting…" : "Connect Google Drive"}
-      </button>
+      </Button>
     {:else}
-      <div class="atlas-backup__rows">
+      <dl class="atlas-backup__rows">
         <div class="atlas-backup__row">
-          <span>Status</span>
-          <span>{busy === "backup" ? "Backing up…" : status.state}</span>
+          <dt>Status</dt>
+          <dd>{busy === "backup" ? "Backing up…" : status.state}</dd>
         </div>
         <div class="atlas-backup__row">
-          <span>Last backup</span>
-          <span
-            >{status.lastBackupAt ? new Date(status.lastBackupAt).toLocaleString() : "never"}</span
-          >
+          <dt>Last backup</dt>
+          <dd>{status.lastBackupAt ? new Date(status.lastBackupAt).toLocaleString() : "never"}</dd>
         </div>
         <div class="atlas-backup__row">
-          <span>Next due</span>
-          <span
-            >{status.nextDueAt ? new Date(status.nextDueAt).toLocaleString() : "manual only"}</span
-          >
+          <dt>Next due</dt>
+          <dd>
+            {status.nextDueAt ? new Date(status.nextDueAt).toLocaleString() : "manual only"}
+          </dd>
         </div>
-      </div>
+      </dl>
 
       <div class="atlas-backup__actions">
-        <button
-          class="atlas-backup__button"
-          type="button"
-          disabled={busy !== "idle"}
-          onclick={() => void backupNow()}
-        >
+        <Button disabled={busy !== "idle"} onclick={() => void backupNow()}>
           {busy === "backup" ? "Backing up…" : "Back up now"}
-        </button>
-        <button
-          class="atlas-backup__link"
-          type="button"
+        </Button>
+        <Button
           disabled={busy !== "idle"}
           onclick={() =>
             void run("connect", async () => {
@@ -242,155 +247,82 @@
             })}
         >
           Disconnect
-        </button>
+        </Button>
       </div>
 
       <div class="atlas-backup__schedule">
         <span>Schedule</span>
-        <button
-          class="atlas-backup__chip"
-          class:is-active={status.schedule === "daily"}
-          type="button"
-          onclick={() => void setSchedule("daily")}
+        <SegmentedControl
+          aria-label="Backup schedule"
+          value={status.schedule}
+          onValueChange={(value) => void setSchedule(value as BackupSchedule)}
         >
-          Daily
-        </button>
-        <button
-          class="atlas-backup__chip"
-          class:is-active={status.schedule === "manual"}
-          type="button"
-          onclick={() => void setSchedule("manual")}
-        >
-          Manual
-        </button>
+          <SegmentedControlIndicator />
+          <SegmentedControlItem value="daily">Daily</SegmentedControlItem>
+          <SegmentedControlItem value="manual">Manual</SegmentedControlItem>
+        </SegmentedControl>
       </div>
 
-      <div class="atlas-backup__section">Backups</div>
-      {#if entries.length === 0}
-        <p class="atlas-backup__note">No backups yet.</p>
-      {:else}
-        <div class="atlas-backup__list">
-          {#each entries as entry (entry.id)}
-            <div class="atlas-backup__entry">
-              <div class="atlas-backup__entry-main">
-                <span>{new Date(entry.createdAt).toLocaleString()}</span>
-                <span class="atlas-backup__meta">{entry.kind} · {formatBytes(entry.bytes)}</span>
-              </div>
-              <button
-                class="atlas-backup__link"
-                type="button"
-                disabled={busy !== "idle"}
-                onclick={() => (pendingRestore = entry.id)}
-              >
-                Restore
-              </button>
-            </div>
-            {#if pendingRestore === entry.id}
-              <div class="atlas-backup__confirm">
-                <span>Replace all current Atlas data with this backup?</span>
-                <div class="atlas-backup__confirm-actions">
-                  <button
-                    class="atlas-backup__button"
-                    type="button"
-                    disabled={busy !== "idle"}
-                    onclick={() => void restore(entry.id)}
-                  >
-                    {busy === "restore" ? "Restoring…" : "Restore"}
-                  </button>
-                  <button
-                    class="atlas-backup__link"
-                    type="button"
-                    onclick={() => (pendingRestore = null)}
-                  >
-                    Cancel
-                  </button>
+      <section>
+        <h2>Backups</h2>
+        {#if entries.length === 0}
+          <p class="atlas-backup__note">No backups yet.</p>
+        {:else}
+          <div class="atlas-backup__list">
+            {#each entries as entry (entry.id)}
+              <div class="atlas-backup__entry">
+                <div class="atlas-backup__entry-main">
+                  <span>{new Date(entry.createdAt).toLocaleString()}</span>
+                  <span class="atlas-backup__meta">{entry.kind} · {formatBytes(entry.bytes)}</span>
                 </div>
+                <Button disabled={busy !== "idle"} onclick={() => void restore(entry)}>
+                  Restore
+                </Button>
               </div>
-            {/if}
-          {/each}
-        </div>
-      {/if}
-
-      <div class="atlas-backup__section">Danger</div>
-      {#if confirmErase}
-        <div class="atlas-backup__confirm">
-          <span>Delete every Atlas backup from Drive and disconnect?</span>
-          <div class="atlas-backup__confirm-actions">
-            <button
-              class="atlas-backup__button atlas-backup__button--danger"
-              type="button"
-              disabled={busy !== "idle"}
-              onclick={() => void eraseCloud()}
-            >
-              {busy === "erase" ? "Erasing…" : "Erase cloud"}
-            </button>
-            <button class="atlas-backup__link" type="button" onclick={() => (confirmErase = false)}>
-              Cancel
-            </button>
+            {/each}
           </div>
-        </div>
-      {:else}
-        <button
-          class="atlas-backup__link atlas-backup__link--danger"
-          type="button"
+        {/if}
+      </section>
+
+      <section>
+        <h2>Danger</h2>
+        <Button
+          data-variant="destructive"
           disabled={busy !== "idle"}
-          onclick={() => (confirmErase = true)}
+          onclick={() => void eraseCloud()}
         >
-          Erase cloud backup
-        </button>
-      {/if}
+          {busy === "erase" ? "Erasing…" : "Erase cloud backup"}
+        </Button>
+      </section>
     {/if}
 
-    <div class="atlas-backup__section">Local file</div>
-    <div class="atlas-backup__file-actions">
-      <button
-        class="atlas-backup__button"
-        type="button"
-        disabled={busy !== "idle"}
-        onclick={() => void exportFile()}
-      >
-        Export JSON
-      </button>
-      <label
-        class="atlas-backup__button atlas-backup__file-button"
-        class:is-disabled={busy !== "idle"}
-      >
-        Import JSON
-        <input
-          class="atlas-backup__file-input"
-          type="file"
+    <section>
+      <h2>Local file</h2>
+      <div class="atlas-backup__file-actions">
+        <Button disabled={busy !== "idle"} onclick={() => void exportFile()}>Export JSON</Button>
+        <FileInput
           accept=".json,application/json"
-          onchange={(event) => void chooseImport(event)}
-        />
-      </label>
-    </div>
-    {#if pendingImport}
-      <div class="atlas-backup__confirm">
-        <span>Import {importName}? This replaces the current Atlas data.</span>
-        <div class="atlas-backup__confirm-actions">
-          <button
-            class="atlas-backup__button"
-            type="button"
-            disabled={busy !== "idle"}
-            onclick={() => void confirmImport()}
-          >
-            {busy === "load" ? "Importing…" : "Import"}
-          </button>
-          <button class="atlas-backup__link" type="button" onclick={() => (pendingImport = null)}>
-            Cancel
-          </button>
-        </div>
+          maxFiles={1}
+          disabled={busy !== "idle"}
+          onValueChange={(files) => void stageImport(files)}
+        >
+          <FileInputDropzone>
+            <p>Drop a JSON backup here</p>
+            <FileInputTrigger>Import JSON</FileInputTrigger>
+          </FileInputDropzone>
+        </FileInput>
       </div>
-    {/if}
-    {#if fileMessage}
-      <p class="atlas-backup__note">{fileMessage}</p>
-    {/if}
+    </section>
 
-    {#if status?.lastError}
-      <div class="atlas-backup__error">{status.lastError}</div>
-    {/if}
     {#if error}
-      <div class="atlas-backup__error">{error}</div>
+      <p class="atlas-backup__error" role="alert">{error}</p>
     {/if}
   </div>
 </div>
+
+<OverlayHost />
+<ToastRegion>
+  <Toast>
+    <ToastTitle />
+  </Toast>
+</ToastRegion>

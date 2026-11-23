@@ -1,5 +1,20 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { FieldError } from "@ui-sdk/svelte/field";
+  import { Button } from "@ui-sdk/svelte/button";
+  import {
+    Dialog,
+    DialogBackdrop,
+    DialogClose,
+    DialogContent,
+    DialogTitle,
+  } from "@ui-sdk/svelte/dialog";
+  import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+  } from "@ui-sdk/svelte/select";
   import type { ListSummary } from "@atlas/core/lib/watchlist/watchlist";
   import type { ShortcutBindings, ShortcutGroup } from "@atlas/core/lib/chartink/types";
 
@@ -13,9 +28,14 @@
 
   let { groups, bindings, lists, onSave, onClose }: Props = $props();
 
-  let dialog = $state<HTMLDialogElement>();
-  let draftGroups = $state<ShortcutGroup[]>([]);
-  let draftBindings = $state<ShortcutBindings>({});
+  let open = $state(true);
+  // The dialog mounts fresh, so these are the starting drafts.
+  // svelte-ignore state_referenced_locally
+  let draftGroups = $state<ShortcutGroup[]>(
+    groups.map((group) => ({ ...group, keys: [...group.keys] })),
+  );
+  // svelte-ignore state_referenced_locally
+  let draftBindings = $state<ShortcutBindings>({ ...bindings });
   let saving = $state(false);
   let error = $state("");
 
@@ -27,12 +47,6 @@
         .map(([, listId]) => listId),
     ),
   );
-
-  onMount(() => {
-    draftGroups = groups.map((group) => ({ ...group, keys: [...group.keys] }));
-    draftBindings = { ...bindings };
-    dialog?.showModal();
-  });
 
   function nextKey(): number | null {
     for (let key = 1; key <= 9; key += 1) {
@@ -77,7 +91,7 @@
 
   function setBinding(key: number, listId: string): void {
     const next = { ...draftBindings };
-    if (listId) next[String(key)] = listId;
+    if (listId && listId !== "none") next[String(key)] = listId;
     else delete next[String(key)];
     draftBindings = next;
   }
@@ -99,8 +113,7 @@
     error = "";
     try {
       await onSave(draftGroups, draftBindings);
-      dialog?.close();
-      onClose();
+      open = false;
     } catch (reason) {
       error = reason instanceof Error ? reason.message : "Could not save shortcut groups.";
     } finally {
@@ -110,50 +123,51 @@
 
   function close(): void {
     if (saving) return;
-    dialog?.close();
-    onClose();
+    open = false;
+  }
+
+  function onOpenChange(next: boolean, details: { cancel: () => void }): void {
+    if (next) return;
+    if (saving) details.cancel();
+  }
+
+  function onOpenChangeComplete(next: boolean): void {
+    if (!next) onClose();
   }
 </script>
 
-<dialog
-  class="atlas-watchlist__dialog is-compact atlas-chartink__groups-dialog"
-  aria-label="Shortcut groups"
-  bind:this={dialog}
-  oncancel={(event) => {
-    event.preventDefault();
-    close();
-  }}
->
-  <form class="atlas-watchlist__form" onsubmit={(event) => void save(event)}>
-    <div class="atlas-watchlist__panel-header">
-      <span>Shortcut groups</span>
-      <button
-        class="atlas-watchlist__panel-close"
-        type="button"
-        aria-label="Close shortcut groups"
-        disabled={saving}
-        onclick={close}
-      >
-        ×
-      </button>
+<Dialog bind:open modal {onOpenChange} {onOpenChangeComplete}>
+  <DialogBackdrop />
+  <DialogContent aria-label="Shortcut groups">
+    <div class="atlas-dialog-title-row">
+      <DialogTitle>Shortcut groups</DialogTitle>
+      <DialogClose aria-label="Close" disabled={saving}>
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path
+            d="m4 4 8 8M12 4l-8 8"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.4"
+            stroke-linecap="round"
+          ></path>
+        </svg>
+      </DialogClose>
     </div>
 
-    <div class="atlas-watchlist__form-body atlas-chartink__groups-body">
+    <form class="atlas-dialog-form" onsubmit={(event) => void save(event)}>
       <p class="atlas-chartink__dialog-note">
         Each group keeps a symbol in only one of its watchlists. Press a number key in ChartInk to
         add, move, or remove the focused symbol.
       </p>
 
       {#if lists.length === 0}
-        <p class="atlas-watchlist__panel-error">No host watchlists are available.</p>
+        <span class="atlas-watchlist__panel-state">No host watchlists are available.</span>
       {/if}
 
       {#if draftGroups.length === 0}
         <div class="atlas-chartink__groups-empty">
           <span>No shortcut groups yet.</span>
-          <button class="atlas-watchlist__button" type="button" onclick={addGroup}>
-            Add group
-          </button>
+          <Button onclick={addGroup}>Add group</Button>
         </div>
       {:else}
         <div class="atlas-chartink__group-list">
@@ -161,15 +175,13 @@
             <section class="atlas-chartink__group">
               <div class="atlas-chartink__group-header">
                 <span>Group {groupNumber(group)}</span>
-                <button
-                  class="atlas-chartink__icon-button"
-                  type="button"
+                <Button
                   aria-label={`Remove group ${groupNumber(group)}`}
                   title="Remove group"
                   onclick={() => removeGroup(group)}
                 >
                   ×
-                </button>
+                </Button>
               </div>
 
               {#if group.keys.length === 0}
@@ -178,62 +190,52 @@
                 {#each group.keys as key (key)}
                   <div class="atlas-chartink__group-row">
                     <span class="atlas-chartink__key-label">Key {key}</span>
-                    <select
-                      class="atlas-chartink__select"
-                      value={draftBindings[String(key)] ?? ""}
-                      disabled={saving || lists.length === 0}
-                      onchange={(event) =>
-                        setBinding(key, (event.currentTarget as HTMLSelectElement).value)}
+                    <Select
+                      value={draftBindings[String(key)] ?? "none"}
+                      onValueChange={(value) => {
+                        if (value) setBinding(key, value);
+                      }}
                     >
-                      <option value="">Choose watchlist</option>
-                      {#each optionsFor(key) as list (list.id)}
-                        <option value={list.id}>{list.title}</option>
-                      {/each}
-                    </select>
-                    <button
-                      class="atlas-chartink__icon-button"
-                      type="button"
+                      <SelectTrigger
+                        aria-label={`Watchlist for key ${key}`}
+                        disabled={saving || lists.length === 0}
+                      >
+                        <SelectValue placeholder="Choose watchlist" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">Choose watchlist</SelectItem>
+                        {#each optionsFor(key) as list (list.id)}
+                          <SelectItem value={list.id}>{list.title}</SelectItem>
+                        {/each}
+                      </SelectContent>
+                    </Select>
+                    <Button
                       aria-label={`Remove key ${key}`}
                       title="Remove key"
                       onclick={() => removeKey(group, key)}
                     >
                       ×
-                    </button>
+                    </Button>
                   </div>
                 {/each}
               {/if}
 
-              <button
-                class="atlas-chartink__add-key"
-                type="button"
-                disabled={nextKey() === null}
-                onclick={() => addKey(group)}
-              >
-                + Add key
-              </button>
+              <Button disabled={nextKey() === null} onclick={() => addKey(group)}>+ Add key</Button>
             </section>
           {/each}
         </div>
 
-        <button
-          class="atlas-watchlist__button atlas-chartink__add-group"
-          type="button"
-          onclick={addGroup}
-        >
-          Add group
-        </button>
+        <Button onclick={addGroup}>Add group</Button>
       {/if}
 
-      {#if error}<p class="atlas-watchlist__panel-error">{error}</p>{/if}
-    </div>
+      {#if error}<FieldError match>{error}</FieldError>{/if}
 
-    <div class="atlas-watchlist__form-actions">
-      <button class="atlas-watchlist__button" type="button" disabled={saving} onclick={close}>
-        Cancel
-      </button>
-      <button class="atlas-watchlist__button is-primary" type="submit" disabled={saving}>
-        {saving ? "Saving…" : "Save groups"}
-      </button>
-    </div>
-  </form>
-</dialog>
+      <div class="atlas-dialog-actions">
+        <Button type="button" disabled={saving} onclick={close}>Cancel</Button>
+        <Button type="submit" disabled={saving}>
+          {saving ? "Saving…" : "Save groups"}
+        </Button>
+      </div>
+    </form>
+  </DialogContent>
+</Dialog>

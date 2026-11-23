@@ -1,3 +1,4 @@
+import { mountCommandPalette } from "@atlas/core/components/command-palette/mount";
 import { pages } from "@atlas/core/pages";
 import { installFindWidgetBar } from "./find-widget-bar";
 import type {
@@ -103,6 +104,17 @@ export class WidgetBar {
     this.activeClass = this.activeTabClass();
 
     for (const definition of this.widgets.values()) this.createPage(definition);
+
+    const theme = this.themeOf(frameDocument);
+    mountCommandPalette(frameDocument, {
+      theme,
+      widgets: [...this.widgets.values()].map((definition) => ({
+        id: definition.id,
+        name: definition.name,
+      })),
+      openWidget: (id) => this.openWidget(id),
+      closeWidget: () => this.closeWidget(),
+    });
   }
 
   private createPage(definition: WidgetDefinition) {
@@ -131,6 +143,7 @@ export class WidgetBar {
     };
 
     const root = frameDocument.createElement("div");
+    root.className = "atlas-widget-root";
     root.dataset.atlasWidget = definition.id;
     root.style.height = "100%";
     page.element().append(root);

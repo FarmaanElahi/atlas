@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { Button } from "@ui-sdk/svelte/button";
+  import { Progress, ProgressIndicator, ProgressTrack } from "@ui-sdk/svelte/progress";
   import type { IpoColumnKey } from "@atlas/core/lib/ipo/columns";
   import {
     IPO_COLUMN_DEFAULT_WIDTHS,
@@ -7,6 +9,13 @@
   } from "@atlas/core/lib/ipo/columns";
   import { navigateTableRows } from "@atlas/core/components/table/navigate-rows";
   import type { IpoRow as IpoRowData } from "@atlas/core/lib/ipo/types";
+  import {
+    ScrollArea,
+    ScrollAreaContent,
+    ScrollAreaScrollbar,
+    ScrollAreaThumb,
+    ScrollAreaViewport,
+  } from "@ui-sdk/svelte/scroll-area";
   import IpoRow from "./IpoRow.svelte";
   import type { IpoSortKey, IpoSortState } from "./sort";
 
@@ -22,7 +31,6 @@
     selectedKey: string | null;
     onSort: (key: IpoSortKey) => void;
     onSelect: (row: IpoRowData) => void;
-    onContextMenu: (event: MouseEvent, symbol: string) => void;
     onRetry: () => void;
     onColumnWidthsChange: (widths: Record<string, number>) => void;
   }
@@ -37,7 +45,6 @@
     selectedKey,
     onSort,
     onSelect,
-    onContextMenu,
     onRetry,
     onColumnWidthsChange,
   }: Props = $props();
@@ -220,31 +227,40 @@
     {/each}
   </div>
 
-  <div class="atlas-watchlist__rows atlas-ipo__rows" aria-label="Listed IPOs">
-    {#if (status === "loading" || status === "idle") && rows.length === 0}
-      <div class="atlas-watchlist__state">Loading IPOs…</div>
-    {:else if status === "error" && rows.length === 0}
-      <div class="atlas-watchlist__state is-empty">
-        <span>{error || "Could not load IPOs."}</span>
-        <button class="atlas-watchlist__empty-action" type="button" onclick={onRetry}>
-          Try again
-        </button>
-      </div>
-    {:else if rows.length === 0}
-      <div class="atlas-watchlist__state is-empty">
-        <span>No listed IPOs in this range.</span>
-      </div>
-    {:else}
-      {#each rows as row (row.key)}
-        <IpoRow
-          {row}
-          {columns}
-          selected={selectedKey === row.key}
-          {onSelect}
-          onNavigate={navigate}
-          {onContextMenu}
-        />
-      {/each}
-    {/if}
-  </div>
+  <ScrollArea class="atlas-watchlist__rows atlas-ipo__rows atlas-table-scroll">
+    <ScrollAreaViewport class="atlas-table-scroll__viewport" role="region" aria-label="Listed IPOs">
+      <ScrollAreaContent class="atlas-table-scroll__content">
+        {#if (status === "loading" || status === "idle") && rows.length === 0}
+          <div class="atlas-watchlist__state">
+            <Progress aria-label="Loading IPOs">
+              <ProgressTrack><ProgressIndicator /></ProgressTrack>
+            </Progress>
+            <span>Loading IPOs…</span>
+          </div>
+        {:else if status === "error" && rows.length === 0}
+          <div class="atlas-watchlist__state is-empty">
+            <span>{error || "Could not load IPOs."}</span>
+            <Button class="atlas-watchlist__empty-action" onclick={onRetry}>Try again</Button>
+          </div>
+        {:else if rows.length === 0}
+          <div class="atlas-watchlist__state is-empty">
+            <span>No listed IPOs in this range.</span>
+          </div>
+        {:else}
+          {#each rows as row (row.key)}
+            <IpoRow
+              {row}
+              {columns}
+              selected={selectedKey === row.key}
+              {onSelect}
+              onNavigate={navigate}
+            />
+          {/each}
+        {/if}
+      </ScrollAreaContent>
+    </ScrollAreaViewport>
+    <ScrollAreaScrollbar orientation="vertical">
+      <ScrollAreaThumb />
+    </ScrollAreaScrollbar>
+  </ScrollArea>
 </div>

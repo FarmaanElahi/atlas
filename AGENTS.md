@@ -37,6 +37,13 @@ Reload the extension from `chrome://extensions` after a build.
 - `no-empty` is enabled with `allowEmptyCatch: false`. Do not swallow errors in empty catch blocks.
 - UI pages use Svelte 5. Do not use component `<style>` blocks; panels mount inside the chart iframe, so shared UI CSS is injected into the iframe instead.
 
+## ui-sdk
+
+Before using ui-sdk, follow the ui-sdk skill if it's installed, and read
+`node_modules/@ui-sdk/svelte/docs/llms.txt`. To build a new component, also
+search `node_modules/@ui-sdk/svelte/docs/core.md` by heading, and read
+`rendering.md` next to it.
+
 ## Test data safety
 
 - Never modify, clear, rename, or delete existing user or broker data while testing. This includes watchlists, symbols, combos, favorites, colors, and settings.

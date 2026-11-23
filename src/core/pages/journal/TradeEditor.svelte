@@ -1,5 +1,51 @@
 <script lang="ts">
-  import { onMount, untrack } from "svelte";
+  import { untrack } from "svelte";
+  import { useAsyncOptions } from "@ui-sdk/svelte/async-options";
+  import { Avatar, AvatarFallback, AvatarImage } from "@ui-sdk/svelte/avatar";
+  import { Button } from "@ui-sdk/svelte/button";
+  import {
+    Combobox,
+    ComboboxContent,
+    ComboboxEmpty,
+    ComboboxInput,
+    ComboboxItem,
+    ComboboxItemIndicator,
+    ComboboxList,
+    ComboboxStatus,
+    ComboboxTrigger,
+  } from "@ui-sdk/svelte/combobox";
+  import { DateInput } from "@ui-sdk/svelte/date-input";
+  import {
+    Dialog,
+    DialogBackdrop,
+    DialogClose,
+    DialogContent,
+    DialogTitle,
+  } from "@ui-sdk/svelte/dialog";
+  import { Field, FieldLabel, FieldError } from "@ui-sdk/svelte/field";
+  import { NumberInput, NumberInputControl, NumberInputGroup } from "@ui-sdk/svelte/number-input";
+  import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+  } from "@ui-sdk/svelte/select";
+  import {
+    SegmentedControl,
+    SegmentedControlIndicator,
+    SegmentedControlItem,
+  } from "@ui-sdk/svelte/segmented-control";
+  import { Textarea } from "@ui-sdk/svelte/textarea";
+  import { TimeInput } from "@ui-sdk/svelte/time-input";
+  import {
+    createTokenInputController,
+    TokenInput,
+    TokenInputEditor,
+    TokenInputToken,
+    TokenInputTokenRemove,
+    type TokenInputValue,
+  } from "@ui-sdk/svelte/token-input";
   import type { SearchSymbolResultItem } from "@atlas/types/chart";
   import {
     emptyTradeInput,
@@ -11,7 +57,6 @@
     type TradeFill,
     type TradeInput,
   } from "@atlas/core/lib/journal/trade";
-  import SymbolSearchDialog from "@atlas/core/components/symbol-search/SymbolSearchDialog.svelte";
   import { fromIstInputValue, toIstInputValue } from "./format";
 
   interface Props {
@@ -23,12 +68,29 @@
   let { trade, onClose, onSaved }: Props = $props();
 
   let draft = $state<TradeInput>(untrack(() => toDraft(trade)));
-  let tagsText = $state(untrack(() => (trade ? trade.tags.join(", ") : "")));
+
+  function tagSegments(tags: string[]): TokenInputValue {
+    return tags.map((tag) => ({ type: "tag", value: tag, label: tag }));
+  }
+
+  function tagsFrom(value: TokenInputValue): string[] {
+    const tags = value.flatMap((segment) =>
+      typeof segment === "string" ? segment.split(",") : [segment.value],
+    );
+    return [...new Set(tags.map((tag) => tag.trim()).filter((tag) => tag !== ""))];
+  }
+
+  const tagField = createTokenInputController();
+  let tagValue = $state<TokenInputValue>(untrack(() => tagSegments(trade?.tags ?? [])));
   let saving = $state(false);
   let error = $state<string | null>(null);
+  let open = $state(true);
   let confirmDelete = $state(false);
 
-  let picking = $state(false);
+  const SIDES: { value: FillSide; label: string }[] = [
+    { value: "buy", label: "Buy" },
+    { value: "sell", label: "Sell" },
+  ];
 
   const api = () => window.atlasJournal;
   const warning = $derived(stopSideWarning(draft));
@@ -59,23 +121,75 @@
     };
   }
 
-  onMount(() => {
-    const onKeydown = (event: KeyboardEvent) => {
-      // The picker handles its own Escape.
-      if (event.key === "Escape" && !picking) onClose();
-    };
-    window.addEventListener("keydown", onKeydown);
+  function fillDate(at: number): string {
+    return toIstInputValue(at).slice(0, 10);
+  }
 
-    if (!trade) picking = true;
+  function fillTime(at: number): string {
+    return toIstInputValue(at).slice(11, 16);
+  }
 
-    return () => window.removeEventListener("keydown", onKeydown);
+  function symbolKey(exchange: string, tradingSymbol: string): string {
+    return `${exchange}:${tradingSymbol}`;
+  }
+
+  function shortSymbol(item: SearchSymbolResultItem): string {
+    return item.Ticker_t ?? item.Sym_t ?? item.symbol.replace(/[-.](EQ|BE|SM|ST|BZ)$/i, "");
+  }
+
+  const symbolSearch = useAsyncOptions(
+    async (query: string) => {
+      const symbols = window.atlasSymbols;
+      if (!symbols) throw new Error("Symbols API is not available.");
+      return (await symbols.search(query)).slice(0, 30);
+    },
+    { debounce: 250, minLength: 1 },
+  );
+
+  let symbolQuery = $state("");
+
+  let symbolChoices = $derived.by(() => {
+    const choices = symbolSearch.state.items.map((item) => ({
+      value: symbolKey(item.exchange ?? draft.symbol.exchange, shortSymbol(item)),
+      label: shortSymbol(item),
+      exchange: item.exchange ?? draft.symbol.exchange,
+      tradingSymbol: shortSymbol(item),
+      description: item.name ?? item.full_name ?? item.symbol,
+      logo: item.logo_urls?.[0] ?? null,
+    }));
+
+    const current = symbolKey(draft.symbol.exchange, draft.symbol.tradingSymbol);
+    if (
+      draft.symbol.tradingSymbol &&
+      !symbolQuery.trim() &&
+      !choices.some((choice) => choice.value === current)
+    ) {
+      choices.unshift({
+        value: current,
+        label: draft.symbol.tradingSymbol,
+        exchange: draft.symbol.exchange,
+        tradingSymbol: draft.symbol.tradingSymbol,
+        description: "",
+        logo: null,
+      });
+    }
+    return choices;
   });
 
-  function pickSymbol(item: SearchSymbolResultItem): void {
-    const exchange = item.exchange || draft.symbol.exchange;
-    const tradingSymbol = (item.symbol || "").replace(/[-.](EQ|BE|SM|ST|BZ)$/i, "");
-    draft = { ...draft, symbol: { exchange: exchange.toUpperCase(), tradingSymbol } };
-    picking = false;
+  let selectedSymbol = $derived(
+    draft.symbol.tradingSymbol
+      ? symbolKey(draft.symbol.exchange, draft.symbol.tradingSymbol)
+      : null,
+  );
+
+  function chooseSymbol(value: string | null): void {
+    if (!value) return;
+    const choice = symbolChoices.find((entry) => entry.value === value);
+    if (!choice) return;
+    draft = {
+      ...draft,
+      symbol: { exchange: choice.exchange, tradingSymbol: choice.tradingSymbol },
+    };
   }
 
   function setDirection(direction: Direction): void {
@@ -114,10 +228,7 @@
 
     const input: TradeInput = {
       ...draft,
-      tags: tagsText
-        .split(",")
-        .map((tag) => tag.trim())
-        .filter((tag) => tag !== ""),
+      tags: tagsFrom(tagValue),
     };
 
     const problem = validateTrade(input);
@@ -157,245 +268,312 @@
   }
 </script>
 
-<div
-  class="atlas-journal__overlay"
-  role="presentation"
-  onclick={(event) => {
-    if (event.target === event.currentTarget) onClose();
+<Dialog
+  bind:open
+  modal
+  onOpenChangeComplete={(next) => {
+    if (!next) onClose();
   }}
 >
-  <div class="atlas-journal__dialog atlas-journal__editor" role="dialog" aria-modal="true">
-    <header class="atlas-journal__dialog-head">
-      <h2 class="atlas-journal__dialog-title">{editing ? "Edit trade" : "New trade"}</h2>
-      <button
-        class="atlas-journal__dialog-close"
-        type="button"
-        aria-label="Close"
-        onclick={onClose}
-      >
-        ×
-      </button>
-    </header>
+  <DialogBackdrop />
+  <DialogContent aria-label={editing ? "Edit trade" : "New trade"}>
+    <div class="atlas-dialog-title-row">
+      <DialogTitle>{editing ? "Edit trade" : "New trade"}</DialogTitle>
+      <DialogClose aria-label="Close">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path
+            d="m4 4 8 8M12 4l-8 8"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.4"
+            stroke-linecap="round"
+          ></path>
+        </svg>
+      </DialogClose>
+    </div>
 
-    <div class="atlas-journal__dialog-body">
-      <div class="atlas-journal__field">
-        <span class="atlas-journal__field-label">Symbol</span>
-        <button class="atlas-journal__symbol-pick" type="button" onclick={() => (picking = true)}>
-          <span class="atlas-journal__symbol-pick-value">
-            {draft.symbol.tradingSymbol || "Search symbol"}
-          </span>
-          <span class="atlas-journal__symbol-pick-exchange">{draft.symbol.exchange}</span>
-        </button>
-      </div>
+    <div class="atlas-dialog-body">
+      <Field>
+        <FieldLabel>Symbol</FieldLabel>
+        <Combobox
+          items={symbolChoices}
+          filter={false}
+          status={symbolSearch.state.status}
+          value={selectedSymbol}
+          onValueChange={(value) => chooseSymbol(value)}
+          onQueryChange={(query) => {
+            symbolQuery = query;
+            symbolSearch.setQuery(query);
+          }}
+        >
+          <div class="atlas-journal__symbol-combobox">
+            <ComboboxInput
+              class="atlas-journal__symbol-input"
+              placeholder="Search symbol"
+              aria-label="Symbol"
+            />
+            <ComboboxTrigger aria-label="Show symbols">
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path
+                  d="M3 6l5 5 5-5"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                ></path>
+              </svg>
+            </ComboboxTrigger>
+          </div>
+          <ComboboxContent>
+            <ComboboxStatus>
+              {#snippet children(state)}
+                {state.status === "error"
+                  ? "Could not search symbols."
+                  : state.loading
+                    ? "Searching…"
+                    : `${state.count} symbols`}
+              {/snippet}
+            </ComboboxStatus>
+            <ComboboxEmpty>No symbols match.</ComboboxEmpty>
+            <ComboboxList>
+              {#each symbolChoices as item (item.value)}
+                <ComboboxItem value={item.value} label={item.label}>
+                  <span class="atlas-journal__result">
+                    <Avatar class="atlas-add-symbol__avatar">
+                      {#if item.logo}
+                        <AvatarImage src={item.logo} alt="" loading="lazy" />
+                      {/if}
+                      <AvatarFallback aria-hidden="true">
+                        {(Array.from(item.description || item.label)[0] ?? "?").toUpperCase()}
+                      </AvatarFallback>
+                    </Avatar>
+                    <span class="atlas-journal__result-text">
+                      <span class="atlas-journal__result-name">{item.label}</span>
+                      <span class="atlas-journal__result-meta">
+                        {item.exchange}
+                        {item.description ? ` · ${item.description}` : ""}
+                      </span>
+                    </span>
+                  </span>
+                  <ComboboxItemIndicator>
+                    <svg viewBox="0 0 16 16" aria-hidden="true">
+                      <path
+                        d="M3.5 8.5l3 3 6-7"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.5"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      ></path>
+                    </svg>
+                  </ComboboxItemIndicator>
+                </ComboboxItem>
+              {/each}
+            </ComboboxList>
+          </ComboboxContent>
+        </Combobox>
+      </Field>
 
-      <div class="atlas-journal__field">
-        <span class="atlas-journal__field-label">Direction</span>
-        <div class="atlas-journal__segmented">
-          <button
-            type="button"
-            class:is-active={draft.direction === "long"}
-            onclick={() => setDirection("long")}
-          >
-            Long
-          </button>
-          <button
-            type="button"
-            class:is-active={draft.direction === "short"}
-            onclick={() => setDirection("short")}
-          >
-            Short
-          </button>
-        </div>
-      </div>
+      <Field>
+        <FieldLabel>Direction</FieldLabel>
+        <SegmentedControl
+          value={draft.direction}
+          onValueChange={(value) => setDirection(value as Direction)}
+        >
+          <SegmentedControlIndicator />
+          <SegmentedControlItem value="long">Long</SegmentedControlItem>
+          <SegmentedControlItem value="short">Short</SegmentedControlItem>
+        </SegmentedControl>
+      </Field>
 
-      <div class="atlas-journal__field">
-        <span class="atlas-journal__field-label">Executions</span>
+      <Field>
+        <FieldLabel>Executions</FieldLabel>
         <div class="atlas-journal__fills">
           {#each draft.fills as fill (fill.id)}
             <div class="atlas-journal__fill-row">
-              <select
-                class="atlas-journal__mini"
+              <Select
+                items={SIDES}
                 value={fill.side}
-                aria-label="Side"
-                onchange={(event) =>
-                  patchFill(fill.id, { side: event.currentTarget.value as FillSide })}
-              >
-                <option value="buy">Buy</option>
-                <option value="sell">Sell</option>
-              </select>
-              <input
-                class="atlas-journal__mini"
-                type="number"
-                min="0"
-                step="any"
-                aria-label="Quantity"
-                value={fill.quantity}
-                oninput={(event) =>
-                  patchFill(fill.id, { quantity: Number(event.currentTarget.value) })}
-              />
-              <input
-                class="atlas-journal__mini"
-                type="number"
-                min="0"
-                step="any"
-                aria-label="Price"
-                value={fill.price}
-                oninput={(event) =>
-                  patchFill(fill.id, { price: Number(event.currentTarget.value) })}
-              />
-              <input
-                class="atlas-journal__mini atlas-journal__mini--time"
-                type="datetime-local"
-                aria-label="Time"
-                value={toIstInputValue(fill.at)}
-                oninput={(event) => {
-                  const at = fromIstInputValue(event.currentTarget.value);
-                  if (at !== null) patchFill(fill.id, { at });
+                onValueChange={(value) => {
+                  if (value) patchFill(fill.id, { side: value as FillSide });
                 }}
-              />
-              <button
+              >
+                <SelectTrigger class="atlas-journal__fill-side-trigger" aria-label="Side">
+                  <SelectValue />
+                  <svg viewBox="0 0 12 12" aria-hidden="true">
+                    <path
+                      d="M3 4.5 6 7.5 9 4.5"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    ></path>
+                  </svg>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="buy">Buy</SelectItem>
+                  <SelectItem value="sell">Sell</SelectItem>
+                </SelectContent>
+              </Select>
+              <NumberInput
+                class="atlas-journal__number"
+                value={fill.quantity}
+                min={0}
+                step={0.01}
+                onValueChange={(value) => patchFill(fill.id, { quantity: value ?? 0 })}
+              >
+                <NumberInputGroup class="atlas-journal__number-group">
+                  <NumberInputControl class="atlas-journal__number-control" aria-label="Quantity" />
+                </NumberInputGroup>
+              </NumberInput>
+              <NumberInput
+                class="atlas-journal__number"
+                value={fill.price}
+                min={0}
+                step={0.01}
+                onValueChange={(value) => patchFill(fill.id, { price: value ?? 0 })}
+              >
+                <NumberInputGroup class="atlas-journal__number-group">
+                  <NumberInputControl class="atlas-journal__number-control" aria-label="Price" />
+                </NumberInputGroup>
+              </NumberInput>
+              <Button
                 class="atlas-journal__fill-remove"
-                type="button"
                 aria-label="Remove execution"
                 onclick={() => removeFill(fill.id)}
               >
-                ×
-              </button>
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                  <path
+                    d="m4 4 8 8M12 4l-8 8"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.4"
+                    stroke-linecap="round"
+                  ></path>
+                </svg>
+              </Button>
+              <div class="atlas-journal__fill-time">
+                <DateInput
+                  class="atlas-journal__fill-date"
+                  aria-label="Execution date"
+                  value={fillDate(fill.at)}
+                  onValueChange={(value) => {
+                    if (!value) return;
+                    const at = fromIstInputValue(`${value}T${fillTime(fill.at)}`);
+                    if (at !== null) patchFill(fill.id, { at });
+                  }}
+                />
+                <TimeInput
+                  class="atlas-journal__fill-time-input"
+                  hourCycle={24}
+                  aria-label="Execution time"
+                  value={fillTime(fill.at)}
+                  onValueChange={(value) => {
+                    if (!value) return;
+                    const at = fromIstInputValue(`${fillDate(fill.at)}T${value}`);
+                    if (at !== null) patchFill(fill.id, { at });
+                  }}
+                />
+              </div>
             </div>
           {/each}
         </div>
-        <button class="atlas-journal__add-fill" type="button" onclick={addFill}>
-          Add execution
-        </button>
-      </div>
+        <Button class="atlas-journal__add-fill" onclick={addFill}>Add execution</Button>
+      </Field>
 
       <div class="atlas-journal__field-row">
-        <label class="atlas-journal__field">
-          <span class="atlas-journal__field-label">Stop loss</span>
-          <input
-            class="atlas-journal__input"
-            type="number"
-            step="any"
-            value={draft.stopLoss ?? ""}
-            oninput={(event) =>
-              (draft = {
-                ...draft,
-                stopLoss:
-                  event.currentTarget.value === "" ? null : Number(event.currentTarget.value),
-              })}
-          />
-        </label>
-        <label class="atlas-journal__field">
-          <span class="atlas-journal__field-label">Target</span>
-          <input
-            class="atlas-journal__input"
-            type="number"
-            step="any"
-            value={draft.target ?? ""}
-            oninput={(event) =>
-              (draft = {
-                ...draft,
-                target: event.currentTarget.value === "" ? null : Number(event.currentTarget.value),
-              })}
-          />
-        </label>
+        <Field>
+          <FieldLabel>Stop loss</FieldLabel>
+          <NumberInput
+            class="atlas-journal__number"
+            bind:value={draft.stopLoss}
+            min={0}
+            step={0.01}
+          >
+            <NumberInputGroup class="atlas-journal__number-group">
+              <NumberInputControl class="atlas-journal__number-control" />
+            </NumberInputGroup>
+          </NumberInput>
+        </Field>
+        <Field>
+          <FieldLabel>Target</FieldLabel>
+          <NumberInput class="atlas-journal__number" bind:value={draft.target} min={0} step={0.01}>
+            <NumberInputGroup class="atlas-journal__number-group">
+              <NumberInputControl class="atlas-journal__number-control" />
+            </NumberInputGroup>
+          </NumberInput>
+        </Field>
       </div>
 
-      <label class="atlas-journal__field">
-        <span class="atlas-journal__field-label">Tags</span>
-        <input
-          class="atlas-journal__input"
-          type="text"
-          placeholder="breakout, gap-up"
-          value={tagsText}
-          oninput={(event) => (tagsText = event.currentTarget.value)}
-        />
-      </label>
+      <Field>
+        <FieldLabel>Tags</FieldLabel>
+        <TokenInput
+          controller={tagField}
+          value={tagValue}
+          onValueChange={(next) => (tagValue = next)}
+          onSubmit={(value) => {
+            tagValue = tagSegments(tagsFrom(value));
+          }}
+        >
+          {#snippet token(token)}
+            <TokenInputToken>
+              {token.label}
+              <TokenInputTokenRemove aria-label={`Remove ${token.label}`}>
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                  <path
+                    d="m4 4 8 8M12 4l-8 8"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.4"
+                    stroke-linecap="round"
+                  ></path>
+                </svg>
+              </TokenInputTokenRemove>
+            </TokenInputToken>
+          {/snippet}
+          <TokenInputEditor
+            class="atlas-journal__tags"
+            placeholder="Type a tag, then press Enter"
+          />
+        </TokenInput>
+      </Field>
 
-      <label class="atlas-journal__field">
-        <span class="atlas-journal__field-label">Notes</span>
-        <textarea
-          class="atlas-journal__input atlas-journal__textarea"
-          rows="3"
+      <Field>
+        <FieldLabel>Notes</FieldLabel>
+        <Textarea
+          rows={3}
           placeholder="What did you see? What would you change?"
           value={draft.notes}
-          oninput={(event) => (draft = { ...draft, notes: event.currentTarget.value })}></textarea>
-      </label>
+          oninput={(event) => (draft = { ...draft, notes: event.currentTarget.value })}
+        />
+      </Field>
 
       {#if warning}
         <p class="atlas-journal__dialog-warning">{warning}</p>
       {/if}
       {#if error}
-        <p class="atlas-journal__dialog-error" role="alert">{error}</p>
+        <FieldError match>{error}</FieldError>
       {/if}
 
-      <div class="atlas-journal__dialog-actions">
+      <div class="atlas-dialog-actions">
         {#if editing}
           {#if confirmDelete}
-            <button
-              class="atlas-journal__danger"
-              type="button"
-              disabled={saving}
-              onclick={() => void remove()}
-            >
+            <Button data-variant="destructive" disabled={saving} onclick={() => void remove()}>
               Confirm delete
-            </button>
-            <button
-              class="atlas-journal__link"
-              type="button"
-              onclick={() => (confirmDelete = false)}
-            >
-              Cancel
-            </button>
+            </Button>
+            <Button onclick={() => (confirmDelete = false)}>Cancel</Button>
           {:else}
-            <button
-              class="atlas-journal__link"
-              type="button"
-              onclick={() => (confirmDelete = true)}
-            >
-              Delete
-            </button>
+            <Button onclick={() => (confirmDelete = true)}>Delete</Button>
           {/if}
         {/if}
         <span class="atlas-journal__spacer"></span>
-        <button class="atlas-journal__link" type="button" onclick={onClose}>Cancel</button>
-        <button
-          class="atlas-journal__primary"
-          type="button"
-          disabled={saving}
-          onclick={() => void save()}
-        >
+        <Button onclick={() => (open = false)}>Cancel</Button>
+        <Button data-variant="solid" disabled={saving} onclick={() => void save()}>
           {saving ? "Saving…" : editing ? "Save trade" : "Add trade"}
-        </button>
+        </Button>
       </div>
     </div>
-  </div>
-
-  {#if picking}
-    <SymbolSearchDialog title="Search symbol" onPick={pickSymbol} onClose={() => (picking = false)}>
-      {#snippet actions(item)}
-        <button
-          class="atlas-watchlist__result-add"
-          type="button"
-          title="Use this symbol"
-          aria-label="Use this symbol"
-          onclick={(event) => {
-            event.stopPropagation();
-            pickSymbol(item);
-          }}
-        >
-          <svg viewBox="0 0 16 16" aria-hidden="true">
-            <path
-              d="M3.5 8.5l3 3 6-6"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            ></path>
-          </svg>
-        </button>
-      {/snippet}
-    </SymbolSearchDialog>
-  {/if}
-</div>
+  </DialogContent>
+</Dialog>
