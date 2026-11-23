@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Avatar, AvatarFallback, AvatarImage } from "@ui-sdk/svelte/avatar";
   import EarningsFlag from "@atlas/core/components/earnings/EarningsFlag.svelte";
   import HalalStatusDot from "@atlas/core/components/halal/HalalStatusDot.svelte";
   import SymbolColorRibbon from "@atlas/core/components/color-ribbon/SymbolColorRibbon.svelte";
@@ -20,7 +21,6 @@
 
   let node = $state<HTMLButtonElement>();
   let resolved = $state<ResolvedPlatformSymbol | null>(null);
-  let logoFailed = $state(false);
   let resolveAttempted = false;
 
   let hostSymbol = $derived(resolved?.hostSymbol ?? null);
@@ -33,7 +33,6 @@
     const platformSymbols = window.atlasPlatformSymbols;
     resolveAttempted = false;
     resolved = null;
-    logoFailed = false;
 
     if (!platform || !current || !platformSymbols) return;
 
@@ -125,17 +124,10 @@
   onkeydown={onNavigate}
 >
   <span class="atlas-chartink__symbol-cell">
-    {#if logo && !logoFailed}
-      <img
-        class="atlas-chartink__logo"
-        src={logo}
-        alt=""
-        loading="lazy"
-        onerror={() => (logoFailed = true)}
-      />
-    {:else}
-      <span class="atlas-chartink__monogram" aria-hidden="true">{initial}</span>
-    {/if}
+    <Avatar class="atlas-watchlist__avatar">
+      {#if logo}<AvatarImage src={logo} alt="" loading="lazy" />{/if}
+      <AvatarFallback aria-hidden="true">{initial}</AvatarFallback>
+    </Avatar>
     <span class="atlas-watchlist__name atlas-chartink__ticker">{row.tradingSymbol}</span>
     <HalalStatusDot {halalStatus} {earningsDate} />
     <EarningsFlag {earningsDate} />

@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { getContext } from "svelte";
+  import { Avatar, AvatarFallback, AvatarImage } from "@ui-sdk/svelte/avatar";
+  import { MenuContextTrigger } from "@ui-sdk/svelte/menu";
   import SymbolColorRibbon from "@atlas/core/components/color-ribbon/SymbolColorRibbon.svelte";
   import EarningsFlag from "@atlas/core/components/earnings/EarningsFlag.svelte";
   import HalalStatusDot from "@atlas/core/components/halal/HalalStatusDot.svelte";
@@ -7,6 +10,7 @@
   import { getSymbolCache } from "@atlas/core/lib/symbols/symbol-cache";
   import type { ColorName, WatchlistColumnVisibility } from "@atlas/core/lib/watchlist/watchlist";
   import type { QuoteValues, SymbolInfo } from "@atlas/types/chart";
+  import { SYMBOL_MENU, type SymbolMenu } from "./symbol-menu";
 
   interface Props {
     symbol: string;
@@ -19,7 +23,6 @@
     onDelete: (symbol: string) => void;
     onSelect: (symbol: string) => void;
     onNavigate: (event: KeyboardEvent) => void;
-    onContextMenu: (event: MouseEvent) => void;
   }
 
   let {
@@ -33,12 +36,11 @@
     onDelete,
     onSelect,
     onNavigate,
-    onContextMenu,
   }: Props = $props();
 
+  const symbolMenu = getContext<SymbolMenu>(SYMBOL_MENU);
   const symbolCache = getSymbolCache();
   const quoteStore = getQuoteStore();
-  let logoFailed = $state(false);
 
   let resolved = $derived(symbolCache?.get(symbol) ?? null);
   let quote = $derived.by(() => {
@@ -52,7 +54,6 @@
     const key = symbol.trim().toLowerCase();
     if (key !== resolvedKey) {
       resolvedKey = key;
-      logoFailed = false;
     }
     if (symbolCache) void symbolCache.resolve(symbol);
   });
@@ -154,101 +155,97 @@
   }
 </script>
 
-<div class="atlas-watchlist__row-wrap" class:is-selected={selected}>
-  <SymbolColorRibbon {symbol} {color} />
+<MenuContextTrigger
+  controller={symbolMenu}
+  payload={{ symbol }}
+  class="atlas-watchlist__context-area"
+>
+  <div class="atlas-watchlist__row-wrap" class:is-selected={selected}>
+    <SymbolColorRibbon {symbol} {color} />
 
-  <button
-    class="atlas-watchlist__row"
-    class:is-selected={selected}
-    type="button"
-    data-symbol={symbol}
-    data-sort-symbol={resolved?.name ?? resolved?.ticker ?? symbol}
-    aria-current={selected ? "true" : undefined}
-    title={resolved?.description || symbol}
-    onclick={() => onSelect(symbol)}
-    onkeydown={onKeydown}
-    oncontextmenu={onContextMenu}
-  >
-    <span class="atlas-watchlist__symbol-cell">
-      {#if logo && !logoFailed}
-        <img
-          class="atlas-watchlist__logo"
-          src={logo}
-          alt=""
-          loading="lazy"
-          onerror={() => (logoFailed = true)}
-        />
-      {:else}
-        <span class="atlas-watchlist__monogram" aria-hidden="true">
-          {initial(resolved?.name ?? symbol)}
+    <button
+      class="atlas-watchlist__row"
+      class:is-selected={selected}
+      type="button"
+      data-symbol={symbol}
+      data-sort-symbol={resolved?.name ?? resolved?.ticker ?? symbol}
+      aria-current={selected ? "true" : undefined}
+      title={resolved?.description || symbol}
+      onclick={() => onSelect(symbol)}
+      onkeydown={onKeydown}
+    >
+      <span class="atlas-watchlist__symbol-cell">
+        <Avatar class="atlas-watchlist__avatar">
+          {#if logo}<AvatarImage src={logo} alt="" loading="lazy" />{/if}
+          <AvatarFallback aria-hidden="true">{initial(resolved?.name ?? symbol)}</AvatarFallback>
+        </Avatar>
+        <span class="atlas-watchlist__name">{resolved?.name ?? symbol}</span>
+        <HalalStatusDot {halalStatus} {earningsDate} />
+        <EarningsFlag {earningsDate} />
+      </span>
+      {#if columns.last}
+        <span class="atlas-watchlist__quote" data-column="last" data-sort-value={lastValue ?? ""}>
+          {last}
         </span>
       {/if}
-      <span class="atlas-watchlist__name">{resolved?.name ?? symbol}</span>
-      <HalalStatusDot {halalStatus} {earningsDate} />
-      <EarningsFlag {earningsDate} />
-    </span>
-    {#if columns.last}
-      <span class="atlas-watchlist__quote" data-column="last" data-sort-value={lastValue ?? ""}>
-        {last}
-      </span>
-    {/if}
-    {#if columns.change}
-      <span
-        class="atlas-watchlist__quote"
-        class:is-positive={tone === "is-positive"}
-        class:is-negative={tone === "is-negative"}
-        data-column="change"
-        data-sort-value={changeValue ?? ""}
-      >
-        {change}
-      </span>
-    {/if}
-    {#if columns.changePercent}
-      <span
-        class="atlas-watchlist__quote"
-        class:is-positive={tone === "is-positive"}
-        class:is-negative={tone === "is-negative"}
-        data-column="changePercent"
-        data-sort-value={changePercentValue ?? ""}
-      >
-        {changePercent}
-      </span>
-    {/if}
-    {#if columns.turnover}
-      <span
-        class="atlas-watchlist__quote"
-        title="Turnover (₹ crore)"
-        data-column="turnover"
-        data-sort-value={turnoverValue ?? ""}
-      >
-        {turnover}
-      </span>
-    {/if}
-  </button>
-
-  {#if canDelete}
-    <button
-      class="atlas-watchlist__row-delete"
-      type="button"
-      tabindex="-1"
-      title="Delete symbol"
-      aria-label={`Delete ${resolved?.name ?? symbol}`}
-      onclick={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        onDelete(symbol);
-      }}
-    >
-      <svg viewBox="0 0 16 16" aria-hidden="true">
-        <path
-          d="M3.5 4.5h9M6 4.5V3h4v1.5M5 4.5l.5 8h5l.5-8M7 7v3.5M9 7v3.5"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="1.2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        ></path>
-      </svg>
+      {#if columns.change}
+        <span
+          class="atlas-watchlist__quote"
+          class:is-positive={tone === "is-positive"}
+          class:is-negative={tone === "is-negative"}
+          data-column="change"
+          data-sort-value={changeValue ?? ""}
+        >
+          {change}
+        </span>
+      {/if}
+      {#if columns.changePercent}
+        <span
+          class="atlas-watchlist__quote"
+          class:is-positive={tone === "is-positive"}
+          class:is-negative={tone === "is-negative"}
+          data-column="changePercent"
+          data-sort-value={changePercentValue ?? ""}
+        >
+          {changePercent}
+        </span>
+      {/if}
+      {#if columns.turnover}
+        <span
+          class="atlas-watchlist__quote"
+          title="Turnover (₹ crore)"
+          data-column="turnover"
+          data-sort-value={turnoverValue ?? ""}
+        >
+          {turnover}
+        </span>
+      {/if}
     </button>
-  {/if}
-</div>
+
+    {#if canDelete}
+      <button
+        class="atlas-watchlist__row-delete"
+        type="button"
+        tabindex="-1"
+        title="Delete symbol"
+        aria-label={`Delete ${resolved?.name ?? symbol}`}
+        onclick={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          onDelete(symbol);
+        }}
+      >
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path
+            d="M3.5 4.5h9M6 4.5V3h4v1.5M5 4.5l.5 8h5l.5-8M7 7v3.5M9 7v3.5"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          ></path>
+        </svg>
+      </button>
+    {/if}
+  </div>
+</MenuContextTrigger>

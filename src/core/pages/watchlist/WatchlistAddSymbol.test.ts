@@ -67,13 +67,12 @@ describe("WatchlistAddSymbol", () => {
         onClose,
       },
     });
+    await tick();
 
     const input = target.querySelector<HTMLInputElement>('input[type="search"]');
     if (!input) throw new Error("Search input missing");
     input.value = "RELIANCE";
     input.dispatchEvent(new Event("input", { bubbles: true }));
-    target.querySelector("form")?.dispatchEvent(new SubmitEvent("submit", { bubbles: true }));
-
     await vi.waitFor(() => {
       expect(search).toHaveBeenCalledWith("RELIANCE");
       expect(target?.querySelectorAll(".atlas-watchlist__result-row")).toHaveLength(1);
@@ -134,6 +133,7 @@ describe("WatchlistAddSymbol", () => {
         onClose: vi.fn(),
       },
     });
+    await tick();
 
     const input = target.querySelector<HTMLInputElement>('input[type="search"]');
     if (!input) throw new Error("Search input missing");
@@ -207,6 +207,7 @@ describe("WatchlistAddSymbol", () => {
         onClose: vi.fn(),
       },
     });
+    await tick();
 
     const input = target.querySelector<HTMLInputElement>('input[type="search"]');
     if (!input) throw new Error("Search input missing");
@@ -259,6 +260,7 @@ describe("WatchlistAddSymbol", () => {
         onClose: vi.fn(),
       },
     });
+    await tick();
 
     const input = target.querySelector<HTMLInputElement>('input[type="search"]');
     if (!input) throw new Error("Search input missing");

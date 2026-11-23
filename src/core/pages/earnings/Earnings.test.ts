@@ -168,7 +168,7 @@ describe("Earnings page", () => {
 
   it("filters by company and expands matching forward sections", async () => {
     const { root } = await render();
-    const input = root.querySelector<HTMLInputElement>(".atlas-earnings__filter-input");
+    const input = root.querySelector<HTMLInputElement>('input[aria-label="Filter earnings"]');
     expect(input).not.toBeNull();
 
     input!.value = "Apollo";
@@ -250,15 +250,17 @@ describe("Earnings page", () => {
 
   it("expands all sections from the header menu", async () => {
     const { root } = await render();
-    root.querySelector<HTMLButtonElement>(".atlas-watchlist__overflow-button")?.click();
+    root
+      .querySelector<HTMLButtonElement>(".atlas-watchlist__overflow-button")
+      ?.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 }));
 
     await vi.waitFor(() => {
-      expect(root.querySelector(".atlas-watchlist__overflow-menu")).not.toBeNull();
+      expect(root.querySelector('[data-slot="menu-content"]')).not.toBeNull();
     });
 
-    const expand = [
-      ...root.querySelectorAll<HTMLButtonElement>(".atlas-watchlist__overflow-item"),
-    ].find((button) => button.textContent.includes("Expand all"));
+    const expand = [...root.querySelectorAll<HTMLButtonElement>('[data-slot="menu-item"]')].find(
+      (button) => button.textContent.includes("Expand all"),
+    );
     expand?.click();
 
     await vi.waitFor(() => expect(row(root, "APOLLO")).not.toBeNull());

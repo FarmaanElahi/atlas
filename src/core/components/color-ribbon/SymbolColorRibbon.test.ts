@@ -48,6 +48,14 @@ function render(api: ReturnType<typeof createApi>, color?: ColorName | null): HT
   return target.querySelector<HTMLButtonElement>(".atlas-symbol-color-ribbon__button")!;
 }
 
+async function openPalette(button: HTMLButtonElement): Promise<void> {
+  button.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 }));
+  await tick();
+  await vi.waitFor(() => {
+    expect(target?.querySelector('[data-slot="menu-content"]')).not.toBeNull();
+  });
+}
+
 afterEach(() => {
   if (component) unmount(component);
   target?.remove();
@@ -57,49 +65,44 @@ afterEach(() => {
 });
 
 describe("SymbolColorRibbon", () => {
-  it("applies the last-used color when clicking an uncolored ribbon", async () => {
+  it("opens the palette and applies a color", async () => {
     const api = createApi();
     const button = render(api);
 
     await vi.waitFor(() => {
       expect(api.getSymbolColor).toHaveBeenCalledWith("NSE:TCS");
     });
-    button.click();
+
+    await openPalette(button);
+    expect(target?.querySelectorAll('[data-slot="menu-radio-item"]')).toHaveLength(7);
+
+    const green = [
+      ...(target?.querySelectorAll<HTMLButtonElement>('[data-slot="menu-radio-item"]') ?? []),
+    ].find((item) => item.textContent.includes("Green"));
+    green?.click();
 
     await vi.waitFor(() => {
-      expect(api.setSymbolColor).toHaveBeenCalledWith("NSE:TCS", "Red");
-      expect(api.setLastColor).toHaveBeenCalledWith("Red");
+      expect(api.setSymbolColor).toHaveBeenCalledWith("NSE:TCS", "Green");
+      expect(api.setLastColor).toHaveBeenCalledWith("Green");
     });
   });
 
-  it("opens the context palette on right click", async () => {
-    const api = createApi(null, null);
+  it("clears the color from the menu", async () => {
+    const api = createApi("Red");
     const button = render(api);
-    await tick();
-
-    button.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
-    await tick();
-
-    expect(target?.querySelector(".atlas-symbol-color-ribbon__header")?.textContent).toBe(
-      "Flag/Unflag TCS",
-    );
-    expect(target?.querySelectorAll(".atlas-symbol-color-ribbon__choice")).toHaveLength(7);
-    expect(target?.querySelector(".atlas-symbol-color-ribbon__palette")).not.toBeNull();
-    expect(target?.querySelector(".atlas-symbol-color-ribbon")?.classList.contains("is-open")).toBe(
-      true,
-    );
-  });
-
-  it("shows only the color row from an uncolored left click", async () => {
-    const api = createApi(null, null);
-    const button = render(api);
-
-    button.click();
 
     await vi.waitFor(() => {
-      expect(target?.querySelectorAll(".atlas-symbol-color-ribbon__choice")).toHaveLength(7);
+      expect(button.title).toBe("Flag: Red");
     });
-    expect(target?.querySelector(".atlas-symbol-color-ribbon__header")).toBeNull();
+
+    await openPalette(button);
+    [...(target?.querySelectorAll<HTMLButtonElement>('[data-slot="menu-item"]') ?? [])]
+      .find((item) => item.textContent.includes("Clear flag"))
+      ?.click();
+
+    await vi.waitFor(() => {
+      expect(api.setSymbolColor).toHaveBeenCalledWith("NSE:TCS", null);
+    });
   });
 
   it("uses a managed color without subscribing to host list events", async () => {
@@ -107,24 +110,10 @@ describe("SymbolColorRibbon", () => {
     const button = render(api, "Green");
 
     await vi.waitFor(() => {
-      expect(button.title).toBe("Remove Green color");
+      expect(button.title).toBe("Flag: Green");
     });
     expect(api.getSymbolColor).not.toHaveBeenCalled();
     expect(api.onListChanged).not.toHaveBeenCalled();
-  });
-
-  it("removes a color when clicking a colored ribbon", async () => {
-    const api = createApi("Red");
-    const button = render(api);
-
-    await vi.waitFor(() => {
-      expect(button.title).toBe("Remove Red color");
-    });
-    button.click();
-
-    await vi.waitFor(() => {
-      expect(api.setSymbolColor).toHaveBeenCalledWith("NSE:TCS", null);
-    });
   });
 
   it("refreshes when a list change makes the symbol colored", async () => {
@@ -139,7 +128,7 @@ describe("SymbolColorRibbon", () => {
     api.emitListChanged();
 
     await vi.waitFor(() => {
-      expect(button.title).toBe("Remove Green color");
+      expect(button.title).toBe("Flag: Green");
     });
   });
 });

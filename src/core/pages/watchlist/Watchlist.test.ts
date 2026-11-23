@@ -219,6 +219,7 @@ async function render(
   target = document.createElement("div");
   document.body.append(target);
   component = mount(Watchlist, { target });
+  await tick();
   return target;
 }
 
@@ -226,20 +227,33 @@ async function openMenu(root: HTMLDivElement): Promise<HTMLButtonElement[]> {
   const trigger = root.querySelector<HTMLButtonElement>(".atlas-watchlist__switcher-button");
   await vi.waitFor(() => {
     expect(trigger?.disabled).toBe(false);
+    expect(trigger?.getAttribute("aria-expanded")).toBe("false");
   });
-  trigger?.click();
+  trigger?.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 }));
   await vi.waitFor(() => {
-    expect(root.querySelector(".atlas-watchlist__menu")).not.toBeNull();
+    expect(trigger?.getAttribute("aria-expanded")).toBe("true");
   });
-  return [...root.querySelectorAll<HTMLButtonElement>(".atlas-watchlist__menu-item")];
+  await tick();
+  // Actions sit above the browser; list switching targets the rows only.
+  return [
+    ...root.querySelectorAll<HTMLButtonElement>(
+      '.atlas-watchlist__menu-row [data-slot="menu-item"]',
+    ),
+  ];
 }
 
 async function openOverflow(root: HTMLDivElement): Promise<HTMLButtonElement[]> {
-  root.querySelector<HTMLButtonElement>(".atlas-watchlist__overflow-button")?.click();
+  root
+    .querySelector<HTMLButtonElement>(".atlas-watchlist__overflow-button")
+    ?.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 }));
   await vi.waitFor(() => {
-    expect(root.querySelector(".atlas-watchlist__overflow-menu")).not.toBeNull();
+    expect(root.querySelector('[data-slot="menu-content"]')).not.toBeNull();
   });
-  return [...root.querySelectorAll<HTMLButtonElement>(".atlas-watchlist__overflow-item")];
+  return [
+    ...root.querySelectorAll<HTMLButtonElement>(
+      '[data-slot="menu-item"], [data-slot="menu-checkbox-item"]',
+    ),
+  ];
 }
 
 afterEach(() => {
@@ -434,12 +448,7 @@ describe("Watchlist page", () => {
       expect(root.querySelector(".atlas-watchlist__switcher-title")?.textContent).toBe("A");
     });
 
-    root.querySelector<HTMLButtonElement>(".atlas-watchlist__switcher-button")?.click();
-    await vi.waitFor(() => {
-      expect(root.querySelector(".atlas-watchlist__menu")).not.toBeNull();
-    });
-
-    const items = [...root.querySelectorAll<HTMLButtonElement>(".atlas-watchlist__menu-item")];
+    const items = await openMenu(root);
     items[1]?.click();
 
     await vi.waitFor(() => {
@@ -668,10 +677,11 @@ describe("Watchlist page", () => {
     const items = await openMenu(root);
     items[0]?.focus();
 
-    items[0]?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    const content = root.querySelector<HTMLElement>('[data-slot="menu-content"]');
+    content?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     await tick();
 
-    expect(root.querySelector(".atlas-watchlist__menu")).toBeNull();
+    expect(root.querySelector('[data-slot="menu-content"]')).toBeNull();
     expect(document.activeElement).toBe(root.querySelector(".atlas-watchlist__switcher-button"));
   });
 
@@ -680,10 +690,11 @@ describe("Watchlist page", () => {
     const items = await openMenu(root);
     items[0]?.focus();
 
-    items[0]?.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
+    const content = root.querySelector<HTMLElement>('[data-slot="menu-content"]');
+    content?.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true }));
     await tick();
 
-    expect(root.querySelector(".atlas-watchlist__menu")).toBeNull();
+    expect(root.querySelector('[data-slot="menu-content"]')).toBeNull();
   });
 
   it("shows favorited lists in the top rail", async () => {
@@ -708,7 +719,11 @@ describe("Watchlist page", () => {
     const root = await render();
     await openMenu(root);
 
-    root.querySelector<HTMLButtonElement>(".atlas-watchlist__favorite-toggle")?.click();
+    root
+      .querySelector<HTMLButtonElement>(
+        '.atlas-watchlist__favorite-toggle[aria-label="Add A to favorites"]',
+      )
+      ?.click();
 
     await vi.waitFor(() => {
       expect(
@@ -736,18 +751,20 @@ describe("Watchlist page", () => {
       }),
     );
     await vi.waitFor(() => {
-      expect(root.querySelector(".atlas-watchlist__context")).not.toBeNull();
+      expect(root.querySelector('[data-slot="menu-content"]')).not.toBeNull();
     });
 
-    const menuItems = [
-      ...root.querySelectorAll<HTMLButtonElement>(".atlas-watchlist__context-item"),
-    ];
+    const menuItems = [...root.querySelectorAll<HTMLButtonElement>('[data-slot="menu-item"]')];
     menuItems.find((item) => item.textContent.trim() === "Add a section")?.click();
     await vi.waitFor(() => {
-      expect(root.querySelector('dialog[aria-label="Add section"]')).not.toBeNull();
+      expect(
+        root.querySelector('[data-slot="dialog-content"][aria-label="Add section"]'),
+      ).not.toBeNull();
     });
 
-    const dialog = root.querySelector<HTMLDialogElement>('dialog[aria-label="Add section"]');
+    const dialog = root.querySelector<HTMLDialogElement>(
+      '[data-slot="dialog-content"][aria-label="Add section"]',
+    );
     const input = dialog?.querySelector<HTMLInputElement>("input");
     if (!input) throw new Error("Section name input missing");
     input.value = "After A";
@@ -771,7 +788,9 @@ describe("Watchlist page", () => {
 
     root.querySelector<HTMLButtonElement>(".atlas-watchlist__empty-action")?.click();
     await vi.waitFor(() => {
-      expect(root.querySelector("dialog")).not.toBeNull();
+      expect(
+        root.querySelector('[data-slot="dialog-content"][aria-label="Add symbol"]'),
+      ).not.toBeNull();
     });
   });
 
@@ -784,10 +803,14 @@ describe("Watchlist page", () => {
     const items = await openOverflow(root);
     items.find((item) => item.textContent.trim() === "Add section")?.click();
     await vi.waitFor(() => {
-      expect(root.querySelector('dialog[aria-label="Add section"]')).not.toBeNull();
+      expect(
+        root.querySelector('[data-slot="dialog-content"][aria-label="Add section"]'),
+      ).not.toBeNull();
     });
 
-    const dialog = root.querySelector<HTMLDialogElement>('dialog[aria-label="Add section"]');
+    const dialog = root.querySelector<HTMLDialogElement>(
+      '[data-slot="dialog-content"][aria-label="Add section"]',
+    );
     const input = dialog?.querySelector<HTMLInputElement>("input");
     if (!input) throw new Error("Section name input missing");
     input.value = "New section";
@@ -811,14 +834,18 @@ describe("Watchlist page", () => {
     const items = await openOverflow(root);
     items[0]?.click();
     await vi.waitFor(() => {
-      expect(root.querySelector('dialog[aria-label="Add new list"]')).not.toBeNull();
+      expect(
+        root.querySelector('[data-slot="dialog-content"][aria-label="Add new list"]'),
+      ).not.toBeNull();
     });
     expect(
       root.querySelector(".atlas-watchlist__overflow-button")?.getAttribute("aria-expanded"),
     ).toBe("false");
-    expect(root.querySelector(".atlas-watchlist__overflow-menu")).toBeNull();
+    expect(root.querySelector('[data-slot="menu-content"]')).toBeNull();
 
-    const dialog = root.querySelector<HTMLDialogElement>('dialog[aria-label="Add new list"]');
+    const dialog = root.querySelector<HTMLElement>(
+      '[data-slot="dialog-content"][aria-label="Add new list"]',
+    );
     const input = dialog?.querySelector<HTMLInputElement>("input");
     if (!input) throw new Error("List name input missing");
     input.value = "My list";
@@ -842,17 +869,21 @@ describe("Watchlist page", () => {
     const items = await openOverflow(root);
     items[1]?.click();
     await vi.waitFor(() => {
-      expect(root.querySelector('dialog[aria-label="Add combo list"]')).not.toBeNull();
+      expect(
+        root.querySelector('[data-slot="dialog-content"][aria-label="Add combo list"]'),
+      ).not.toBeNull();
     });
-    expect(root.querySelector(".atlas-watchlist__overflow-menu")).toBeNull();
+    expect(root.querySelector('[data-slot="menu-content"]')).toBeNull();
 
-    const dialog = root.querySelector<HTMLDialogElement>('dialog[aria-label="Add combo list"]');
+    const dialog = root.querySelector<HTMLDialogElement>(
+      '[data-slot="dialog-content"][aria-label="Add combo list"]',
+    );
     const input = dialog?.querySelector<HTMLInputElement>("input");
     if (!input) throw new Error("Combo name input missing");
     input.value = "My combo";
     input.dispatchEvent(new Event("input", { bubbles: true }));
     const checks = [
-      ...(dialog?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]') ?? []),
+      ...(dialog?.querySelectorAll<HTMLButtonElement>('[data-slot="checkbox"]') ?? []),
     ];
     checks[0]?.click();
     checks[1]?.click();
@@ -879,15 +910,19 @@ describe("Watchlist page", () => {
     const items = await openOverflow(root);
     items[1]?.click();
     await vi.waitFor(() => {
-      expect(root.querySelector('dialog[aria-label="Add combo list"]')).not.toBeNull();
+      expect(
+        root.querySelector('[data-slot="dialog-content"][aria-label="Add combo list"]'),
+      ).not.toBeNull();
     });
 
-    const dialog = root.querySelector<HTMLDialogElement>('dialog[aria-label="Add combo list"]');
+    const dialog = root.querySelector<HTMLDialogElement>(
+      '[data-slot="dialog-content"][aria-label="Add combo list"]',
+    );
     const input = dialog?.querySelector<HTMLInputElement>("input");
     if (!input) throw new Error("Combo name input missing");
     input.value = "My combo";
     input.dispatchEvent(new Event("input", { bubbles: true }));
-    for (const check of dialog?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]') ??
+    for (const check of dialog?.querySelectorAll<HTMLButtonElement>('[data-slot="checkbox"]') ??
       []) {
       check.click();
     }
@@ -929,10 +964,14 @@ describe("Watchlist page", () => {
     const items = await openOverflow(root);
     items.find((item) => item.textContent.trim() === "Rename list")?.click();
     await vi.waitFor(() => {
-      expect(root.querySelector('dialog[aria-label="Rename list"]')).not.toBeNull();
+      expect(
+        root.querySelector('[data-slot="dialog-content"][aria-label="Rename list"]'),
+      ).not.toBeNull();
     });
 
-    const dialog = root.querySelector<HTMLDialogElement>('dialog[aria-label="Rename list"]');
+    const dialog = root.querySelector<HTMLElement>(
+      '[data-slot="dialog-content"][aria-label="Rename list"]',
+    );
     const input = dialog?.querySelector<HTMLInputElement>("input");
     if (!input) throw new Error("List name input missing");
     expect(input.value).toBe("A");
@@ -959,15 +998,19 @@ describe("Watchlist page", () => {
     let items = await openOverflow(root);
     items[1]?.click();
     await vi.waitFor(() => {
-      expect(root.querySelector('dialog[aria-label="Add combo list"]')).not.toBeNull();
+      expect(
+        root.querySelector('[data-slot="dialog-content"][aria-label="Add combo list"]'),
+      ).not.toBeNull();
     });
 
-    let dialog = root.querySelector<HTMLDialogElement>('dialog[aria-label="Add combo list"]');
+    let dialog = root.querySelector<HTMLDialogElement>(
+      '[data-slot="dialog-content"][aria-label="Add combo list"]',
+    );
     let input = dialog?.querySelector<HTMLInputElement>("input");
     if (!input) throw new Error("Combo name input missing");
     input.value = "My combo";
     input.dispatchEvent(new Event("input", { bubbles: true }));
-    dialog?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')[0]?.click();
+    dialog?.querySelectorAll<HTMLButtonElement>('[data-slot="checkbox"]')[0]?.click();
     await tick();
     dialog?.querySelector("form")?.dispatchEvent(new SubmitEvent("submit", { bubbles: true }));
 
@@ -978,16 +1021,20 @@ describe("Watchlist page", () => {
     items = await openOverflow(root);
     items.find((item) => item.textContent.trim() === "Edit combo")?.click();
     await vi.waitFor(() => {
-      expect(root.querySelector('dialog[aria-label="Edit combo list"]')).not.toBeNull();
+      expect(
+        root.querySelector('[data-slot="dialog-content"][aria-label="Edit combo list"]'),
+      ).not.toBeNull();
     });
 
-    dialog = root.querySelector<HTMLDialogElement>('dialog[aria-label="Edit combo list"]');
+    dialog = root.querySelector<HTMLDialogElement>(
+      '[data-slot="dialog-content"][aria-label="Edit combo list"]',
+    );
     input = dialog?.querySelector<HTMLInputElement>("input");
     if (!input) throw new Error("Combo name input missing");
     expect(input.value).toBe("My combo");
     input.value = "Renamed combo";
     input.dispatchEvent(new Event("input", { bubbles: true }));
-    dialog?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')[1]?.click();
+    dialog?.querySelectorAll<HTMLButtonElement>('[data-slot="checkbox"]')[1]?.click();
     dialog?.querySelector("form")?.dispatchEvent(new SubmitEvent("submit", { bubbles: true }));
 
     await vi.waitFor(() => {
@@ -1002,11 +1049,15 @@ describe("Watchlist page", () => {
     items = await openOverflow(root);
     items.find((item) => item.textContent.trim() === "Delete combo")?.click();
     await vi.waitFor(() => {
-      expect(root.querySelector('dialog[aria-label="Delete combo"]')).not.toBeNull();
+      expect(
+        root.querySelector('[data-slot="alert-dialog-content"][aria-label="Delete combo"]'),
+      ).not.toBeNull();
     });
     root
-      .querySelector<HTMLDialogElement>('dialog[aria-label="Delete combo"]')
-      ?.querySelector<HTMLButtonElement>('button[type="submit"]')
+      .querySelector<HTMLDialogElement>(
+        '[data-slot="alert-dialog-content"][aria-label="Delete combo"]',
+      )
+      ?.querySelector<HTMLButtonElement>('[data-variant="destructive"]')
       ?.click();
 
     await vi.waitFor(() => {
@@ -1026,11 +1077,15 @@ describe("Watchlist page", () => {
     const items = await openOverflow(root);
     items.find((item) => item.textContent.trim() === "Delete list")?.click();
     await vi.waitFor(() => {
-      expect(root.querySelector('dialog[aria-label="Delete list"]')).not.toBeNull();
+      expect(
+        root.querySelector('[data-slot="alert-dialog-content"][aria-label="Delete list"]'),
+      ).not.toBeNull();
     });
     root
-      .querySelector<HTMLDialogElement>('dialog[aria-label="Delete list"]')
-      ?.querySelector<HTMLButtonElement>('button[type="submit"]')
+      .querySelector<HTMLDialogElement>(
+        '[data-slot="alert-dialog-content"][aria-label="Delete list"]',
+      )
+      ?.querySelector<HTMLButtonElement>('[data-variant="destructive"]')
       ?.click();
 
     await vi.waitFor(() => {
@@ -1082,23 +1137,11 @@ describe("Watchlist page", () => {
       expect(root.textContent).toContain("Name A");
     });
 
-    const search = vi.fn(async () => [{ symbol: "B", ticker: "B", name: "B" }]);
-    (window.atlasSymbols as unknown as { search: typeof search }).search = search;
-
-    root.querySelector<HTMLButtonElement>('[aria-label="Add symbol"]')?.click();
-    await vi.waitFor(() => {
-      expect(root.querySelector("dialog.atlas-watchlist__dialog")).not.toBeNull();
-    });
-    const dialog = root.querySelector<HTMLDialogElement>("dialog.atlas-watchlist__dialog");
-    const input = dialog?.querySelector<HTMLInputElement>('input[type="search"]');
-    if (!input) throw new Error("Add symbol search input missing");
-    input.value = "B";
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-
-    await vi.waitFor(() => {
-      expect(dialog?.querySelector(".atlas-watchlist__result-add")).not.toBeNull();
-    });
-    dialog?.querySelector<HTMLButtonElement>(".atlas-watchlist__result-add")?.click();
+    await (
+      window.atlasWatchlist as unknown as {
+        addSymbolToList: (id: string, symbol: string) => Promise<boolean>;
+      }
+    ).addSymbolToList("a", "B");
 
     await vi.waitFor(() => {
       expect(root.querySelectorAll(".atlas-watchlist__row")).toHaveLength(2);
@@ -1447,10 +1490,12 @@ describe("Watchlist page", () => {
       .querySelector<HTMLButtonElement>(".atlas-watchlist__row")
       ?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: 100, clientY: 100 }));
     await vi.waitFor(() => {
-      expect(root.querySelector(".atlas-watchlist__context-item.is-danger")).not.toBeNull();
+      expect(root.querySelector('[data-slot="menu-content"]')).not.toBeNull();
     });
 
-    root.querySelector<HTMLButtonElement>(".atlas-watchlist__context-item.is-danger")?.click();
+    [...root.querySelectorAll<HTMLButtonElement>('[data-slot="menu-item"]')]
+      .find((item) => item.textContent.includes("Delete"))
+      ?.click();
 
     await vi.waitFor(() => {
       expect(root.querySelectorAll(".atlas-watchlist__row")).toHaveLength(0);

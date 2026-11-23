@@ -1,9 +1,19 @@
 <script lang="ts">
+  import { Accordion } from "@ui-sdk/svelte/accordion";
+  import { Progress, ProgressIndicator, ProgressTrack } from "@ui-sdk/svelte/progress";
+  import { Button } from "@ui-sdk/svelte/button";
   import { SvelteMap } from "svelte/reactivity";
   import { navigateTableRows } from "@atlas/core/components/table/navigate-rows";
   import type { EarningsEvent, PlatformSymbol } from "@atlas/core/lib/earnings/types";
   import { normalizeHalalSymbol } from "@atlas/core/lib/halal/parser";
   import type { HalalStockResult } from "@atlas/core/lib/halal/types";
+  import {
+    ScrollArea,
+    ScrollAreaContent,
+    ScrollAreaScrollbar,
+    ScrollAreaThumb,
+    ScrollAreaViewport,
+  } from "@ui-sdk/svelte/scroll-area";
   import EarningsRow from "./EarningsRow.svelte";
   import EarningsSection from "./EarningsSection.svelte";
   import type { EarningsSectionView, EarningsViewStatus } from "./types";
@@ -43,6 +53,17 @@
     return map;
   });
 
+  let openSections = $derived(
+    sections.filter((section) => !section.collapsed).map((section) => section.dateKey),
+  );
+
+  function onSectionsOpenChange(next: string[]): void {
+    for (const section of sections) {
+      const shouldOpen = next.includes(section.dateKey);
+      if (shouldOpen === section.collapsed) onToggleSection(section.dateKey);
+    }
+  }
+
   function navigate(event: KeyboardEvent): void {
     const next = navigateTableRows(event, {
       containerSelector: ".atlas-earnings__rows",
@@ -70,53 +91,69 @@
     </span>
   </div>
 
-  <div
-    class="atlas-watchlist__rows atlas-earnings__rows"
-    id="atlas-earnings-rows"
-    aria-label="Earnings calendar"
-  >
-    {#if status === "loading"}
-      <div class="atlas-watchlist__state">Loading earnings…</div>
-    {:else if status === "error"}
-      <div class="atlas-watchlist__state is-empty">
-        <span>{error || "Could not load the earnings calendar."}</span>
-        <button class="atlas-watchlist__empty-action" type="button" onclick={onRetry}>
-          Try again
-        </button>
-      </div>
-    {:else if sections.length === 0}
-      <div class="atlas-watchlist__state is-empty">
-        <span>{query ? "No companies match that filter." : "No earnings scheduled."}</span>
-        {#if query}
-          <button class="atlas-watchlist__empty-action" type="button" onclick={onClearFilter}>
-            Clear filter
-          </button>
+  <ScrollArea class="atlas-watchlist__rows atlas-earnings__rows atlas-table-scroll">
+    <ScrollAreaViewport
+      class="atlas-table-scroll__viewport"
+      id="atlas-earnings-rows"
+      role="region"
+      aria-label="Earnings calendar"
+    >
+      <ScrollAreaContent class="atlas-table-scroll__content">
+        {#if status === "loading"}
+          <div class="atlas-watchlist__state">
+            <Progress aria-label="Loading earnings">
+              <ProgressTrack><ProgressIndicator /></ProgressTrack>
+            </Progress>
+            <span>Loading earnings…</span>
+          </div>
+        {:else if status === "error"}
+          <div class="atlas-watchlist__state is-empty">
+            <span>{error || "Could not load the earnings calendar."}</span>
+            <Button class="atlas-watchlist__empty-action" onclick={onRetry}>Try again</Button>
+          </div>
+        {:else if sections.length === 0}
+          <div class="atlas-watchlist__state is-empty">
+            <span>{query ? "No companies match that filter." : "No earnings scheduled."}</span>
+            {#if query}
+              <Button class="atlas-watchlist__empty-action" onclick={onClearFilter}>
+                Clear filter
+              </Button>
+            {/if}
+          </div>
+        {:else}
+          <Accordion
+            class="atlas-earnings__accordion"
+            multiple
+            value={openSections}
+            onValueChange={onSectionsOpenChange}
+          >
+            {#each sections as section (section.dateKey)}
+              <EarningsSection
+                dateKey={section.dateKey}
+                title={section.title}
+                count={section.events.length}
+              >
+                {#each section.events as event (earningsEventKey(event))}
+                  <EarningsRow
+                    {event}
+                    selected={samePlatformSymbol(selected, {
+                      exchange: event.exchange,
+                      tradingSymbol: event.tradingSymbol,
+                    })}
+                    halalStatus={halalStatuses[normalizeHalalSymbol(event.tradingSymbol) ?? ""] ??
+                      null}
+                    onSelect={onSelectEvent}
+                    onNavigate={navigate}
+                  />
+                {/each}
+              </EarningsSection>
+            {/each}
+          </Accordion>
         {/if}
-      </div>
-    {:else}
-      {#each sections as section (section.dateKey)}
-        <EarningsSection
-          dateKey={section.dateKey}
-          title={section.title}
-          count={section.events.length}
-          collapsed={section.collapsed}
-          onToggle={onToggleSection}
-        />
-        {#if !section.collapsed}
-          {#each section.events as event (earningsEventKey(event))}
-            <EarningsRow
-              {event}
-              selected={samePlatformSymbol(selected, {
-                exchange: event.exchange,
-                tradingSymbol: event.tradingSymbol,
-              })}
-              halalStatus={halalStatuses[normalizeHalalSymbol(event.tradingSymbol) ?? ""] ?? null}
-              onSelect={onSelectEvent}
-              onNavigate={navigate}
-            />
-          {/each}
-        {/if}
-      {/each}
-    {/if}
-  </div>
+      </ScrollAreaContent>
+    </ScrollAreaViewport>
+    <ScrollAreaScrollbar orientation="vertical">
+      <ScrollAreaThumb />
+    </ScrollAreaScrollbar>
+  </ScrollArea>
 </div>

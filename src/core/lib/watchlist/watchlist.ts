@@ -70,6 +70,8 @@ export interface ListSummary {
   symbols?: string[];
   color?: ColorName;
   memberListIds?: string[];
+  /** Visible symbols, excluding section headings. */
+  count?: number;
 }
 
 export type WatchlistStorage = Pick<StorageApi, "get" | "set" | "subscribe">;
@@ -109,11 +111,13 @@ export class WatchList {
     }
 
     for (const combo of Object.values(combos)) {
+      const memberSymbols = combo.memberListIds.flatMap((id) => lists[id]?.symbols ?? []);
       lists[combo.id] = {
         id: combo.id,
         title: combo.title,
         kind: "combo",
         memberListIds: [...combo.memberListIds],
+        count: comboUnion(memberSymbols).length,
       };
     }
 
@@ -562,11 +566,23 @@ function normalizeSettings(value: StoredWatchlistSettings | null | undefined): W
       ? { last: false, change: false, changePercent: false, turnover: false }
       : { ...DEFAULT_WATCHLIST_COLUMNS };
 
+  const width = (value: number | undefined, fallback: number): number =>
+    typeof value === "number" && Number.isFinite(value) && value > 0 ? value : fallback;
+
   return {
     columns,
     columnWidths: {
-      ...DEFAULT_WATCHLIST_SETTINGS.columnWidths,
-      ...(stored.columnWidths ?? {}),
+      symbol: width(stored.columnWidths?.symbol, DEFAULT_WATCHLIST_SETTINGS.columnWidths.symbol),
+      last: width(stored.columnWidths?.last, DEFAULT_WATCHLIST_SETTINGS.columnWidths.last),
+      change: width(stored.columnWidths?.change, DEFAULT_WATCHLIST_SETTINGS.columnWidths.change),
+      changePercent: width(
+        stored.columnWidths?.changePercent,
+        DEFAULT_WATCHLIST_SETTINGS.columnWidths.changePercent,
+      ),
+      turnover: width(
+        stored.columnWidths?.turnover,
+        DEFAULT_WATCHLIST_SETTINGS.columnWidths.turnover,
+      ),
     },
   };
 }
@@ -579,7 +595,12 @@ function summaryForHost(id: string, entry: HostWatchlistEntry): ListSummary {
   const title = entry.title ?? "Untitled";
   const summary: ListSummary = { id, title, kind: "host" };
 
-  if (entry.symbols) summary.symbols = [...entry.symbols];
+  if (entry.symbols) {
+    summary.symbols = [...entry.symbols];
+    summary.count = entry.symbols.filter(
+      (symbol) => !symbol.startsWith("###") && symbol.trim().length > 0,
+    ).length;
+  }
 
   const color = colorForTitle(title);
   if (color) summary.color = color;

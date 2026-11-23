@@ -396,6 +396,9 @@ setLastColor(color): Promise<void>;
 
 Each watchlist row has a reusable color ribbon before the symbol:
 
+- The ribbon is always visible, including when the symbol has no color. The
+  empty state renders in the muted `--atlas-ribbon-empty` color; it does not
+  wait for a row hover or focus.
 - When the row provides a `color` prop, the ribbon is controlled: the page's
   shared symbol-color map supplies the color and the ribbon does not create its
   own host/storage subscriptions. The add-symbol results use the same map.

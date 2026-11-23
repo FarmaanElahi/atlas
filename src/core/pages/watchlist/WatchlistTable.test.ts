@@ -1,4 +1,4 @@
-import { mount, unmount } from "svelte";
+import { mount, tick, unmount } from "svelte";
 import type { ComponentProps } from "svelte";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import WatchlistTable from "./WatchlistTable.svelte";
@@ -55,7 +55,6 @@ describe("WatchlistTable", () => {
       canDeleteSymbols: true,
       onDeleteSymbol: vi.fn(),
       onSelectSymbol: vi.fn(),
-      onContextMenu: vi.fn(),
       onColumnWidthsChange: vi.fn(),
       onSort: vi.fn(),
       onRestoreSort: vi.fn(),
@@ -184,13 +183,15 @@ describe("WatchlistTable", () => {
     expect(onRestoreSort).toHaveBeenCalledTimes(1);
   });
 
-  it("deletes a section from its hover action or Delete key", () => {
+  it("deletes a section from its hover action or Delete key", async () => {
     const onDeleteSection = vi.fn();
     const sectionRows: WatchlistRow[] = [
       { kind: "section", key: "0:First", title: "First", collapsed: false },
       { kind: "symbol", key: "0:A", symbol: "A", hidden: false },
     ];
     const root = render(props({ rows: sectionRows, onDeleteSection }));
+    // ui-sdk binds its listeners through attachments on the next tick.
+    await tick();
 
     const section = root.querySelector<HTMLButtonElement>(".atlas-watchlist__section");
     section?.focus();
@@ -205,9 +206,11 @@ describe("WatchlistTable", () => {
     expect(onDeleteSection).toHaveBeenLastCalledWith("0:First");
   });
 
-  it("opens add-symbol from the empty state", () => {
+  it("opens add-symbol from the empty state", async () => {
     const onAddSymbol = vi.fn();
     const root = render(props({ rows: [], onAddSymbol }));
+    // ui-sdk binds button presses through attachments on the next tick.
+    await tick();
 
     root.querySelector<HTMLButtonElement>(".atlas-watchlist__empty-action")?.click();
     expect(onAddSymbol).toHaveBeenCalledTimes(1);
@@ -240,9 +243,10 @@ describe("WatchlistTable", () => {
     expect(onColumnWidthsChange).not.toHaveBeenCalled();
     document.dispatchEvent(new MouseEvent("pointerup", { bubbles: true }));
 
+    // The price column keeps its 76px floor, so the symbol takes the rest.
     expect(onColumnWidthsChange).toHaveBeenCalledWith({
-      symbol: 170,
-      last: 48,
+      symbol: 142,
+      last: 76,
       change: 52,
       changePercent: 50,
       turnover: 60,

@@ -23,6 +23,12 @@ importers:
       '@lezer/highlight':
         specifier: ^1.2.5
         version: 1.2.5
+      '@ui-sdk/core':
+        specifier: 0.1.0-beta.13
+        version: 0.1.0-beta.13
+      '@ui-sdk/svelte':
+        specifier: 0.1.0-beta.13
+        version: 0.1.0-beta.13(@ui-sdk/core@0.1.0-beta.13)(svelte@5.57.3(@typescript-eslint/types@8.72.1))
       codemirror:
         specifier: ^6.0.2
         version: 6.0.2
@@ -677,6 +683,15 @@ packages:
   '@typescript-eslint/visitor-keys@8.72.1':
     resolution: {integrity: sha512-SB8xqipSzZHUePCCLNeYxqnxq83X61/qzNhjQGbTfjxGZIeOEP7tBgWYX05Tcd6CgE02WdTJnh5b8kMZJ/+bnQ==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
+
+  '@ui-sdk/core@0.1.0-beta.13':
+    resolution: {integrity: sha512-URjk9hqdc/cZKDtw6Gb9NqjY48U8l0EgoP4d5ghlooa3av+GrR0iSmsav133UU4oelcuKIO1ZPJ4j7gIPMr1Vg==}
+
+  '@ui-sdk/svelte@0.1.0-beta.13':
+    resolution: {integrity: sha512-2yGep6KtTUNBSKnoXzyD1pwI3pywJjT5aZ23gyOthNFXHOVLaGyv1qJVWKjTQ14x/iMDA/d9iztmxyBxH36Nuw==}
+    peerDependencies:
+      '@ui-sdk/core': ^0.1.0-beta.13
+      svelte: '>=5.33'
 
   '@vitest/mocker@5.0.5':
     resolution: {integrity: sha512-xLL3lkDegJZw+MGoGaCCsFayDZthGgpAtr3Vziyfc4p7xH89K7KRPcRBBh/kEYm0Aqkt5DtTmkYpBtRV/FrHZg==}
@@ -1932,6 +1947,13 @@ snapshots:
     dependencies:
       '@typescript-eslint/types': 8.72.1
       eslint-visitor-keys: 5.0.1
+
+  '@ui-sdk/core@0.1.0-beta.13': {}
+
+  '@ui-sdk/svelte@0.1.0-beta.13(@ui-sdk/core@0.1.0-beta.13)(svelte@5.57.3(@typescript-eslint/types@8.72.1))':
+    dependencies:
+      '@ui-sdk/core': 0.1.0-beta.13
+      svelte: 5.57.3(@typescript-eslint/types@8.72.1)
 
   '@vitest/mocker@5.0.5(vite@7.3.7(@types/node@22.20.5))':
     dependencies:

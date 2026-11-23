@@ -1,5 +1,14 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { Button } from "@ui-sdk/svelte/button";
+  import {
+    Dialog,
+    DialogBackdrop,
+    DialogClose,
+    DialogContent,
+    DialogTitle,
+  } from "@ui-sdk/svelte/dialog";
+  import { Field, FieldLabel, FieldError } from "@ui-sdk/svelte/field";
+  import { Input } from "@ui-sdk/svelte/input";
   import type { ChartInkAddScanInput } from "@atlas/core/lib/chartink/types";
 
   interface Props {
@@ -9,17 +18,13 @@
 
   let { onAdd, onClose }: Props = $props();
 
-  let dialog = $state<HTMLDialogElement>();
-  let nameInput = $state<HTMLInputElement>();
+  const NAME_ID = "atlas-scan-name";
+
+  let open = $state(true);
   let name = $state("");
   let url = $state("");
   let saving = $state(false);
   let error = $state("");
-
-  onMount(() => {
-    dialog?.showModal();
-    nameInput?.focus();
-  });
 
   async function submit(event: SubmitEvent): Promise<void> {
     event.preventDefault();
@@ -33,8 +38,7 @@
     error = "";
     try {
       await onAdd({ name: scanName, url: scanUrl });
-      dialog?.close();
-      onClose();
+      open = false;
     } catch (reason) {
       error = reason instanceof Error ? reason.message : "Could not add the scan.";
     } finally {
@@ -44,79 +48,73 @@
 
   function close(): void {
     if (saving) return;
-    dialog?.close();
-    onClose();
+    open = false;
+  }
+
+  function onOpenChange(next: boolean, details: { cancel: () => void }): void {
+    if (next) return;
+    if (saving) details.cancel();
+  }
+
+  function onOpenChangeComplete(next: boolean): void {
+    if (!next) onClose();
   }
 </script>
 
-<dialog
-  class="atlas-watchlist__dialog is-compact"
-  aria-label="Add ChartInk scan"
-  bind:this={dialog}
-  oncancel={(event) => {
-    event.preventDefault();
-    close();
-  }}
->
-  <form class="atlas-watchlist__form" onsubmit={(event) => void submit(event)}>
-    <div class="atlas-watchlist__panel-header">
-      <span>Add ChartInk scan</span>
-      <button
-        class="atlas-watchlist__panel-close"
-        type="button"
-        aria-label="Close add scan"
-        disabled={saving}
-        onclick={close}
-      >
-        ×
-      </button>
-    </div>
+<Dialog bind:open modal {onOpenChange} {onOpenChangeComplete}>
+  <DialogBackdrop />
+  <DialogContent aria-label="Add ChartInk scan" initialFocus={`#${NAME_ID}`}>
+    <form class="atlas-dialog-form" onsubmit={(event) => void submit(event)}>
+      <div class="atlas-dialog-title-row">
+        <DialogTitle>Add ChartInk scan</DialogTitle>
+        <DialogClose aria-label="Close" disabled={saving}>
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path
+              d="m4 4 8 8M12 4l-8 8"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.4"
+              stroke-linecap="round"
+            ></path>
+          </svg>
+        </DialogClose>
+      </div>
 
-    <div class="atlas-watchlist__form-body">
-      <label class="atlas-watchlist__field">
-        <span>Name</span>
-        <input
-          class="atlas-watchlist__field-input"
-          type="text"
-          bind:this={nameInput}
+      <Field>
+        <FieldLabel>Name</FieldLabel>
+        <Input
+          id={NAME_ID}
           bind:value={name}
-          placeholder="For example, Committed buying"
-          maxlength="80"
+          maxlength={80}
           disabled={saving}
+          placeholder="For example, Committed buying"
         />
-      </label>
+      </Field>
 
-      <label class="atlas-watchlist__field">
-        <span>ChartInk scan link</span>
-        <input
-          class="atlas-watchlist__field-input"
+      <Field>
+        <FieldLabel>ChartInk scan link</FieldLabel>
+        <Input
           type="url"
           bind:value={url}
-          placeholder="https://chartink.com/screener/…"
           spellcheck="false"
           disabled={saving}
+          placeholder="https://chartink.com/screener/…"
         />
-      </label>
+      </Field>
 
       <p class="atlas-chartink__dialog-note">
         Atlas reads the scan definition from ChartInk each time it runs. The scan link must be a
         <code>/screener/…</code> page.
       </p>
 
-      {#if error}<p class="atlas-watchlist__panel-error">{error}</p>{/if}
-    </div>
+      {#if error}<FieldError match>{error}</FieldError>{/if}
 
-    <div class="atlas-watchlist__form-actions">
-      <button class="atlas-watchlist__button" type="button" disabled={saving} onclick={close}>
-        Cancel
-      </button>
-      <button
-        class="atlas-watchlist__button is-primary"
-        type="submit"
-        disabled={!name.trim() || !url.trim() || saving}
-      >
-        {saving ? "Checking scan…" : "Add scan"}
-      </button>
-    </div>
-  </form>
-</dialog>
+      <div class="atlas-dialog-actions">
+        <Button type="button" disabled={saving} onclick={close}>Cancel</Button>
+        <Button type="submit" disabled={!name.trim() || !url.trim() || saving}>
+          {saving ? "Checking scan…" : "Add scan"}
+        </Button>
+      </div>
+    </form>
+  </DialogContent>
+</Dialog>

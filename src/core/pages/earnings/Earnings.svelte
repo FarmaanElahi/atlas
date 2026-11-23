@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, onMount } from "svelte";
+  import { onMount } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
   import {
     earningsRelativeDay,
@@ -11,14 +11,16 @@
     EarningsState,
     PlatformSymbol,
   } from "@atlas/core/lib/earnings/types";
+  import { createInputController, Input, InputClear, InputGroup } from "@ui-sdk/svelte/input";
   import { normalizeHalalSymbol } from "@atlas/core/lib/halal/parser";
   import type { HalalStockResult } from "@atlas/core/lib/halal/types";
   import EarningsHeader from "./EarningsHeader.svelte";
+  import { Toast, ToastRegion, ToastTitle, toast } from "@ui-sdk/svelte/toast";
   import EarningsTable from "./EarningsTable.svelte";
   import type { EarningsSectionView, EarningsViewStatus } from "./types";
 
   let root: HTMLDivElement;
-  let filterInput = $state<HTMLInputElement>();
+  const filterField = createInputController();
   let viewState = $state<EarningsState>({
     status: "starting",
     market: "NSE",
@@ -30,11 +32,8 @@
   });
   let apiAvailable = $state(true);
   let query = $state("");
-  let menuOpen = $state(false);
   let layout = $state<"full" | "compact" | "tiny">("full");
   let selected = $state<PlatformSymbol | null>(null);
-  let toast = $state<string | null>(null);
-  let toastTimer: ReturnType<typeof setTimeout> | undefined;
   let chartCleanup: (() => void) | null = null;
 
   const collapsed = new SvelteSet<string>();
@@ -162,29 +161,6 @@
       console.warn("[atlas:earnings] Could not subscribe to chart symbols", error);
     }
 
-    const document = root.ownerDocument;
-    const overflow = root.querySelector(".atlas-watchlist__overflow");
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Node | null;
-      if (menuOpen && target && !overflow?.contains(target)) menuOpen = false;
-    };
-    const onKeydown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-
-      if (menuOpen) {
-        menuOpen = false;
-        root.querySelector<HTMLButtonElement>(".atlas-watchlist__overflow-button")?.focus();
-        return;
-      }
-
-      if (document.activeElement === filterInput && query) {
-        query = "";
-      }
-    };
-
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeydown);
-
     // The page lives in the chart iframe, but this component runs in the
     // top-level realm. Use the iframe's observer so it sees the iframe element.
     const ViewResizeObserver = root.ownerDocument.defaultView?.ResizeObserver;
@@ -200,9 +176,6 @@
       observer?.disconnect();
       unsubscribe();
       chartCleanup?.();
-      if (toastTimer) clearTimeout(toastTimer);
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeydown);
     };
   });
 
@@ -274,7 +247,7 @@
 
   function clearFilter(): void {
     query = "";
-    filterInput?.focus();
+    filterField.focus();
   }
 
   function sectionRank(dateKey: string): number {
@@ -292,39 +265,20 @@
   }
 
   function showToast(message: string): void {
-    toast = message;
-    if (toastTimer) clearTimeout(toastTimer);
-
-    // One-shot dismissal for a transient chart-linking failure.
-    toastTimer = setTimeout(() => {
-      toast = null;
-      toastTimer = undefined;
-    }, 3500);
+    toast(message);
   }
-
-  onDestroy(() => {
-    if (toastTimer) clearTimeout(toastTimer);
-  });
 </script>
 
 <div class="atlas-page atlas-earnings" data-layout={layout} bind:this={root}>
   <EarningsHeader
     loading={viewState.loading || viewState.status === "starting"}
     fetchedAt={viewState.fetchedAt}
-    {menuOpen}
-    onToggleMenu={() => (menuOpen = !menuOpen)}
     onRefresh={() => void refresh()}
     onExpandAll={expandAll}
     onCollapseAll={collapseAll}
-    onCloseMenu={(restoreFocus) => {
-      menuOpen = false;
-      if (restoreFocus) {
-        root.querySelector<HTMLButtonElement>(".atlas-watchlist__overflow-button")?.focus();
-      }
-    }}
   />
 
-  <div class="atlas-earnings__filter">
+  <InputGroup class="atlas-earnings__filter">
     <svg class="atlas-earnings__filter-icon" viewBox="0 0 16 16" aria-hidden="true">
       <circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" stroke-width="1.3"></circle>
       <path
@@ -335,37 +289,30 @@
         stroke-linecap="round"
       ></path>
     </svg>
-    <input
-      bind:this={filterInput}
-      class="atlas-earnings__filter-input"
-      type="text"
+    <Input
+      controller={filterField}
+      type="search"
       placeholder="Filter by symbol or company"
       spellcheck="false"
       autocomplete="off"
       aria-label="Filter earnings"
-      value={query}
-      oninput={(event) => (query = event.currentTarget.value)}
+      bind:value={query}
+      onkeydown={(event) => {
+        if (event.key === "Escape" && query) query = "";
+      }}
     />
-    {#if query}
-      <button
-        class="atlas-earnings__filter-clear"
-        type="button"
-        aria-label="Clear earnings filter"
-        title="Clear filter"
-        onclick={clearFilter}
-      >
-        <svg viewBox="0 0 16 16" aria-hidden="true">
-          <path
-            d="m4 4 8 8M12 4l-8 8"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.4"
-            stroke-linecap="round"
-          ></path>
-        </svg>
-      </button>
-    {/if}
-  </div>
+    <InputClear aria-label="Clear earnings filter" title="Clear filter">
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path
+          d="m4 4 8 8M12 4l-8 8"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.4"
+          stroke-linecap="round"
+        ></path>
+      </svg>
+    </InputClear>
+  </InputGroup>
 
   <EarningsTable
     {status}
@@ -379,8 +326,10 @@
     onRetry={() => void refresh()}
     onClearFilter={clearFilter}
   />
-
-  {#if toast}
-    <div class="atlas-earnings__toast" role="status">{toast}</div>
-  {/if}
 </div>
+
+<ToastRegion>
+  <Toast>
+    <ToastTitle />
+  </Toast>
+</ToastRegion>

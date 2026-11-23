@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Avatar, AvatarFallback, AvatarImage } from "@ui-sdk/svelte/avatar";
   import { onMount } from "svelte";
   import HalalStatusDot from "@atlas/core/components/halal/HalalStatusDot.svelte";
   import { formatIstTime } from "@atlas/core/lib/earnings/calendar";
@@ -21,7 +22,6 @@
   let visible = $state(false);
   let resolved = $state<ResolvedPlatformSymbol | null>(null);
   let quote = $state<QuoteData | null>(null);
-  let logoFailed = $state(false);
 
   onMount(() => {
     const container = rowElement.closest(".atlas-earnings__rows");
@@ -80,7 +80,7 @@
     });
   });
 
-  let logo = $derived(logoFailed ? null : (resolved?.logoUrls[0] ?? null));
+  let logo = $derived(resolved?.logoUrls[0] ?? null);
   let changePercent = $derived(numeric(quote?.v?.chp));
   let tone = $derived(toneOf(changePercent));
   let announced = $derived(event.status === "announced");
@@ -143,19 +143,10 @@
     onkeydown={onNavigate}
   >
     <span class="atlas-watchlist__symbol-cell">
-      {#if logo && !logoFailed}
-        <img
-          class="atlas-watchlist__logo"
-          src={logo}
-          alt=""
-          loading="lazy"
-          onerror={() => (logoFailed = true)}
-        />
-      {:else}
-        <span class="atlas-watchlist__monogram" aria-hidden="true">
-          {initial(event.tradingSymbol)}
-        </span>
-      {/if}
+      <Avatar class="atlas-watchlist__avatar">
+        {#if logo}<AvatarImage src={logo} alt="" loading="lazy" />{/if}
+        <AvatarFallback aria-hidden="true">{initial(event.tradingSymbol)}</AvatarFallback>
+      </Avatar>
       <span class="atlas-watchlist__name atlas-earnings__ticker">{event.tradingSymbol}</span>
       <HalalStatusDot {halalStatus} />
     </span>

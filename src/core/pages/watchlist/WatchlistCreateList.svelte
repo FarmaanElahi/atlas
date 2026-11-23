@@ -1,27 +1,40 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { Button } from "@ui-sdk/svelte/button";
+  import {
+    Dialog,
+    DialogBackdrop,
+    DialogClose,
+    DialogContent,
+    DialogTitle,
+  } from "@ui-sdk/svelte/dialog";
+  import { Field, FieldLabel, FieldError } from "@ui-sdk/svelte/field";
+  import { Input } from "@ui-sdk/svelte/input";
 
   interface Props {
     onSave: (title: string) => Promise<void>;
     onClose: () => void;
     initialTitle?: string;
     heading?: string;
+    finalFocus?: "none" | string;
   }
 
-  let { onSave, onClose, initialTitle = "", heading = "Add new list" }: Props = $props();
+  let {
+    onSave,
+    onClose,
+    initialTitle = "",
+    heading = "Add new list",
+    finalFocus = "none",
+  }: Props = $props();
 
-  let dialog = $state<HTMLDialogElement>();
-  let input = $state<HTMLInputElement>();
-  let title = $state("");
+  const NAME_ID = "atlas-create-list-name";
+
+  // The dialog mounts fresh each time, so the first prop value is the initial
+  // title. Later changes come from the input, not the prop.
+  // svelte-ignore state_referenced_locally
+  let title = $state(initialTitle);
+  let open = $state(true);
   let saving = $state(false);
   let error = $state("");
-
-  onMount(() => {
-    title = initialTitle;
-    dialog?.showModal();
-    input?.focus();
-    input?.select();
-  });
 
   async function submit(event: SubmitEvent): Promise<void> {
     event.preventDefault();
@@ -32,8 +45,7 @@
     error = "";
     try {
       await onSave(value);
-      dialog?.close();
-      onClose();
+      open = false;
     } catch (reason) {
       error = reason instanceof Error ? reason.message : "Could not save the watchlist.";
     } finally {
@@ -43,61 +55,59 @@
 
   function close(): void {
     if (saving) return;
-    dialog?.close();
-    onClose();
+    open = false;
+  }
+
+  function onOpenChange(next: boolean, details: { cancel: () => void }): void {
+    if (next) return;
+    if (saving) details.cancel();
+  }
+
+  // Close first, so ui-sdk can run its exit; the page restores focus after.
+  function onOpenChangeComplete(next: boolean): void {
+    if (!next) onClose();
   }
 </script>
 
-<dialog
-  class="atlas-watchlist__dialog is-compact"
-  aria-label={heading}
-  bind:this={dialog}
-  oncancel={(event) => {
-    event.preventDefault();
-    close();
-  }}
->
-  <form class="atlas-watchlist__form" onsubmit={(event) => void submit(event)}>
-    <div class="atlas-watchlist__panel-header">
-      <span>{heading}</span>
-      <button
-        class="atlas-watchlist__panel-close"
-        type="button"
-        aria-label={`Close ${heading.toLowerCase()}`}
-        disabled={saving}
-        onclick={close}
-      >
-        ×
-      </button>
-    </div>
+<Dialog bind:open modal="trap-focus" {onOpenChange} {onOpenChangeComplete}>
+  <DialogBackdrop />
+  <DialogContent aria-label={heading} initialFocus={`#${NAME_ID}`} {finalFocus}>
+    <form class="atlas-dialog-form" onsubmit={(event) => void submit(event)}>
+      <div class="atlas-dialog-title-row">
+        <DialogTitle>{heading}</DialogTitle>
+        <DialogClose aria-label={`Close ${heading.toLowerCase()}`} disabled={saving}>
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path
+              d="m4 4 8 8M12 4l-8 8"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.4"
+              stroke-linecap="round"
+            ></path>
+          </svg>
+        </DialogClose>
+      </div>
 
-    <div class="atlas-watchlist__form-body">
-      <label class="atlas-watchlist__field">
-        <span>Name</span>
-        <input
-          class="atlas-watchlist__field-input"
+      <Field>
+        <FieldLabel>Name</FieldLabel>
+        <Input
+          id={NAME_ID}
           type="text"
-          bind:this={input}
           bind:value={title}
           placeholder="Watchlist name"
-          maxlength="80"
+          maxlength={80}
           disabled={saving}
         />
-      </label>
-      {#if error}<p class="atlas-watchlist__panel-error">{error}</p>{/if}
-    </div>
+      </Field>
 
-    <div class="atlas-watchlist__form-actions">
-      <button class="atlas-watchlist__button" type="button" disabled={saving} onclick={close}>
-        Cancel
-      </button>
-      <button
-        class="atlas-watchlist__button is-primary"
-        type="submit"
-        disabled={!title.trim() || saving}
-      >
-        {saving ? "Saving…" : "Save"}
-      </button>
-    </div>
-  </form>
-</dialog>
+      {#if error}<FieldError match>{error}</FieldError>{/if}
+
+      <div class="atlas-dialog-actions">
+        <Button disabled={saving} onclick={close}>Cancel</Button>
+        <Button data-variant="solid" type="submit" disabled={!title.trim() || saving}>
+          {saving ? "Saving…" : "Save"}
+        </Button>
+      </div>
+    </form>
+  </DialogContent>
+</Dialog>

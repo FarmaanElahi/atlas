@@ -1,7 +1,11 @@
 <script lang="ts">
+  import { getContext } from "svelte";
+  import { Avatar, AvatarFallback } from "@ui-sdk/svelte/avatar";
+  import { MenuContextTrigger } from "@ui-sdk/svelte/menu";
   import SymbolColorRibbon from "@atlas/core/components/color-ribbon/SymbolColorRibbon.svelte";
   import type { IpoColumnKey } from "@atlas/core/lib/ipo/columns";
   import type { IpoRow as IpoRowData } from "@atlas/core/lib/ipo/types";
+  import { SYMBOL_MENU, type SymbolMenu } from "../watchlist/symbol-menu";
 
   interface Props {
     row: IpoRowData;
@@ -9,14 +13,16 @@
     selected: boolean;
     onSelect: (row: IpoRowData) => void;
     onNavigate: (event: KeyboardEvent) => void;
-    onContextMenu: (event: MouseEvent, symbol: string) => void;
   }
 
-  let { row, columns, selected, onSelect, onNavigate, onContextMenu }: Props = $props();
+  let { row, columns, selected, onSelect, onNavigate }: Props = $props();
+
+  const symbolMenu = getContext<SymbolMenu>(SYMBOL_MENU);
 
   let node = $state<HTMLButtonElement>();
   let hostSymbol = $state<string | null>(null);
   let fallbackSymbol = $derived(`${row.exchange}:${row.tradingSymbol}`);
+  let contextSymbol = $derived(hostSymbol ?? fallbackSymbol);
 
   $effect(() => {
     const platform = { exchange: row.exchange, tradingSymbol: row.tradingSymbol };
@@ -108,70 +114,73 @@
   }
 </script>
 
-<div class="atlas-watchlist__row-wrap atlas-ipo__row-wrap" class:is-selected={selected}>
-  {#if hostSymbol}
-    <SymbolColorRibbon symbol={hostSymbol} />
-  {:else}
-    <span class="atlas-ipo__ribbon-placeholder" aria-hidden="true"></span>
-  {/if}
-  <button
-    class="atlas-watchlist__row atlas-ipo__row"
-    class:is-selected={selected}
-    type="button"
-    data-row-key={row.key}
-    aria-current={selected ? "true" : undefined}
-    bind:this={node}
-    title={`${row.company} · ${row.exchange} · Offer ${row.offerPrice === null ? "—" : `₹${row.offerPrice.toFixed(2)}`}`}
-    onclick={() => onSelect(row)}
-    onkeydown={onNavigate}
-    oncontextmenu={(event) => onContextMenu(event, hostSymbol ?? fallbackSymbol)}
-  >
-    <span class="atlas-watchlist__symbol-cell">
-      <span class="atlas-watchlist__monogram" aria-hidden="true">{initial(row.tradingSymbol)}</span>
-      <span class="atlas-watchlist__name">{row.tradingSymbol}</span>
-    </span>
-    {#if columns.includes("listed")}
-      <span class="atlas-ipo__listed" title={`Listed ${row.listedAt}`}>{age}</span>
+<MenuContextTrigger controller={symbolMenu} payload={{ symbol: contextSymbol }}>
+  <div class="atlas-watchlist__row-wrap atlas-ipo__row-wrap" class:is-selected={selected}>
+    {#if hostSymbol}
+      <SymbolColorRibbon symbol={hostSymbol} />
+    {:else}
+      <span class="atlas-ipo__ribbon-placeholder" aria-hidden="true"></span>
     {/if}
-    {#if columns.includes("last")}
-      <span class="atlas-watchlist__quote">{last}</span>
-    {/if}
-    {#if columns.includes("change")}
-      <span
-        class="atlas-watchlist__quote"
-        class:is-positive={tone === "is-positive"}
-        class:is-negative={tone === "is-negative"}
-        title="Change today"
-      >
-        {change}
+    <button
+      class="atlas-watchlist__row atlas-ipo__row"
+      class:is-selected={selected}
+      type="button"
+      data-row-key={row.key}
+      aria-current={selected ? "true" : undefined}
+      bind:this={node}
+      title={`${row.company} · ${row.exchange} · Offer ${row.offerPrice === null ? "—" : `₹${row.offerPrice.toFixed(2)}`}`}
+      onclick={() => onSelect(row)}
+      onkeydown={onNavigate}
+    >
+      <span class="atlas-watchlist__symbol-cell">
+        <Avatar class="atlas-watchlist__avatar">
+          <AvatarFallback aria-hidden="true">{initial(row.tradingSymbol)}</AvatarFallback>
+        </Avatar>
+        <span class="atlas-watchlist__name">{row.tradingSymbol}</span>
       </span>
-    {/if}
-    {#if columns.includes("sinceListing")}
-      <span
-        class="atlas-watchlist__quote"
-        class:is-positive={sinceListingTone === "is-positive"}
-        class:is-negative={sinceListingTone === "is-negative"}
-        title={row.listingPrice === null
-          ? "Change since first bar"
-          : `Change since first bar · Listed at ₹${row.listingPrice.toFixed(2)}`}
-      >
-        {sinceListing}
-      </span>
-    {/if}
-    {#if columns.includes("sinceIpo")}
-      <span
-        class="atlas-watchlist__quote"
-        class:is-positive={sinceIpoTone === "is-positive"}
-        class:is-negative={sinceIpoTone === "is-negative"}
-        title="Change since IPO offer price"
-      >
-        {sinceIpo}
-      </span>
-    {/if}
-    {#if columns.includes("issue")}
-      <span class="atlas-watchlist__quote atlas-ipo__issue" title="Issue size (₹ crore)"
-        >{issue}</span
-      >
-    {/if}
-  </button>
-</div>
+      {#if columns.includes("listed")}
+        <span class="atlas-ipo__listed" title={`Listed ${row.listedAt}`}>{age}</span>
+      {/if}
+      {#if columns.includes("last")}
+        <span class="atlas-watchlist__quote">{last}</span>
+      {/if}
+      {#if columns.includes("change")}
+        <span
+          class="atlas-watchlist__quote"
+          class:is-positive={tone === "is-positive"}
+          class:is-negative={tone === "is-negative"}
+          title="Change today"
+        >
+          {change}
+        </span>
+      {/if}
+      {#if columns.includes("sinceListing")}
+        <span
+          class="atlas-watchlist__quote"
+          class:is-positive={sinceListingTone === "is-positive"}
+          class:is-negative={sinceListingTone === "is-negative"}
+          title={row.listingPrice === null
+            ? "Change since first bar"
+            : `Change since first bar · Listed at ₹${row.listingPrice.toFixed(2)}`}
+        >
+          {sinceListing}
+        </span>
+      {/if}
+      {#if columns.includes("sinceIpo")}
+        <span
+          class="atlas-watchlist__quote"
+          class:is-positive={sinceIpoTone === "is-positive"}
+          class:is-negative={sinceIpoTone === "is-negative"}
+          title="Change since IPO offer price"
+        >
+          {sinceIpo}
+        </span>
+      {/if}
+      {#if columns.includes("issue")}
+        <span class="atlas-watchlist__quote atlas-ipo__issue" title="Issue size (₹ crore)"
+          >{issue}</span
+        >
+      {/if}
+    </button>
+  </div>
+</MenuContextTrigger>

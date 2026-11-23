@@ -1,5 +1,15 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { Button } from "@ui-sdk/svelte/button";
+  import {
+    Dialog,
+    DialogBackdrop,
+    DialogClose,
+    DialogContent,
+    DialogTitle,
+  } from "@ui-sdk/svelte/dialog";
+  import { Field, FieldLabel, FieldError } from "@ui-sdk/svelte/field";
+  import { Input } from "@ui-sdk/svelte/input";
+  import { Select, SelectContent, SelectTrigger, SelectValue } from "@ui-sdk/svelte/select";
   import { BROKERS, type BrokerId } from "@atlas/core/lib/journal/brokers";
 
   interface Props {
@@ -9,6 +19,9 @@
 
   let { onClose, onSaved }: Props = $props();
 
+  const CLIENT_ID = "atlas-journal-account-client";
+
+  let open = $state(true);
   let broker = $state<BrokerId>("zerodha");
   let label = $state("");
   let accountId = $state("");
@@ -16,14 +29,7 @@
   let error = $state<string | null>(null);
 
   const api = () => window.atlasJournal;
-
-  onMount(() => {
-    const onKeydown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKeydown);
-    return () => window.removeEventListener("keydown", onKeydown);
-  });
+  const brokerItems = BROKERS.map((item) => ({ value: item.id, label: item.name }));
 
   async function submit(event: SubmitEvent): Promise<void> {
     event.preventDefault();
@@ -47,66 +53,71 @@
       busy = false;
     }
   }
+
+  function close(): void {
+    if (!busy) open = false;
+  }
 </script>
 
-<div
-  class="atlas-journal__overlay"
-  role="presentation"
-  onclick={(event) => {
-    if (event.target === event.currentTarget) onClose();
+<Dialog
+  bind:open
+  modal
+  onOpenChange={(next, details) => {
+    if (!next && busy) details.cancel();
+  }}
+  onOpenChangeComplete={(next) => {
+    if (!next) onClose();
   }}
 >
-  <div
-    class="atlas-journal__dialog"
-    role="dialog"
-    aria-modal="true"
-    aria-label="New broker account"
-  >
-    <header class="atlas-journal__dialog-head">
-      <h2 class="atlas-journal__dialog-title">New broker account</h2>
-      <button
-        class="atlas-journal__dialog-close"
-        type="button"
-        aria-label="Close"
-        onclick={onClose}
-      >
-        ×
-      </button>
-    </header>
+  <DialogBackdrop />
+  <DialogContent aria-label="New broker account" initialFocus={`#${CLIENT_ID}`}>
+    <form class="atlas-dialog-form" onsubmit={(event) => void submit(event)}>
+      <div class="atlas-dialog-title-row">
+        <DialogTitle>New broker account</DialogTitle>
+        <DialogClose aria-label="Close" disabled={busy}>
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <path
+              d="m4 4 8 8M12 4l-8 8"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.4"
+              stroke-linecap="round"
+            ></path>
+          </svg>
+        </DialogClose>
+      </div>
 
-    <form class="atlas-journal__dialog-body" onsubmit={(event) => void submit(event)}>
       <p class="atlas-journal__dialog-note">
         Accounts belong to this journal. The same account is used for execution imports and capital
         entries.
       </p>
 
-      <label class="atlas-journal__field">
-        <span class="atlas-journal__field-label">Broker</span>
-        <select
-          class="atlas-journal__input"
+      <Field>
+        <FieldLabel>Broker</FieldLabel>
+        <Select
+          items={brokerItems}
           value={broker}
-          onchange={(event) => {
-            broker = event.currentTarget.value as BrokerId;
-          }}
+          onValueChange={(value) => (broker = value as BrokerId)}
         >
-          {#each BROKERS as item (item.id)}
-            <option value={item.id}>{item.name}</option>
-          {/each}
-        </select>
-      </label>
+          <SelectTrigger>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent />
+        </Select>
+      </Field>
 
-      <label class="atlas-journal__field">
-        <span class="atlas-journal__field-label">Label (optional)</span>
-        <input class="atlas-journal__input" type="text" bind:value={label} />
+      <Field>
+        <FieldLabel>Label (optional)</FieldLabel>
+        <Input type="text" bind:value={label} />
         <span class="atlas-journal__field-hint">
           Shown in the ledger, account picker, and executions. Defaults to the client id.
         </span>
-      </label>
+      </Field>
 
-      <label class="atlas-journal__field">
-        <span class="atlas-journal__field-label">Broker client id</span>
-        <input
-          class="atlas-journal__input"
+      <Field>
+        <FieldLabel>Broker client id</FieldLabel>
+        <Input
+          id={CLIENT_ID}
           type="text"
           placeholder="e.g. AB1234"
           spellcheck="false"
@@ -118,18 +129,18 @@
           Use this exact client id for every execution upload. A different id creates a different
           account.
         </span>
-      </label>
+      </Field>
 
       {#if error}
-        <p class="atlas-journal__dialog-error" role="alert">{error}</p>
+        <FieldError match>{error}</FieldError>
       {/if}
 
-      <div class="atlas-journal__dialog-actions">
-        <button class="atlas-journal__link" type="button" onclick={onClose}>Cancel</button>
-        <button class="atlas-journal__primary" type="submit" disabled={busy}>
+      <div class="atlas-dialog-actions">
+        <Button disabled={busy} onclick={close}>Cancel</Button>
+        <Button data-variant="solid" type="submit" disabled={busy}>
           {busy ? "Adding…" : "Add account"}
-        </button>
+        </Button>
       </div>
     </form>
-  </div>
-</div>
+  </DialogContent>
+</Dialog>

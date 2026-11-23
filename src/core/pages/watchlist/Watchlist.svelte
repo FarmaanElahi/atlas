@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, tick } from "svelte";
+  import { onMount, setContext, tick } from "svelte";
   import { SvelteMap, SvelteSet } from "svelte/reactivity";
   import {
     DEFAULT_WATCHLIST_SETTINGS,
@@ -7,6 +7,7 @@
     type ColorName,
     type WatchList,
     type WatchlistColumnKey,
+    type WatchlistColumnVisibility,
     type WatchlistColumnWidths,
     type WatchlistSettings,
   } from "@atlas/core/lib/watchlist/watchlist";
@@ -19,14 +20,28 @@
   import type { SymbolInfo } from "@atlas/types/chart";
   import WatchlistAddSection from "./WatchlistAddSection.svelte";
   import WatchlistAddSymbol from "./WatchlistAddSymbol.svelte";
-  import WatchlistContextMenu from "./WatchlistContextMenu.svelte";
   import WatchlistConfirm from "./WatchlistConfirm.svelte";
   import WatchlistCreateCombo from "./WatchlistCreateCombo.svelte";
   import WatchlistCreateList from "./WatchlistCreateList.svelte";
   import WatchlistFavorites from "./WatchlistFavorites.svelte";
   import WatchlistHeader from "./WatchlistHeader.svelte";
   import WatchlistTable from "./WatchlistTable.svelte";
+  import { fitWatchlistColumns, sameWatchlistColumns } from "./layout";
   import { sortWatchlistSymbols } from "./sort";
+  import {
+    Menu,
+    MenuCheckboxItem,
+    MenuContent,
+    MenuGroup,
+    MenuGroupLabel,
+    MenuItem,
+    MenuItemIndicator,
+    MenuSeparator,
+    createMenuController,
+  } from "@ui-sdk/svelte/menu";
+  import { COLOR_HEX } from "@atlas/core/components/color-ribbon/colors";
+  import { COLOR_NAMES } from "@atlas/core/lib/watchlist/watchlist";
+  import { SYMBOL_MENU, type SymbolMenuPayload } from "./symbol-menu";
   import type {
     WatchlistRow,
     WatchlistSortKey,
@@ -41,7 +56,6 @@
   let symbols = $state<string[]>([]);
   let loading = $state(true);
   let error = $state("");
-  let menuOpen = $state(false);
   let overflowOpen = $state(false);
   let createListOpen = $state(false);
   let createComboOpen = $state(false);
@@ -60,8 +74,41 @@
   let selectedRowSymbol: string | null = null;
   let favorites = $state<string[]>([]);
   let settings = $state<WatchlistSettings>(DEFAULT_WATCHLIST_SETTINGS);
+  // Drop a selected column only when the row cannot hold it at its readable
+  // minimum. Toggles therefore win whenever the widget bar has room.
+  let tableColumns = $state<WatchlistColumnVisibility>({
+    ...DEFAULT_WATCHLIST_SETTINGS.columns,
+  });
+  let lastWidth = Number.POSITIVE_INFINITY;
+
+  // Called from the resize observer, which fires on every pixel of a widget bar
+  // drag. Only write state when the fitted set changes; otherwise the whole
+  // table would re-render while resizing.
+  function fitColumns(columns: WatchlistColumnVisibility = settings.columns): void {
+    const next = fitWatchlistColumns(columns, lastWidth);
+    if (!sameWatchlistColumns(tableColumns, next)) tableColumns = next;
+  }
+
+  // Measure only at deliberate moments. A ResizeObserver here fired on every
+  // pixel of a widget-bar drag and made the whole page repaint while resizing.
+  function measureColumns(): void {
+    lastWidth = root.getBoundingClientRect().width || Number.POSITIVE_INFINITY;
+    fitColumns();
+  }
+
+  $effect(() => {
+    // Re-fit when the saved column choice changes.
+    fitColumns(settings.columns);
+  });
   let addOpen = $state(false);
-  let contextMenu = $state<{ symbol: string; x: number; y: number } | null>(null);
+  let contextSymbol = $state<string | null>(null);
+  let contextColor = $state<ColorName | null>(null);
+
+  const symbolMenu = createMenuController<SymbolMenuPayload>();
+  setContext(SYMBOL_MENU, symbolMenu);
+
+  let contextLists = $derived(Object.values(lists).filter((list) => list.kind === "host"));
+  let contextTitle = $derived(contextSymbol?.split(":").at(-1)?.trim() || contextSymbol || "");
   let sort = $state<WatchlistSortState | null>(null);
   let sortSnapshot = $state<string[] | null>(null);
   let sortedListId: string | null = null;
@@ -430,6 +477,7 @@
   }
 
   function toggleColumn(column: WatchlistColumnKey): void {
+    lastWidth = root.getBoundingClientRect().width || Number.POSITIVE_INFINITY;
     const columns = { ...settings.columns, [column]: !settings.columns[column] };
     settings = { ...settings, columns };
 
@@ -531,8 +579,8 @@
 
   function toggleOverflow(): void {
     const opening = !overflowOpen;
+    if (opening) measureColumns();
     overflowOpen = opening;
-    if (opening) menuOpen = false;
   }
 
   function closeOverflow(restoreFocus = false): void {
@@ -542,10 +590,18 @@
     }
   }
 
+  // The list dialog opens from the overflow menu, whose item unmounts. Restore
+  // focus to the trigger after the dialog has closed and unmounted.
+  async function closeListDialog(): Promise<void> {
+    createListOpen = false;
+    renameListOpen = false;
+    await tick();
+    root.querySelector<HTMLButtonElement>(".atlas-watchlist__overflow-button")?.focus();
+  }
+
   function openCreateList(symbol?: string): void {
     createListSymbol = symbol ?? null;
     overflowOpen = false;
-    menuOpen = false;
     addOpen = false;
     createComboOpen = false;
     createListOpen = true;
@@ -553,7 +609,6 @@
 
   function openCreateCombo(): void {
     overflowOpen = false;
-    menuOpen = false;
     addOpen = false;
     createListOpen = false;
     createComboOpen = true;
@@ -811,21 +866,8 @@
     }
   }
 
-  function openContextMenu(event: MouseEvent, symbol: string): void {
-    event.preventDefault();
-    event.stopPropagation();
-    if (!canDeleteSymbols) return;
-
-    contextMenu = {
-      symbol,
-      x: event.clientX,
-      y: event.clientY,
-    };
-  }
-
-  function addSectionFromContext(): void {
-    if (!contextMenu) return;
-    sectionAfterSymbol = contextMenu.symbol;
+  function addSectionFromContext(symbol: string): void {
+    sectionAfterSymbol = symbol;
     addSectionOpen = true;
   }
 
@@ -855,26 +897,66 @@
     sectionAfterSymbol = null;
   }
 
-  function addContextSymbolToList(listId: string): Promise<void> {
-    if (!contextMenu) return Promise.resolve();
-    return addSymbolToList(listId, contextMenu.symbol);
+  function onContextOpen(open: boolean): void {
+    if (!open) {
+      contextSymbol = null;
+      return;
+    }
+    contextSymbol = symbolMenu.getPayload()?.symbol ?? null;
+    contextColor = null;
   }
 
-  function removeContextSymbolFromList(listId: string): Promise<void> {
-    if (!contextMenu) return Promise.resolve();
-    return removeSymbolFromList(listId, contextMenu.symbol);
+  $effect(() => {
+    const symbol = contextSymbol;
+    if (!symbol) return;
+    let active = true;
+    void window.atlasWatchlist
+      ?.getSymbolColor(symbol)
+      .then((color) => {
+        if (active) contextColor = color;
+      })
+      .catch(() => {
+        if (active) contextColor = null;
+      });
+    return () => {
+      active = false;
+    };
+  });
+
+  async function setContextColor(color: ColorName | null): Promise<void> {
+    const watchlist = window.atlasWatchlist;
+    const symbol = contextSymbol;
+    if (!watchlist || !symbol) return;
+    try {
+      await watchlist.setSymbolColor(symbol, color);
+      if (color) await watchlist.setLastColor(color);
+      contextColor = color;
+    } catch (error) {
+      console.warn("[atlas:watchlist] Could not change symbol flag", error);
+    }
   }
 
-  function focusContextSymbol(): void {
-    if (contextMenu) void selectSymbol(contextMenu.symbol);
+  function onContextAction(value: string): void {
+    const symbol = contextSymbol;
+    if (!symbol) return;
+    if (value === "unflag") void setContextColor(null);
+    else if (value === "focus") void selectSymbol(symbol);
+    else if (value === "create-list") openCreateList(symbol);
+    else if (value === "add-section") addSectionFromContext(symbol);
+    else if (value === "add-symbol") openAddSymbol();
+    else if (value === "delete") void deleteSymbol(symbol);
   }
 
-  function createListFromContext(): void {
-    if (contextMenu) openCreateList(contextMenu.symbol);
-  }
-
-  function deleteContextSymbol(): void {
-    if (contextMenu) void deleteSymbol(contextMenu.symbol);
+  function onContextChecked(checked: boolean, details: { value: unknown }): void {
+    const symbol = contextSymbol;
+    if (!symbol) return;
+    const value = String(details.value);
+    if (value.startsWith("list:")) {
+      const listId = value.slice(5);
+      void (checked ? addSymbolToList(listId, symbol) : removeSymbolFromList(listId, symbol));
+    } else if (value.startsWith("color:")) {
+      void setContextColor(checked ? (value.slice(6) as ColorName) : null);
+    }
   }
 
   async function deleteSymbol(symbol: string): Promise<void> {
@@ -935,11 +1017,13 @@
     collapsedByList.delete(listId);
     await tick();
 
+    const wanted = symbol.trim().toLowerCase();
     const row = [...root.querySelectorAll<HTMLButtonElement>(".atlas-watchlist__row")].find(
-      (item) => item.dataset.symbol === symbol,
+      (item) => (item.dataset.symbol ?? "").trim().toLowerCase() === wanted,
     );
     row?.scrollIntoView({ block: "center" });
     row?.focus();
+    void selectSymbol(symbol);
   }
 
   async function loadFavorites(): Promise<void> {
@@ -969,33 +1053,14 @@
     }
   }
 
-  function toggleMenu(): void {
-    if (!Object.keys(lists).length) return;
-    const opening = !menuOpen;
-    menuOpen = opening;
-    if (opening) {
-      overflowOpen = false;
-      void loadPage();
-    }
-  }
-
-  function closeMenu(restoreFocus = false): void {
-    menuOpen = false;
-    if (restoreFocus) {
-      root.querySelector<HTMLButtonElement>(".atlas-watchlist__switcher-button")?.focus();
-    }
-  }
-
   async function switchList(id: string): Promise<void> {
     const watchlist = api();
     if (!watchlist) return;
 
     if (id === activeId) {
-      menuOpen = false;
       return;
     }
 
-    menuOpen = false;
     overflowOpen = false;
 
     try {
@@ -1026,6 +1091,8 @@
   }
 
   onMount(() => {
+    measureColumns();
+
     const document = root.ownerDocument;
     let topDocument: Document | null = null;
     try {
@@ -1033,13 +1100,13 @@
     } catch {
       // A cross-origin host page cannot be observed; keep the page listener.
     }
-    const switcher = root.querySelector<HTMLElement>(".atlas-watchlist__switcher");
 
     const overflow = root.querySelector<HTMLElement>(".atlas-watchlist__overflow");
 
     const onPointerDown = (event: PointerEvent): void => {
-      const target = event.target as Node | null;
-      if (menuOpen && !switcher?.contains(target)) closeMenu();
+      const target = event.target;
+      // Synthetic events can carry a non-Node target; contains() throws on those.
+      if (!(target instanceof Node)) return;
       if (overflowOpen && !overflow?.contains(target)) closeOverflow();
     };
 
@@ -1048,10 +1115,8 @@
         if (event.defaultPrevented || event.repeat || !canDeleteSymbols || !selectedRowSymbol)
           return;
         if (
-          menuOpen ||
           overflowOpen ||
           addOpen ||
-          contextMenu ||
           createListOpen ||
           createComboOpen ||
           renameListOpen ||
@@ -1084,8 +1149,7 @@
       }
 
       if (event.key !== "Escape") return;
-      if (menuOpen) closeMenu(true);
-      else if (overflowOpen) closeOverflow(true);
+      if (overflowOpen) closeOverflow(true);
     };
 
     // The chart's canvas lives in the top document on tv.dhan.co. Listening
@@ -1230,15 +1294,14 @@
     {lists}
     {activeId}
     {favorites}
-    {menuOpen}
     {overflowOpen}
     columns={settings.columns}
     disabled={Object.keys(lists).length === 0}
     {addSymbolDisabled}
-    onToggle={toggleMenu}
     onToggleOverflow={toggleOverflow}
     onToggleColumn={toggleColumn}
     onSelect={switchList}
+    onRefreshLists={() => void loadPage()}
     onToggleFavorite={toggleFavorite}
     onAddSymbol={openAddSymbol}
     onAddList={() => openCreateList()}
@@ -1248,11 +1311,14 @@
     onDeleteList={openDeleteList}
     onEditCombo={openEditCombo}
     onDeleteCombo={openDeleteList}
-    onClose={closeMenu}
   />
 
   {#if createListOpen}
-    <WatchlistCreateList onSave={createList} onClose={() => (createListOpen = false)} />
+    <WatchlistCreateList
+      onSave={createList}
+      onClose={() => void closeListDialog()}
+      finalFocus=".atlas-watchlist__overflow-button"
+    />
   {/if}
 
   {#if createComboOpen}
@@ -1264,7 +1330,8 @@
       initialTitle={activeSummary.title}
       heading="Rename list"
       onSave={renameActiveList}
-      onClose={() => (renameListOpen = false)}
+      onClose={() => void closeListDialog()}
+      finalFocus=".atlas-watchlist__overflow-button"
     />
   {/if}
 
@@ -1310,23 +1377,80 @@
     />
   {/if}
 
-  {#if contextMenu}
-    <WatchlistContextMenu
-      symbol={contextMenu.symbol}
-      x={contextMenu.x}
-      y={contextMenu.y}
-      {lists}
-      {activeId}
-      onAddToList={addContextSymbolToList}
-      onRemoveFromList={removeContextSymbolFromList}
-      onFocus={focusContextSymbol}
-      onAddSymbol={openAddSymbol}
-      onCreateList={createListFromContext}
-      onAddSection={addSectionFromContext}
-      onDelete={deleteContextSymbol}
-      onClose={() => (contextMenu = null)}
-    />
-  {/if}
+  <Menu
+    controller={symbolMenu}
+    onOpenChange={onContextOpen}
+    onAction={onContextAction}
+    onCheckedChange={onContextChecked}
+  >
+    <MenuContent side="bottom" align="start" sideOffset={2}>
+      <MenuGroup>
+        <MenuGroupLabel>Flag {contextTitle}</MenuGroupLabel>
+        {#each COLOR_NAMES as color (color)}
+          <MenuCheckboxItem value={`color:${color}`} checked={contextColor === color}>
+            <MenuItemIndicator keepMounted>
+              <svg viewBox="0 0 12 12" aria-hidden="true">
+                <path
+                  d="M2.5 6.5 5 9l4.5-6"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                ></path>
+              </svg>
+            </MenuItemIndicator>
+            <span
+              class="atlas-symbol-color-ribbon__swatch"
+              style:background={COLOR_HEX[color]}
+              aria-hidden="true"
+            ></span>
+            {color}
+          </MenuCheckboxItem>
+        {/each}
+        <MenuItem value="unflag" disabled={!contextColor} destructive>Clear flag</MenuItem>
+      </MenuGroup>
+
+      {#if contextLists.length}
+        <MenuSeparator />
+        <MenuGroup>
+          <MenuGroupLabel>Add {contextTitle} to watchlist</MenuGroupLabel>
+          {#each contextLists as list (list.id)}
+            <MenuCheckboxItem
+              value={`list:${list.id}`}
+              checked={list.symbols?.includes(contextSymbol ?? "") ?? false}
+            >
+              <MenuItemIndicator keepMounted>
+                <svg viewBox="0 0 12 12" aria-hidden="true">
+                  <path
+                    d="M2.5 6.5 5 9l4.5-6"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  ></path>
+                </svg>
+              </MenuItemIndicator>
+              {list.title}
+            </MenuCheckboxItem>
+          {/each}
+        </MenuGroup>
+      {/if}
+
+      <MenuSeparator />
+      <MenuItem value="focus">Focus</MenuItem>
+      <MenuItem value="create-list">Create new list…</MenuItem>
+
+      {#if canDeleteSymbols}
+        <MenuSeparator />
+        <MenuItem value="add-section">Add a section</MenuItem>
+        <MenuItem value="add-symbol">Add symbol</MenuItem>
+        <MenuSeparator />
+        <MenuItem value="delete" destructive>Delete {contextTitle}</MenuItem>
+      {/if}
+    </MenuContent>
+  </Menu>
 
   <WatchlistFavorites {lists} {favorites} {activeId} onSelect={switchList} />
 
@@ -1339,12 +1463,11 @@
       colors={symbolColors}
       {halalStatuses}
       {earningsDates}
-      columns={settings.columns}
+      columns={tableColumns}
       columnWidths={settings.columnWidths}
       {canDeleteSymbols}
       onDeleteSymbol={deleteSymbol}
       onSelectSymbol={selectSymbol}
-      onContextMenu={openContextMenu}
       onColumnWidthsChange={resizeColumns}
       {sort}
       {canSort}

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { Accordion } from "@ui-sdk/svelte/accordion";
+  import { Button } from "@ui-sdk/svelte/button";
   import ColorRibbon from "@atlas/core/components/color-ribbon/ColorRibbon.svelte";
   import { navigateTableRows } from "@atlas/core/components/table/navigate-rows";
   import type { HalalStockResult } from "@atlas/core/lib/halal/types";
@@ -9,6 +11,14 @@
     type WatchlistColumnVisibility,
     type WatchlistColumnWidths,
   } from "@atlas/core/lib/watchlist/watchlist";
+  import { WATCHLIST_COLUMN_MIN_WIDTHS } from "./layout";
+  import {
+    ScrollArea,
+    ScrollAreaContent,
+    ScrollAreaScrollbar,
+    ScrollAreaThumb,
+    ScrollAreaViewport,
+  } from "@ui-sdk/svelte/scroll-area";
   import WatchlistRowView from "./WatchlistRow.svelte";
   import WatchlistSection from "./WatchlistSection.svelte";
   import type {
@@ -35,7 +45,6 @@
     canDeleteSymbols: boolean;
     onDeleteSymbol: (symbol: string) => void;
     onSelectSymbol: (symbol: string) => void;
-    onContextMenu: (event: MouseEvent, symbol: string) => void;
     onColumnWidthsChange: (widths: WatchlistColumnWidths) => void;
     onSort: (key: WatchlistSortKey) => void;
     onRestoreSort: () => void;
@@ -61,7 +70,6 @@
     canDeleteSymbols,
     onDeleteSymbol,
     onSelectSymbol,
-    onContextMenu,
     onColumnWidthsChange,
     onSort,
     onRestoreSort,
@@ -94,13 +102,7 @@
     changePercent: "--atlas-watchlist-change-percent",
     turnover: "--atlas-watchlist-turnover",
   };
-  const minWidths: WatchlistColumnWidths = {
-    symbol: 80,
-    last: 44,
-    change: 44,
-    changePercent: 44,
-    turnover: 44,
-  };
+  const minWidths = WATCHLIST_COLUMN_MIN_WIDTHS;
 
   let widths = $state<WatchlistColumnWidths>({
     ...DEFAULT_WATCHLIST_SETTINGS.columnWidths,
@@ -108,17 +110,60 @@
   let dragging = $state(false);
   let hoveredBoundary = $state<string | null>(null);
   let visibleColumns = $derived(dataColumns.filter((column) => columns[column.key]));
+
+  type SectionRow = Extract<WatchlistRow, { kind: "section" }>;
+  type SymbolRow = Extract<WatchlistRow, { kind: "symbol" }>;
+
+  // Rows arrive flat: a section header, then its symbols. The Accordion owns
+  // one item per section, so a header and its rows open and close together.
+  let groups = $derived.by(() => {
+    const result: { section: SectionRow | null; symbols: SymbolRow[] }[] = [
+      { section: null, symbols: [] },
+    ];
+    for (const row of rows) {
+      if (row.kind === "section") {
+        result.push({ section: row, symbols: [] });
+      } else {
+        result.at(-1)?.symbols.push(row);
+      }
+    }
+    return result;
+  });
+
+  let openSections = $derived(
+    groups.flatMap((group) =>
+      group.section && !group.section.collapsed ? [group.section.key] : [],
+    ),
+  );
+
+  function onSectionsOpenChange(next: string[]): void {
+    for (const group of groups) {
+      const section = group.section;
+      if (!section) continue;
+      const shouldOpen = next.includes(section.key);
+      if (shouldOpen === section.collapsed) onToggleSection(section.key);
+    }
+  }
+
   let gridTemplate = $derived.by(() => {
-    const tracks = ["minmax(0, var(--atlas-watchlist-symbol))"];
+    // Keep the same floors the resizer uses. Without them the fr tracks can
+    // shrink past a readable price and the text truncates to "22...".
+    const tracks = [`minmax(${minWidths.symbol}px, var(--atlas-watchlist-symbol))`];
     for (const column of visibleColumns) {
-      tracks.push(`minmax(0, var(${widthVariables[column.key]}))`);
+      tracks.push(`minmax(${minWidths[column.key]}px, var(${widthVariables[column.key]}))`);
     }
     return tracks.join(" ");
   });
 
   $effect(() => {
     if (dragging) return;
-    widths = { ...columnWidths };
+    widths = {
+      symbol: Math.max(columnWidths.symbol, minWidths.symbol),
+      last: Math.max(columnWidths.last, minWidths.last),
+      change: Math.max(columnWidths.change, minWidths.change),
+      changePercent: Math.max(columnWidths.changePercent, minWidths.changePercent),
+      turnover: Math.max(columnWidths.turnover, minWidths.turnover),
+    };
   });
 
   function ariaSort(key: WatchlistSortKey): "ascending" | "descending" | "none" {
@@ -157,20 +202,24 @@
       ".atlas-watchlist__columns [data-column]",
     )) {
       const key = cell.dataset.column as WidthKey;
-      measured[key] = cell.getBoundingClientRect().width;
+      const width = cell.getBoundingClientRect().width;
+      if (!(width > 0)) return;
+      measured[key] = width;
     }
 
     const startX = event.clientX;
     const boundaryWidth = measured[leftKey] + measured[rightKey];
+    if (!Number.isFinite(boundaryWidth) || boundaryWidth <= 0) return;
 
     dragging = true;
     hoveredBoundary = leftKey;
     widths = { ...measured };
 
     const onPointerMove = (move: PointerEvent) => {
+      const maxLeft = Math.max(minWidths[leftKey], boundaryWidth - minWidths[rightKey]);
       const left = Math.min(
         Math.max(measured[leftKey] + move.clientX - startX, minWidths[leftKey]),
-        boundaryWidth - minWidths[rightKey],
+        maxLeft,
       );
       widths = {
         ...measured,
@@ -369,52 +418,77 @@
       {/if}
     </div>
 
-    <div class="atlas-watchlist__rows" id="atlas-watchlist-rows">
-      {#if rows.length === 0}
-        <div class="atlas-watchlist__state is-empty">
-          <span>This watchlist is empty.</span>
-          {#if canAddSymbol}
-            <button class="atlas-watchlist__empty-action" type="button" onclick={onAddSymbol}>
-              <svg viewBox="0 0 16 16" aria-hidden="true">
-                <path
-                  d="M8 3v10M3 8h10"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.5"
-                  stroke-linecap="round"
-                ></path>
-              </svg>
-              <span>Add symbol</span>
-            </button>
-          {/if}
-        </div>
-      {:else}
-        {#each rows as row (rowKey(row))}
-          {#if row.kind === "section"}
-            <WatchlistSection
-              sectionKey={row.key}
-              title={row.title}
-              collapsed={row.collapsed}
-              onToggle={onToggleSection}
-              onDelete={onDeleteSection}
-            />
-          {:else if !row.hidden}
-            <WatchlistRowView
-              symbol={row.symbol}
-              {activeSymbol}
-              color={colors.get(row.symbol) ?? null}
-              halalStatus={halalStatuses[row.symbol] ?? null}
-              earningsDate={earningsDates[row.symbol] ?? null}
-              {columns}
-              canDelete={canDeleteSymbols}
-              onDelete={onDeleteSymbol}
-              onSelect={onSelectSymbol}
-              onNavigate={navigate}
-              onContextMenu={(event) => onContextMenu(event, row.symbol)}
-            />
-          {/if}
-        {/each}
+    {#snippet symbolRow(row: SymbolRow)}
+      {#if !row.hidden}
+        <WatchlistRowView
+          symbol={row.symbol}
+          {activeSymbol}
+          color={colors.get(row.symbol) ?? null}
+          halalStatus={halalStatuses[row.symbol] ?? null}
+          earningsDate={earningsDates[row.symbol] ?? null}
+          {columns}
+          canDelete={canDeleteSymbols}
+          onDelete={onDeleteSymbol}
+          onSelect={onSelectSymbol}
+          onNavigate={navigate}
+        />
       {/if}
-    </div>
+    {/snippet}
+
+    <ScrollArea class="atlas-watchlist__rows atlas-table-scroll" id="atlas-watchlist-rows">
+      <ScrollAreaViewport class="atlas-table-scroll__viewport">
+        <ScrollAreaContent class="atlas-table-scroll__content atlas-watchlist__content">
+          {#if rows.length === 0}
+            <div class="atlas-watchlist__state is-empty">
+              <span>This watchlist is empty.</span>
+              {#if canAddSymbol}
+                <Button class="atlas-watchlist__empty-action" onclick={onAddSymbol}>
+                  <svg viewBox="0 0 16 16" aria-hidden="true">
+                    <path
+                      d="M8 3v10M3 8h10"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                    ></path>
+                  </svg>
+                  <span>Add symbol</span>
+                </Button>
+              {/if}
+            </div>
+          {:else}
+            {#each groups[0]?.symbols ?? [] as row (rowKey(row))}
+              {@render symbolRow(row)}
+            {/each}
+
+            {#if groups.length > 1}
+              <Accordion
+                class="atlas-watchlist__accordion"
+                multiple
+                value={openSections}
+                onValueChange={onSectionsOpenChange}
+              >
+                {#each groups.slice(1) as group (group.section?.key)}
+                  {#if group.section}
+                    <WatchlistSection
+                      sectionKey={group.section.key}
+                      title={group.section.title}
+                      onDelete={onDeleteSection}
+                    >
+                      {#each group.symbols as row (rowKey(row))}
+                        {@render symbolRow(row)}
+                      {/each}
+                    </WatchlistSection>
+                  {/if}
+                {/each}
+              </Accordion>
+            {/if}
+          {/if}
+        </ScrollAreaContent>
+      </ScrollAreaViewport>
+      <ScrollAreaScrollbar orientation="vertical">
+        <ScrollAreaThumb />
+      </ScrollAreaScrollbar>
+    </ScrollArea>
   {/if}
 </div>

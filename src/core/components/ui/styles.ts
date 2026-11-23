@@ -1,9 +1,12 @@
 import uiCss from "./ui.css?inline";
+import { installDialogFocusTrap } from "./dialog-focus";
 
 const observers = new WeakMap<HTMLElement, MutationObserver>();
+const applied = new WeakMap<HTMLElement, Record<string, string>>();
 
 // Svelte component styles would target the top document, not the chart iframe.
 export function ensureStyles(document: Document) {
+  installDialogFocusTrap(document);
   if (document.querySelector("style[data-atlas-ui]")) return;
 
   const style = document.createElement("style");
@@ -35,6 +38,7 @@ function firstComputed(
 // The host exposes one --tv-* variable, so sample its rendered surfaces instead.
 export function applyTheme(root: HTMLElement) {
   const document = root.ownerDocument;
+  const previous = applied.get(root) ?? {};
 
   const sync = () => {
     const tokens = {
@@ -62,18 +66,25 @@ export function applyTheme(root: HTMLElement) {
     };
 
     for (const [name, value] of Object.entries(tokens)) {
-      if (value) root.style.setProperty(name, value);
-      else root.style.removeProperty(name);
+      // A transient empty sample during a host animation must not clear a
+      // good token; keep the last valid value instead.
+      if (!value || previous[name] === value) continue;
+      root.style.setProperty(name, value);
+      previous[name] = value;
     }
   };
 
+  applied.set(root, previous);
   sync();
   if (observers.has(root)) return;
 
   const observer = new MutationObserver(() => sync());
+  // Theme changes arrive as a class on the host shell. Watching inline style
+  // here resynced on every pixel of a widget-bar drag, which repainted the
+  // whole page and flashed the UI.
   const options: MutationObserverInit = {
     attributes: true,
-    attributeFilter: ["class", "style", "data-theme"],
+    attributeFilter: ["class", "data-theme"],
   };
 
   const targets = [

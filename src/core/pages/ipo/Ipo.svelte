@@ -1,16 +1,41 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, setContext } from "svelte";
+  import { Button } from "@ui-sdk/svelte/button";
+  import {
+    Menu,
+    MenuCheckboxItem,
+    MenuContent,
+    MenuGroup,
+    MenuGroupLabel,
+    MenuItem,
+    MenuItemIndicator,
+    MenuSeparator,
+    MenuTrigger,
+    createMenuController,
+  } from "@ui-sdk/svelte/menu";
+  import {
+    SegmentedControl,
+    SegmentedControlIndicator,
+    SegmentedControlItem,
+  } from "@ui-sdk/svelte/segmented-control";
+  import { Toast, ToastRegion, ToastTitle, toast } from "@ui-sdk/svelte/toast";
   import { IPO_COLUMNS, type IpoColumnKey } from "@atlas/core/lib/ipo/columns";
   import type { IpoRange } from "@atlas/core/lib/ipo/protocol";
   import { IPO_RANGES } from "@atlas/core/lib/ipo/protocol";
   import type { IpoRow as IpoRowData, IpoState } from "@atlas/core/lib/ipo/types";
   import type { PlatformSymbol } from "@atlas/core/lib/earnings/types";
-  import type { ListSummary } from "@atlas/core/lib/watchlist/watchlist";
+  import {
+    COLOR_NAMES,
+    type ColorName,
+    type ListSummary,
+  } from "@atlas/core/lib/watchlist/watchlist";
   import WatchlistAddSection from "../watchlist/WatchlistAddSection.svelte";
   import WatchlistAddSymbol from "../watchlist/WatchlistAddSymbol.svelte";
-  import WatchlistContextMenu from "../watchlist/WatchlistContextMenu.svelte";
   import WatchlistCreateList from "../watchlist/WatchlistCreateList.svelte";
+  import { COLOR_HEX } from "@atlas/core/components/color-ribbon/colors";
+  import { SYMBOL_MENU, type SymbolMenuPayload } from "../watchlist/symbol-menu";
   import IpoTable from "./IpoTable.svelte";
+  import { ipoLayoutForWidth, visibleIpoColumns, type IpoLayout } from "./layout";
   import { sortIpoRows, type IpoSortKey, type IpoSortState } from "./sort";
 
   const rangeLabels: Record<IpoRange, string> = {
@@ -23,6 +48,9 @@
     365: "1Y",
   };
 
+  let root: HTMLDivElement;
+  let layout = $state<IpoLayout>("full");
+
   let viewState = $state<IpoState>({
     status: "idle",
     range: 7,
@@ -32,28 +60,42 @@
     fetchedAt: null,
     error: null,
   });
-  let toast = $state<string | null>(null);
-  let toastTimer: ReturnType<typeof setTimeout> | undefined;
-  let header = $state<HTMLElement>();
-  let columnsOpen = $state(false);
   let sort = $state<IpoSortState | null>(null);
   let selectedKey = $state<string | null>(null);
   let lists = $state<Record<string, ListSummary>>({});
   let activeListId = $state<string | null>(null);
-  let contextMenu = $state<{ symbol: string; x: number; y: number } | null>(null);
+  let contextSymbol = $state<string | null>(null);
+  let contextColor = $state<ColorName | null>(null);
   let createListOpen = $state(false);
   let createListSymbol: string | null = null;
   let addSymbolOpen = $state(false);
   let addSectionOpen = $state(false);
   let sectionAfterSymbol: string | null = null;
 
+  const symbolMenu = createMenuController<SymbolMenuPayload>();
+  setContext(SYMBOL_MENU, symbolMenu);
+
   let refreshTitle = $derived(viewState.status === "loading" ? "Refreshing IPOs…" : "Refresh IPOs");
+  let contextLists = $derived(Object.values(lists).filter((list) => list.kind === "host"));
+  let contextTitle = $derived(contextSymbol?.split(":").at(-1)?.trim() || contextSymbol || "");
   let visibleColumns = $derived(
     IPO_COLUMNS.map((column) => column.key).filter((key) => !viewState.hiddenColumns.includes(key)),
   );
   let rows = $derived(sortIpoRows(viewState.rows, sort));
 
+  // The host widget bar is often ~400px wide. The table drops the
+  // lower-priority columns there; the Columns menu keeps the saved choice.
+  let tableColumns = $derived(visibleIpoColumns(layout, visibleColumns));
+
   onMount(() => {
+    const ViewResizeObserver = root.ownerDocument.defaultView?.ResizeObserver;
+    const observer = ViewResizeObserver
+      ? new ViewResizeObserver((entries) => {
+          layout = ipoLayoutForWidth(entries[0]?.contentRect.width ?? 0);
+        })
+      : null;
+    observer?.observe(root);
+
     const api = window.atlasIpo;
     if (!api) {
       viewState = { ...viewState, status: "error", error: "IPO API is not available." };
@@ -70,25 +112,9 @@
     });
     void refreshWatchlists();
 
-    const document = header?.ownerDocument;
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Node | null;
-      if (target && !header?.contains(target)) columnsOpen = false;
-    };
-    const onKeydown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && columnsOpen) {
-        columnsOpen = false;
-        header?.querySelector<HTMLButtonElement>(".atlas-ipo__columns-button")?.focus();
-      }
-    };
-    document?.addEventListener("pointerdown", onPointerDown);
-    document?.addEventListener("keydown", onKeydown);
-
     return () => {
       unsubscribe();
-      document?.removeEventListener("pointerdown", onPointerDown);
-      document?.removeEventListener("keydown", onKeydown);
-      if (toastTimer) clearTimeout(toastTimer);
+      observer?.disconnect();
     };
   });
 
@@ -107,25 +133,77 @@
     }
   }
 
-  async function openContextMenu(event: MouseEvent, symbol: string): Promise<void> {
-    event.preventDefault();
-    event.stopPropagation();
-    await refreshWatchlists();
-    contextMenu = { symbol, x: event.clientX, y: event.clientY };
+  function onContextOpen(open: boolean): void {
+    if (!open) {
+      contextSymbol = null;
+      return;
+    }
+    contextSymbol = symbolMenu.getPayload()?.symbol ?? null;
+    contextColor = null;
+    void refreshWatchlists();
   }
 
-  async function addContextToList(listId: string): Promise<void> {
-    const symbol = contextMenu?.symbol;
+  $effect(() => {
+    const symbol = contextSymbol;
     if (!symbol) return;
+    let active = true;
+    void window.atlasWatchlist
+      ?.getSymbolColor(symbol)
+      .then((color) => {
+        if (active) contextColor = color;
+      })
+      .catch(() => {
+        if (active) contextColor = null;
+      });
+    return () => {
+      active = false;
+    };
+  });
+
+  async function setContextColor(color: ColorName | null): Promise<void> {
+    const watchlist = window.atlasWatchlist;
+    const symbol = contextSymbol;
+    if (!watchlist || !symbol) return;
+    try {
+      await watchlist.setSymbolColor(symbol, color);
+      if (color) await watchlist.setLastColor(color);
+      contextColor = color;
+    } catch (error) {
+      console.warn("[atlas:ipo] Could not change symbol flag", error);
+    }
+  }
+
+  async function addSymbolToList(listId: string, symbol: string): Promise<void> {
     await window.atlasWatchlist?.addSymbolToList(listId, symbol);
     await refreshWatchlists();
   }
 
-  async function removeContextFromList(listId: string): Promise<void> {
-    const symbol = contextMenu?.symbol;
-    if (!symbol) return;
+  async function removeSymbolFromList(listId: string, symbol: string): Promise<void> {
     await window.atlasWatchlist?.removeSymbolFromList(listId, symbol);
     await refreshWatchlists();
+  }
+
+  function onContextAction(value: string): void {
+    const symbol = contextSymbol;
+    if (!symbol) return;
+    if (value === "unflag") void setContextColor(null);
+    else if (value === "focus") void focusSymbol(symbol);
+    else if (value === "create-list") openCreateList(symbol);
+    else if (value === "add-section") addSectionFromContext(symbol);
+    else if (value === "add-symbol") addSymbolOpen = true;
+    else if (value === "delete") void deleteSymbol(symbol);
+  }
+
+  function onContextChecked(checked: boolean, details: { value: unknown }): void {
+    const symbol = contextSymbol;
+    if (!symbol) return;
+    const value = String(details.value);
+    if (value.startsWith("list:")) {
+      const listId = value.slice(5);
+      void (checked ? addSymbolToList(listId, symbol) : removeSymbolFromList(listId, symbol));
+    } else if (value.startsWith("color:")) {
+      void setContextColor(checked ? (value.slice(6) as ColorName) : null);
+    }
   }
 
   async function focusSymbol(symbol: string): Promise<void> {
@@ -136,23 +214,13 @@
     }
   }
 
-  async function focusContextSymbol(): Promise<void> {
-    const symbol = contextMenu?.symbol;
-    if (symbol) await focusSymbol(symbol);
-  }
-
-  function createListFromContext(): void {
-    if (!contextMenu) return;
-    createListSymbol = contextMenu.symbol;
+  function openCreateList(symbol: string): void {
+    createListSymbol = symbol;
     createListOpen = true;
   }
 
-  function addSymbolFromContext(): void {
-    addSymbolOpen = true;
-  }
-
-  function addSectionFromContext(): void {
-    sectionAfterSymbol = contextMenu?.symbol ?? null;
+  function addSectionFromContext(symbol: string): void {
+    sectionAfterSymbol = symbol;
     addSectionOpen = true;
   }
 
@@ -175,10 +243,9 @@
     sectionAfterSymbol = null;
   }
 
-  async function deleteContextSymbol(): Promise<void> {
-    const symbol = contextMenu?.symbol;
+  async function deleteSymbol(symbol: string): Promise<void> {
     const listId = activeListId;
-    if (!symbol || !listId) return;
+    if (!listId) return;
     await window.atlasWatchlist?.removeSymbolFromList(listId, symbol);
     await refreshWatchlists();
   }
@@ -252,38 +319,33 @@
   }
 
   function showToast(message: string): void {
-    toast = message;
-    if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => {
-      toast = null;
-      toastTimer = undefined;
-    }, 3500);
+    toast(message);
   }
 </script>
 
-<div class="atlas-page atlas-ipo">
-  <header class="atlas-watchlist__header atlas-ipo__header" bind:this={header}>
+<div class="atlas-page atlas-ipo" bind:this={root}>
+  <header class="atlas-watchlist__header atlas-ipo__header">
     <span class="atlas-ipo__title">IPO</span>
 
-    <div class="atlas-ipo__ranges" role="group" aria-label="IPO listing range">
+    <SegmentedControl
+      class="atlas-ipo__ranges"
+      aria-label="IPO listing range"
+      value={String(viewState.range)}
+      onValueChange={(value) => void chooseRange(Number(value) as IpoRange)}
+    >
+      <SegmentedControlIndicator />
       {#each IPO_RANGES as range (range)}
-        <button
-          class="atlas-ipo__range"
-          class:is-active={viewState.range === range}
-          type="button"
-          aria-pressed={viewState.range === range}
+        <SegmentedControlItem
+          class="atlas-ipo__range-item"
+          value={String(range)}
           disabled={viewState.status === "loading"}
-          onclick={() => void chooseRange(range)}
         >
           {rangeLabels[range]}
-        </button>
+        </SegmentedControlItem>
       {/each}
-    </div>
+    </SegmentedControl>
 
-    <button
-      class="atlas-watchlist__header-action atlas-ipo__refresh"
-      class:is-spinning={viewState.status === "loading"}
-      type="button"
+    <Button
       aria-label="Refresh IPOs"
       title={refreshTitle}
       disabled={viewState.status === "loading"}
@@ -307,45 +369,32 @@
           stroke-linejoin="round"
         ></path>
       </svg>
-    </button>
+    </Button>
 
-    <div class="atlas-watchlist__overflow">
-      <button
-        class="atlas-watchlist__header-action atlas-watchlist__overflow-button atlas-ipo__columns-button"
-        type="button"
-        aria-haspopup="menu"
-        aria-expanded={columnsOpen}
-        aria-controls="atlas-ipo-columns"
-        aria-label="IPO columns"
-        title="IPO columns"
-        onclick={() => (columnsOpen = !columnsOpen)}
-      >
+    <Menu
+      onCheckedChange={(checked, details) => {
+        const key = details.value as IpoColumnKey;
+        const visible = !viewState.hiddenColumns.includes(key);
+        if (checked !== visible) void toggleColumn(key);
+      }}
+    >
+      <MenuTrigger aria-label="IPO columns">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="5" cy="12" r="1.5" fill="currentColor"></circle>
           <circle cx="12" cy="12" r="1.5" fill="currentColor"></circle>
           <circle cx="19" cy="12" r="1.5" fill="currentColor"></circle>
         </svg>
-      </button>
-
-      {#if columnsOpen}
-        <div
-          class="atlas-watchlist__overflow-menu"
-          id="atlas-ipo-columns"
-          role="menu"
-          aria-label="IPO columns"
-        >
-          <span class="atlas-watchlist__menu-label">Show columns</span>
+      </MenuTrigger>
+      <MenuContent align="end">
+        <MenuGroup>
+          <MenuGroupLabel>Show columns</MenuGroupLabel>
           {#each IPO_COLUMNS as column (column.key)}
-            <button
-              class="atlas-watchlist__menu-item atlas-watchlist__overflow-item"
-              type="button"
-              role="menuitemcheckbox"
-              aria-checked={!viewState.hiddenColumns.includes(column.key)}
-              onclick={() => void toggleColumn(column.key)}
+            <MenuCheckboxItem
+              value={column.key}
+              checked={!viewState.hiddenColumns.includes(column.key)}
             >
-              <span>{column.label}</span>
-              {#if !viewState.hiddenColumns.includes(column.key)}
-                <svg class="atlas-watchlist__check" viewBox="0 0 12 12" aria-hidden="true">
+              <MenuItemIndicator keepMounted>
+                <svg viewBox="0 0 12 12" aria-hidden="true">
                   <path
                     d="M2.5 6.5 5 9l4.5-6"
                     fill="none"
@@ -355,25 +404,25 @@
                     stroke-linejoin="round"
                   ></path>
                 </svg>
-              {/if}
-            </button>
+              </MenuItemIndicator>
+              {column.label}
+            </MenuCheckboxItem>
           {/each}
-        </div>
-      {/if}
-    </div>
+        </MenuGroup>
+      </MenuContent>
+    </Menu>
   </header>
 
   <IpoTable
     status={viewState.status}
     error={viewState.error}
     {rows}
-    columns={visibleColumns}
+    columns={tableColumns}
     columnWidths={viewState.columnWidths}
     {sort}
     {selectedKey}
     onSort={toggleSort}
     onSelect={(row) => void selectRow(row)}
-    onContextMenu={(event, symbol) => void openContextMenu(event, symbol)}
     onRetry={() => void refresh()}
     onColumnWidthsChange={(widths) => void saveColumnWidths(widths)}
   />
@@ -396,23 +445,80 @@
     />
   {/if}
 
-  {#if contextMenu}
-    <WatchlistContextMenu
-      symbol={contextMenu.symbol}
-      x={contextMenu.x}
-      y={contextMenu.y}
-      {lists}
-      activeId={activeListId}
-      onAddToList={addContextToList}
-      onRemoveFromList={removeContextFromList}
-      onFocus={() => void focusContextSymbol()}
-      onAddSymbol={addSymbolFromContext}
-      onCreateList={createListFromContext}
-      onAddSection={addSectionFromContext}
-      onDelete={() => void deleteContextSymbol()}
-      onClose={() => (contextMenu = null)}
-    />
-  {/if}
+  <Menu
+    controller={symbolMenu}
+    onOpenChange={onContextOpen}
+    onAction={onContextAction}
+    onCheckedChange={onContextChecked}
+  >
+    <MenuContent side="bottom" align="start" sideOffset={2}>
+      <MenuGroup>
+        <MenuGroupLabel>Flag {contextTitle}</MenuGroupLabel>
+        {#each COLOR_NAMES as color (color)}
+          <MenuCheckboxItem value={`color:${color}`} checked={contextColor === color}>
+            <MenuItemIndicator keepMounted>
+              <svg viewBox="0 0 12 12" aria-hidden="true">
+                <path
+                  d="M2.5 6.5 5 9l4.5-6"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                ></path>
+              </svg>
+            </MenuItemIndicator>
+            <span
+              class="atlas-symbol-color-ribbon__swatch"
+              style:background={COLOR_HEX[color]}
+              aria-hidden="true"
+            ></span>
+            {color}
+          </MenuCheckboxItem>
+        {/each}
+        <MenuItem value="unflag" disabled={!contextColor} destructive>Clear flag</MenuItem>
+      </MenuGroup>
+
+      {#if contextLists.length}
+        <MenuSeparator />
+        <MenuGroup>
+          <MenuGroupLabel>Add {contextTitle} to watchlist</MenuGroupLabel>
+          {#each contextLists as list (list.id)}
+            <MenuCheckboxItem
+              value={`list:${list.id}`}
+              checked={list.symbols?.includes(contextSymbol ?? "") ?? false}
+            >
+              <MenuItemIndicator keepMounted>
+                <svg viewBox="0 0 12 12" aria-hidden="true">
+                  <path
+                    d="M2.5 6.5 5 9l4.5-6"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  ></path>
+                </svg>
+              </MenuItemIndicator>
+              {list.title}
+            </MenuCheckboxItem>
+          {/each}
+        </MenuGroup>
+      {/if}
+
+      <MenuSeparator />
+      <MenuItem value="focus">Focus</MenuItem>
+      <MenuItem value="create-list">Create new list…</MenuItem>
+
+      {#if activeListId}
+        <MenuSeparator />
+        <MenuItem value="add-section">Add a section</MenuItem>
+        <MenuItem value="add-symbol">Add symbol</MenuItem>
+        <MenuSeparator />
+        <MenuItem value="delete" destructive>Delete {contextTitle}</MenuItem>
+      {/if}
+    </MenuContent>
+  </Menu>
 
   {#if addSymbolOpen}
     <WatchlistAddSymbol
@@ -420,7 +526,9 @@
       colors={new Map()}
       existingSymbols={activeListId ? (lists[activeListId]?.symbols ?? []) : []}
       onAdded={() => void refreshWatchlists()}
-      onRemoved={() => void refreshWatchlists()}
+      onRemoved={(symbol) => {
+        if (activeListId) void removeSymbolFromList(activeListId, symbol);
+      }}
       onFocus={focusSymbol}
       onClose={() => (addSymbolOpen = false)}
     />
@@ -435,8 +543,10 @@
       }}
     />
   {/if}
-
-  {#if toast}
-    <div class="atlas-earnings__toast" role="status">{toast}</div>
-  {/if}
 </div>
+
+<ToastRegion>
+  <Toast>
+    <ToastTitle />
+  </Toast>
+</ToastRegion>

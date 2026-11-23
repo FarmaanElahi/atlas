@@ -1,9 +1,18 @@
 <script lang="ts">
+  import { Button } from "@ui-sdk/svelte/button";
+  import { Progress, ProgressIndicator, ProgressTrack } from "@ui-sdk/svelte/progress";
   import { navigateTableRows } from "@atlas/core/components/table/navigate-rows";
   import type { ScanColumn, ScanRow } from "@atlas/core/lib/chartink/types";
   import { normalizeHalalSymbol } from "@atlas/core/lib/halal/parser";
   import type { HalalStockResult } from "@atlas/core/lib/halal/types";
   import type { PlatformSymbol } from "@atlas/core/lib/earnings/types";
+  import {
+    ScrollArea,
+    ScrollAreaContent,
+    ScrollAreaScrollbar,
+    ScrollAreaThumb,
+    ScrollAreaViewport,
+  } from "@ui-sdk/svelte/scroll-area";
   import ChartInkRow from "./ChartInkRow.svelte";
   import type { ChartInkSortState } from "./sort";
 
@@ -198,114 +207,130 @@
   {#if !hasActiveScan}
     <div class="atlas-chartink__state">Add a ChartInk scan to get started.</div>
   {:else if (status === "loading" || status === "idle") && rows.length === 0}
-    <div class="atlas-chartink__state">Running the scan…</div>
+    <div class="atlas-chartink__state">
+      <Progress aria-label="Running the scan">
+        <ProgressTrack><ProgressIndicator /></ProgressTrack>
+      </Progress>
+      <span>Running the scan…</span>
+    </div>
   {:else if status === "error" && rows.length === 0}
     <div class="atlas-chartink__state atlas-chartink__state--error">
       <span>{error ?? "Could not run this scan."}</span>
-      <button class="atlas-watchlist__empty-action" type="button" onclick={onRetry}> Retry </button>
+      <Button class="atlas-watchlist__empty-action" onclick={onRetry}>Retry</Button>
     </div>
   {:else}
-    <div class="atlas-chartink__table-scroll">
-      <div
-        class="atlas-chartink__table"
-        style:--atlas-chartink-columns={gridTemplate}
-        style:--atlas-chartink-min-width={`${minWidth}px`}
-      >
-        <div class="atlas-chartink__columns" role="row">
-          <div class="atlas-chartink__grid-lines" aria-hidden="true">
-            <span class="atlas-chartink__grid-line-cell">
-              {#if columns.length}
-                <span
-                  class="atlas-chartink__grid-line"
-                  class:is-active={hoveredBoundary === "symbol"}
-                ></span>
-              {/if}
-            </span>
-            {#each columns as column, index (column.key)}
-              <span class="atlas-chartink__grid-line-cell">
-                {#if columns.length > index + 1}
-                  <span
-                    class="atlas-chartink__grid-line"
-                    class:is-active={hoveredBoundary === column.key}
-                  ></span>
+    <ScrollArea class="atlas-chartink__table-scroll atlas-table-scroll">
+      <ScrollAreaViewport class="atlas-chartink__viewport">
+        <ScrollAreaContent class="atlas-chartink__content">
+          <div
+            class="atlas-chartink__table"
+            style:--atlas-chartink-columns={gridTemplate}
+            style:--atlas-chartink-min-width={`${minWidth}px`}
+          >
+            <div class="atlas-chartink__columns" role="row">
+              <div class="atlas-chartink__grid-lines" aria-hidden="true">
+                <span class="atlas-chartink__grid-line-cell">
+                  {#if columns.length}
+                    <span
+                      class="atlas-chartink__grid-line"
+                      class:is-active={hoveredBoundary === "symbol"}
+                    ></span>
+                  {/if}
+                </span>
+                {#each columns as column, index (column.key)}
+                  <span class="atlas-chartink__grid-line-cell">
+                    {#if columns.length > index + 1}
+                      <span
+                        class="atlas-chartink__grid-line"
+                        class:is-active={hoveredBoundary === column.key}
+                      ></span>
+                    {/if}
+                  </span>
+                {/each}
+              </div>
+
+              <span class="atlas-chartink__column" data-column="symbol">
+                <button
+                  class="atlas-chartink__column-sort"
+                  class:is-sorted={sort?.key === "symbol"}
+                  type="button"
+                  onclick={() => onSort("symbol")}
+                >
+                  <span>Symbol</span>
+                  <span class="atlas-chartink__sort-arrow">{sortMark("symbol")}</span>
+                </button>
+                {#if columns.length}
+                  <button
+                    class="atlas-watchlist__column-resizer"
+                    type="button"
+                    aria-label="Resize Symbol column"
+                    title="Drag to resize"
+                    onpointerenter={() => setBoundary("symbol")}
+                    onpointerleave={() => setBoundary(null)}
+                    onpointerdown={startSymbolResize}
+                  ></button>
                 {/if}
               </span>
-            {/each}
-          </div>
 
-          <span class="atlas-chartink__column" data-column="symbol">
-            <button
-              class="atlas-chartink__column-sort"
-              class:is-sorted={sort?.key === "symbol"}
-              type="button"
-              onclick={() => onSort("symbol")}
-            >
-              <span>Symbol</span>
-              <span class="atlas-chartink__sort-arrow">{sortMark("symbol")}</span>
-            </button>
-            {#if columns.length}
-              <button
-                class="atlas-watchlist__column-resizer"
-                type="button"
-                aria-label="Resize Symbol column"
-                title="Drag to resize"
-                onpointerenter={() => setBoundary("symbol")}
-                onpointerleave={() => setBoundary(null)}
-                onpointerdown={startSymbolResize}
-              ></button>
-            {/if}
-          </span>
+              {#each columns as column, index (column.key)}
+                <span
+                  class="atlas-chartink__column is-right"
+                  data-column={column.key}
+                  title={column.label}
+                >
+                  <button
+                    class="atlas-chartink__column-sort is-right"
+                    class:is-sorted={sort?.key === column.key}
+                    type="button"
+                    onclick={() => onSort(column.key)}
+                  >
+                    <span>{column.label}</span>
+                    <span class="atlas-chartink__sort-arrow">{sortMark(column.key)}</span>
+                  </button>
+                  {#if columns.length > index + 1}
+                    <button
+                      class="atlas-watchlist__column-resizer"
+                      type="button"
+                      aria-label={`Resize ${column.label} column`}
+                      title="Drag to resize"
+                      onpointerenter={() => setBoundary(column.key)}
+                      onpointerleave={() => setBoundary(null)}
+                      onpointerdown={(event) => startColumnResize(column, index, event)}
+                    ></button>
+                  {/if}
+                </span>
+              {/each}
+            </div>
 
-          {#each columns as column, index (column.key)}
-            <span
-              class="atlas-chartink__column is-right"
-              data-column={column.key}
-              title={column.label}
-            >
-              <button
-                class="atlas-chartink__column-sort is-right"
-                class:is-sorted={sort?.key === column.key}
-                type="button"
-                onclick={() => onSort(column.key)}
-              >
-                <span>{column.label}</span>
-                <span class="atlas-chartink__sort-arrow">{sortMark(column.key)}</span>
-              </button>
-              {#if columns.length > index + 1}
-                <button
-                  class="atlas-watchlist__column-resizer"
-                  type="button"
-                  aria-label={`Resize ${column.label} column`}
-                  title="Drag to resize"
-                  onpointerenter={() => setBoundary(column.key)}
-                  onpointerleave={() => setBoundary(null)}
-                  onpointerdown={(event) => startColumnResize(column, index, event)}
-                ></button>
+            <div class="atlas-chartink__rows" role="rowgroup">
+              {#if rows.length === 0}
+                <div class="atlas-chartink__state">{emptyLabel}</div>
+              {:else}
+                {#each rows as row (row.key)}
+                  <div class="atlas-chartink__row-wrap" class:is-selected={isSelected(row)}>
+                    <ChartInkRow
+                      {row}
+                      {columns}
+                      selected={isSelected(row)}
+                      halalStatus={halalStatuses[normalizeHalalSymbol(row.tradingSymbol) ?? ""] ??
+                        null}
+                      earningsDate={earningsDates[row.tradingSymbol] ?? null}
+                      {onSelect}
+                      onNavigate={navigate}
+                    />
+                  </div>
+                {/each}
               {/if}
-            </span>
-          {/each}
-        </div>
-
-        <div class="atlas-chartink__rows" role="rowgroup">
-          {#if rows.length === 0}
-            <div class="atlas-chartink__state">{emptyLabel}</div>
-          {:else}
-            {#each rows as row (row.key)}
-              <div class="atlas-chartink__row-wrap" class:is-selected={isSelected(row)}>
-                <ChartInkRow
-                  {row}
-                  {columns}
-                  selected={isSelected(row)}
-                  halalStatus={halalStatuses[normalizeHalalSymbol(row.tradingSymbol) ?? ""] ?? null}
-                  earningsDate={earningsDates[row.tradingSymbol] ?? null}
-                  {onSelect}
-                  onNavigate={navigate}
-                />
-              </div>
-            {/each}
-          {/if}
-        </div>
-      </div>
-    </div>
+            </div>
+          </div>
+        </ScrollAreaContent>
+      </ScrollAreaViewport>
+      <ScrollAreaScrollbar orientation="vertical">
+        <ScrollAreaThumb />
+      </ScrollAreaScrollbar>
+      <ScrollAreaScrollbar orientation="horizontal">
+        <ScrollAreaThumb />
+      </ScrollAreaScrollbar>
+    </ScrollArea>
   {/if}
 </div>
