@@ -105,6 +105,16 @@ describe("SymbolColorRibbon", () => {
     });
   });
 
+  it("marks an uncolored ribbon as empty for hover-only styling", () => {
+    const button = render(createApi(null), null);
+    expect(button.hasAttribute("data-empty")).toBe(true);
+  });
+
+  it("keeps a colored ribbon visible", () => {
+    const button = render(createApi("Red"), "Green");
+    expect(button.hasAttribute("data-empty")).toBe(false);
+  });
+
   it("uses a managed color without subscribing to host list events", async () => {
     const api = createApi("Red");
     const button = render(api, "Green");

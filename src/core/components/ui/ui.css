@@ -711,6 +711,22 @@
   outline-offset: -2px;
 }
 
+/* An unflagged row keeps its flag control discoverable, but only while the row
+   is hovered or focused. Flagged symbols keep their colour visible. */
+.atlas-watchlist__row-wrap .atlas-symbol-color-ribbon__button[data-empty],
+.atlas-chartink__row-wrap .atlas-symbol-color-ribbon__button[data-empty] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.atlas-watchlist__row-wrap:hover .atlas-symbol-color-ribbon__button[data-empty],
+.atlas-watchlist__row-wrap:focus-within .atlas-symbol-color-ribbon__button[data-empty],
+.atlas-chartink__row-wrap:hover .atlas-symbol-color-ribbon__button[data-empty],
+.atlas-chartink__row-wrap:focus-within .atlas-symbol-color-ribbon__button[data-empty] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
 .atlas-symbol-color-ribbon__swatch {
   width: 18px;
   height: 18px;
