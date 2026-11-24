@@ -101,7 +101,13 @@
     if (!checked) void applyColor(null);
   }}
 >
-  <MenuTrigger class="atlas-symbol-color-ribbon__button" aria-label={title} {title} disabled={busy}>
+  <MenuTrigger
+    class="atlas-symbol-color-ribbon__button"
+    data-empty={currentColor ? undefined : ""}
+    aria-label={title}
+    {title}
+    disabled={busy}
+  >
     <ColorRibbon color={currentColor} />
   </MenuTrigger>
   <MenuContent side="bottom" align="start">
