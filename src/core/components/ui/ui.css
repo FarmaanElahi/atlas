@@ -60,7 +60,7 @@
   --atlas-hover: color-mix(in srgb, var(--atlas-fg) 8%, transparent);
   --atlas-accent: #2962ff;
   --atlas-accent-fg: #ffffff;
-  --atlas-ribbon-empty: #555555;
+  --atlas-ribbon-empty: #d0d0d0;
   --atlas-selection-outline: #ffffff;
   --atlas-selection-width: 1.5px;
   --atlas-selection-radius: 8px;
@@ -198,7 +198,7 @@
 [data-atlas-theme="dark"] .atlas-page.atlas-journal {
   --atlas-fg: #dbdbdb;
   --atlas-muted: #8c8c8c;
-  --atlas-ribbon-empty: #464646;
+  --atlas-ribbon-empty: #d0d0d0;
   --atlas-up: #22ab94;
   --atlas-down: #f23645;
 }
@@ -709,6 +709,10 @@
 .atlas-symbol-color-ribbon__button:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--atlas-accent) 60%, transparent);
   outline-offset: -2px;
+}
+
+.atlas-symbol-color-ribbon__button[data-empty] {
+  color: color-mix(in srgb, var(--atlas-ribbon-empty) 25%, transparent);
 }
 
 /* An unflagged row keeps its flag control discoverable, but only while the row
