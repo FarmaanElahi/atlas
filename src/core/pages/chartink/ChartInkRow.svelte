@@ -1,11 +1,13 @@
 <script lang="ts">
   import { Avatar, AvatarFallback, AvatarImage } from "@ui-sdk/svelte/avatar";
   import EarningsFlag from "@atlas/core/components/earnings/EarningsFlag.svelte";
+  import OpenRangeBadge from "@atlas/core/components/market/OpenRangeBadge.svelte";
   import HalalStatusDot from "@atlas/core/components/halal/HalalStatusDot.svelte";
   import SymbolColorRibbon from "@atlas/core/components/color-ribbon/SymbolColorRibbon.svelte";
   import type { ScanColumn, ScanRow } from "@atlas/core/lib/chartink/types";
   import type { HalalStockResult } from "@atlas/core/lib/halal/types";
   import type { ResolvedPlatformSymbol } from "@atlas/core/lib/earnings/types";
+  import { parsePrice } from "@atlas/core/lib/market/open-range";
 
   interface Props {
     row: ScanRow;
@@ -26,6 +28,9 @@
   let hostSymbol = $derived(resolved?.hostSymbol ?? null);
   let logo = $derived(resolved?.logoUrls[0] ?? null);
   let initial = $derived((Array.from(row.company.trim())[0] ?? "?").toUpperCase());
+  let openValue = $derived(parsePrice(row.values.open));
+  let highValue = $derived(parsePrice(row.values.high));
+  let lowValue = $derived(parsePrice(row.values.low));
 
   $effect(() => {
     const platform = row.platform;
@@ -129,6 +134,7 @@
       <AvatarFallback aria-hidden="true">{initial}</AvatarFallback>
     </Avatar>
     <span class="atlas-watchlist__name atlas-chartink__ticker">{row.tradingSymbol}</span>
+    <OpenRangeBadge open={openValue} high={highValue} low={lowValue} />
     <HalalStatusDot {halalStatus} {earningsDate} />
     <EarningsFlag {earningsDate} />
   </span>

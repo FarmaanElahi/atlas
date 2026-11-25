@@ -60,6 +60,7 @@
   --atlas-hover: color-mix(in srgb, var(--atlas-fg) 8%, transparent);
   --atlas-accent: #2962ff;
   --atlas-accent-fg: #ffffff;
+  --atlas-open-range-bg: #5b4bdb;
   --atlas-ribbon-empty: #d0d0d0;
   --atlas-selection-outline: #ffffff;
   --atlas-selection-width: 1.5px;
@@ -830,6 +831,20 @@
 
 .atlas-halal-dot[data-status="halal"] {
   background: color-mix(in srgb, var(--atlas-up) 58%, transparent);
+}
+
+.atlas-open-range {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  padding: 2px 4px;
+  border-radius: 3px;
+  background: var(--atlas-open-range-bg);
+  color: #ffffff;
+  font: 600 9px/1 var(--atlas-font);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
 }
 
 .atlas-halal-dot[data-status="non-halal"] {

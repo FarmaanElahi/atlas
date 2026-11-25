@@ -4,6 +4,7 @@
   import { MenuContextTrigger } from "@ui-sdk/svelte/menu";
   import SymbolColorRibbon from "@atlas/core/components/color-ribbon/SymbolColorRibbon.svelte";
   import EarningsFlag from "@atlas/core/components/earnings/EarningsFlag.svelte";
+  import OpenRangeBadge from "@atlas/core/components/market/OpenRangeBadge.svelte";
   import HalalStatusDot from "@atlas/core/components/halal/HalalStatusDot.svelte";
   import type { HalalStockResult } from "@atlas/core/lib/halal/types";
   import { getQuoteStore } from "@atlas/core/lib/quotes/quote-store";
@@ -73,6 +74,9 @@
   let change = $derived(formatPrice(changeValue));
   let changePercent = $derived(formatPercent(changePercentValue));
   let turnover = $derived(formatTurnover(turnoverValue));
+  let openValue = $derived(positive(quote?.v?.open_price) ?? positive(resolved?.open));
+  let highValue = $derived(positive(quote?.v?.high_price) ?? positive(resolved?.high));
+  let lowValue = $derived(positive(quote?.v?.low_price) ?? positive(resolved?.low));
   let tone = $derived(toneOf(changePercentValue ?? changeValue));
   let selected = $derived(
     !!activeSymbol &&
@@ -180,6 +184,7 @@
           <AvatarFallback aria-hidden="true">{initial(resolved?.name ?? symbol)}</AvatarFallback>
         </Avatar>
         <span class="atlas-watchlist__name">{resolved?.name ?? symbol}</span>
+        <OpenRangeBadge open={openValue} high={highValue} low={lowValue} />
         <HalalStatusDot {halalStatus} {earningsDate} />
         <EarningsFlag {earningsDate} />
       </span>
