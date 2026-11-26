@@ -183,11 +183,14 @@
     await refreshWatchlists();
   }
 
+  async function toggleContextColor(color: ColorName): Promise<void> {
+    await setContextColor(contextColor === color ? null : color);
+  }
+
   function onContextAction(value: string): void {
     const symbol = contextSymbol;
     if (!symbol) return;
-    if (value === "unflag") void setContextColor(null);
-    else if (value === "focus") void focusSymbol(symbol);
+    if (value === "focus") void focusSymbol(symbol);
     else if (value === "create-list") openCreateList(symbol);
     else if (value === "add-section") addSectionFromContext(symbol);
     else if (value === "add-symbol") addSymbolOpen = true;
@@ -198,12 +201,9 @@
     const symbol = contextSymbol;
     if (!symbol) return;
     const value = String(details.value);
-    if (value.startsWith("list:")) {
-      const listId = value.slice(5);
-      void (checked ? addSymbolToList(listId, symbol) : removeSymbolFromList(listId, symbol));
-    } else if (value.startsWith("color:")) {
-      void setContextColor(checked ? (value.slice(6) as ColorName) : null);
-    }
+    if (!value.startsWith("list:")) return;
+    const listId = value.slice(5);
+    void (checked ? addSymbolToList(listId, symbol) : removeSymbolFromList(listId, symbol));
   }
 
   async function focusSymbol(symbol: string): Promise<void> {
@@ -454,29 +454,21 @@
     <MenuContent side="bottom" align="start" sideOffset={2}>
       <MenuGroup>
         <MenuGroupLabel>Flag {contextTitle}</MenuGroupLabel>
-        {#each COLOR_NAMES as color (color)}
-          <MenuCheckboxItem value={`color:${color}`} checked={contextColor === color}>
-            <MenuItemIndicator keepMounted>
-              <svg viewBox="0 0 12 12" aria-hidden="true">
-                <path
-                  d="M2.5 6.5 5 9l4.5-6"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.5"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                ></path>
-              </svg>
-            </MenuItemIndicator>
-            <span
-              class="atlas-symbol-color-ribbon__swatch"
-              style:background={COLOR_HEX[color]}
-              aria-hidden="true"
-            ></span>
-            {color}
-          </MenuCheckboxItem>
-        {/each}
-        <MenuItem value="unflag" disabled={!contextColor} destructive>Clear flag</MenuItem>
+        <div class="atlas-watchlist__context-colors" role="group" aria-label="Flag colors">
+          {#each COLOR_NAMES as color (color)}
+            <button
+              class="atlas-watchlist__context-swatch"
+              class:is-selected={contextColor === color}
+              type="button"
+              role="menuitemradio"
+              aria-checked={contextColor === color}
+              aria-label={`${color} flag`}
+              title={color}
+              style:--atlas-swatch={COLOR_HEX[color]}
+              onclick={() => void toggleContextColor(color)}
+            ></button>
+          {/each}
+        </div>
       </MenuGroup>
 
       {#if contextLists.length}

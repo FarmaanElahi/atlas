@@ -113,6 +113,8 @@ describe("IPO page", () => {
       expect(target?.querySelector('[data-slot="menu-content"]')).not.toBeNull();
     });
     expect(target.textContent).toContain("Flag NEW");
+    expect(target.querySelectorAll(".atlas-watchlist__context-swatch")).toHaveLength(7);
+    expect(target.textContent).not.toContain("Clear flag");
   });
 
   it("moves row focus with keyboard navigation", async () => {

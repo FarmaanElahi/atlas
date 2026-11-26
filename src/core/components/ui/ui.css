@@ -620,6 +620,40 @@
   display: block;
 }
 
+.atlas-watchlist__context-colors {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 8px 10px;
+}
+
+.atlas-watchlist__context-swatch {
+  position: relative;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--atlas-swatch);
+  cursor: pointer;
+}
+
+.atlas-watchlist__context-swatch:hover {
+  transform: scale(1.08);
+}
+
+.atlas-watchlist__context-swatch.is-selected {
+  box-shadow:
+    0 0 0 2px var(--atlas-bg),
+    0 0 0 3px var(--atlas-swatch);
+}
+
+.atlas-watchlist__context-swatch:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--atlas-accent) 60%, transparent);
+  outline-offset: 2px;
+}
+
 .atlas-watchlist__row-wrap {
   position: relative;
 }

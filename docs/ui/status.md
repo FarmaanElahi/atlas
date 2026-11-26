@@ -254,7 +254,7 @@ narrow-panel column tiers. Tab cycling inside dialogs is handled by
 Automated:
 
 - `pnpm check` (typecheck, lint, format) is green.
-- 471 tests in 61 files cover the page logic, the tables, the add-symbol search,
+- 488 tests in 64 files cover the page logic, the tables, the add-symbol search,
   the trade editor controls and tags, the watchlist dialogs, and the settings
   parsers. There is no end-to-end suite; the live checks are manual.
 
@@ -275,8 +275,9 @@ Live in Chrome for Testing with a broker login:
   flag sat above the row. It is now absolutely centered; rows measure 30px.
 - Color ribbon: left click applies the last-used color; a second click clears it.
   Right-click opens the seven-swatch horizontal palette with no clear button;
-  clicking the selected swatch clears it. Palette styling was checked in
-  Chrome; the interactions are covered by the component tests.
+  clicking the selected swatch clears it. The row context menu in Watchlist and
+  IPO also uses a horizontal swatch row with no clear item. Palette styling was
+  checked in Chrome; the interactions are covered by component and page tests.
 - Watchlist favorites: the switcher keeps a star on every list row and puts
   favorited lists in a `Favorites` group above the remaining `Lists`. Stars
   for non-favorites appear on hover; favorited stars stay visible. Toggling

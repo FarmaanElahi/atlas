@@ -734,6 +734,57 @@ describe("Watchlist page", () => {
     });
   });
 
+  it("uses a horizontal context color row and toggles a color", async () => {
+    const root = await render({ aSymbols: ["A", "B"] });
+    await vi.waitFor(() => {
+      expect(root.querySelectorAll(".atlas-watchlist__row")).toHaveLength(2);
+    });
+
+    const firstRow = root.querySelector<HTMLButtonElement>(".atlas-watchlist__row");
+    firstRow?.dispatchEvent(
+      new MouseEvent("contextmenu", {
+        bubbles: true,
+        cancelable: true,
+        clientX: 20,
+        clientY: 20,
+      }),
+    );
+    await vi.waitFor(() => {
+      expect(root.querySelector(".atlas-watchlist__context-swatch")).not.toBeNull();
+    });
+
+    const swatches = [
+      ...root.querySelectorAll<HTMLButtonElement>(".atlas-watchlist__context-swatch"),
+    ];
+    expect(swatches).toHaveLength(7);
+    expect(root.textContent).not.toContain("Clear flag");
+
+    const red = swatches.find((swatch) => swatch.getAttribute("aria-label") === "Red flag");
+    red?.click();
+    await vi.waitFor(() => {
+      expect(
+        (window.atlasWatchlist as unknown as { setSymbolColor: ReturnType<typeof vi.fn> })
+          .setSymbolColor,
+      ).toHaveBeenCalledWith("A", "Red");
+    });
+
+    await vi.waitFor(() => {
+      expect(
+        root
+          .querySelector(".atlas-watchlist__context-swatch.is-selected")
+          ?.getAttribute("aria-label"),
+      ).toBe("Red flag");
+    });
+
+    root.querySelector<HTMLButtonElement>(".atlas-watchlist__context-swatch.is-selected")?.click();
+    await vi.waitFor(() => {
+      expect(
+        (window.atlasWatchlist as unknown as { setSymbolColor: ReturnType<typeof vi.fn> })
+          .setSymbolColor,
+      ).toHaveBeenLastCalledWith("A", null);
+    });
+  });
+
   it("adds a section immediately after the selected symbol", async () => {
     const root = await render({ aSymbols: ["A", "B"] });
     await vi.waitFor(() => {
