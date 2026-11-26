@@ -739,6 +739,62 @@
   border-radius: 50%;
 }
 
+.atlas-symbol-color-ribbon {
+  display: contents;
+}
+
+.atlas-symbol-color-ribbon__palette {
+  position: fixed;
+  z-index: 2147483647;
+  width: 262px;
+  padding: 8px;
+  border: 1px solid var(--atlas-border);
+  border-radius: 6px;
+  background: var(--atlas-bg);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 24%);
+}
+
+.atlas-symbol-color-ribbon__header {
+  padding: 0 0 8px;
+  color: var(--atlas-fg);
+  font: 500 14px/1.2 var(--atlas-font);
+  white-space: nowrap;
+}
+
+.atlas-symbol-color-ribbon__swatches {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+}
+
+.atlas-symbol-color-ribbon__choice {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  padding: 3px;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+
+.atlas-symbol-color-ribbon__choice:hover {
+  background: var(--atlas-hover);
+}
+
+.atlas-symbol-color-ribbon__choice.is-selected {
+  border-color: var(--atlas-fg);
+}
+
+.atlas-symbol-color-ribbon__choice:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--atlas-accent) 60%, transparent);
+  outline-offset: 1px;
+}
+
 .atlas-watchlist__symbol-cell {
   display: flex;
   align-items: center;

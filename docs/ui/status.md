@@ -43,7 +43,7 @@ absence to fall back to immediate quotes.
 | `WatchlistSection.svelte`     | `AccordionItem`, `AccordionHeader`, `AccordionTrigger`, `AccordionPanel`                                                                                 |
 | `WatchlistTable.svelte`       | `Accordion` per list, `ScrollArea`, `Avatar` in rows, `Button` empty state                                                                               |
 | `WatchlistRow.svelte`         | `MenuContextTrigger`, `Avatar`, `AvatarImage`, `AvatarFallback`                                                                                          |
-| `SymbolColorRibbon.svelte`    | `Menu` + radio color items                                                                                                                               |
+| `SymbolColorRibbon.svelte`    | Custom horizontal swatch palette; no clear row                                                                                                           |
 
 ### Other pages
 
@@ -112,14 +112,14 @@ Atlas-owned because ui-sdk has no equivalent:
 
 Deliberately not used, with the UI/UX impact:
 
-| Components                                                                                                                                      | Why not                                                                                                     | Why it matters                                                                           |
-| ----------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `Tooltip`                                                                                                                                       | Native `title` is kept on purpose. Icon buttons have `aria-label` too.                                      | Low. A styled tooltip would be nicer on touch, but the information is already available. |
-| `Preferences`                                                                                                                                   | It applies preference values as data attributes. Atlas persists settings in its own stores.                 | None. Using it would add a second state layer.                                           |
-| `ColorPicker`                                                                                                                                   | Watchlist colors are a fixed semantic palette plus no color; `MenuRadioGroup` is the matching control.      | Low. Arbitrary colors are not a product requirement.                                     |
-| `Pagination`                                                                                                                                    | Not needed; the journal returns all trades.                                                                 | None, by product decision.                                                               |
-| `Listbox`, `Radio`, `Label`, `Separator`                                                                                                        | Covered by `Combobox`, `Select`, `SegmentedControl`, `FieldLabel`, `MenuSeparator`, and `CommandSeparator`. | None. The higher-level parts compose them.                                               |
-| `Drawer`, `HoverCard`, `Carousel`, `ImageCropper`, `OTP`, `Password`, `Rating`, `Slider`, `Waterfall`, `Menubar`, `NavigationMenu`, `Resizable` | No surface in the extension uses their behavior. `Resizable` is for split panes, not table columns.         | None today.                                                                              |
+| Components                                                                                                                                      | Why not                                                                                                            | Why it matters                                                                           |
+| ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| `Tooltip`                                                                                                                                       | Native `title` is kept on purpose. Icon buttons have `aria-label` too.                                             | Low. A styled tooltip would be nicer on touch, but the information is already available. |
+| `Preferences`                                                                                                                                   | It applies preference values as data attributes. Atlas persists settings in its own stores.                        | None. Using it would add a second state layer.                                           |
+| `ColorPicker`                                                                                                                                   | Watchlist colors use a fixed semantic palette; the row uses a custom horizontal swatch palette that toggles clear. | Low. Arbitrary colors are not a product requirement.                                     |
+| `Pagination`                                                                                                                                    | Not needed; the journal returns all trades.                                                                        | None, by product decision.                                                               |
+| `Listbox`, `Radio`, `Label`, `Separator`                                                                                                        | Covered by `Combobox`, `Select`, `SegmentedControl`, `FieldLabel`, `MenuSeparator`, and `CommandSeparator`.        | None. The higher-level parts compose them.                                               |
+| `Drawer`, `HoverCard`, `Carousel`, `ImageCropper`, `OTP`, `Password`, `Rating`, `Slider`, `Waterfall`, `Menubar`, `NavigationMenu`, `Resizable` | No surface in the extension uses their behavior. `Resizable` is for split panes, not table columns.                | None today.                                                                              |
 
 ## Dialog composition
 
@@ -273,6 +273,10 @@ Live in Chrome for Testing with a broker login:
 - The print icons in the watchlist screenshot exposed a real row bug: the
   color-ribbon trigger was in normal flow, so each row was 44px tall and the
   flag sat above the row. It is now absolutely centered; rows measure 30px.
+- Color ribbon: left click applies the last-used color; a second click clears it.
+  Right-click opens the seven-swatch horizontal palette with no clear button;
+  clicking the selected swatch clears it. Palette styling was checked in
+  Chrome; the interactions are covered by the component tests.
 - Watchlist favorites: the switcher keeps a star on every list row and puts
   favorited lists in a `Favorites` group above the remaining `Lists`. Stars
   for non-favorites appear on hover; favorited stars stay visible. Toggling
