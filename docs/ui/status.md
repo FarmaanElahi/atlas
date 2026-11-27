@@ -240,6 +240,14 @@ extension loaded from `dist/` and a broker login:
   TimeInput on the second, at 398px wide with no horizontal overflow.
 - Indicators: creating a script focuses the title `Input` and selects its whole
   value. The unsaved script was discarded by leaving the page; nothing was saved.
+- ChartInk columns: the scan page's `atlas_json.columns` is converted to a
+  `column_clause` for the process request. Previously only `scan_clause` was
+  sent, so ChartInk returned its default Close / Chg% / Volume columns. The
+  custom Turnover / Open / Low / High columns now come back from the scan.
+  Verified against the public `cb-scan-2-2` scan: the process response returned
+  close, %_change, turnover, open, low, and high.
+- ChartInk open-range badges read those scan OHLC values. Visible rows also
+  subscribe to live quotes, with the scan values as fallback.
 - ChartInk and IPO headers, ranges, and empty states render correctly.
 - No Atlas console errors or exceptions. The only warnings come from the host:
   missing TradingView studies, the Dhan analytics WebSocket, and the Dhan
@@ -254,7 +262,7 @@ narrow-panel column tiers. Tab cycling inside dialogs is handled by
 Automated:
 
 - `pnpm check` (typecheck, lint, format) is green.
-- 488 tests in 64 files cover the page logic, the tables, the add-symbol search,
+- 491 tests in 64 files cover the page logic, the tables, the add-symbol search,
   the trade editor controls and tags, the watchlist dialogs, and the settings
   parsers. There is no end-to-end suite; the live checks are manual.
 
