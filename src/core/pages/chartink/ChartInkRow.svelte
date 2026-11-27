@@ -8,6 +8,7 @@
   import type { HalalStockResult } from "@atlas/core/lib/halal/types";
   import type { ResolvedPlatformSymbol } from "@atlas/core/lib/earnings/types";
   import { parsePrice } from "@atlas/core/lib/market/open-range";
+  import { getQuoteStore } from "@atlas/core/lib/quotes/quote-store";
 
   interface Props {
     row: ScanRow;
@@ -25,12 +26,20 @@
   let resolved = $state<ResolvedPlatformSymbol | null>(null);
   let resolveAttempted = false;
 
+  const quoteStore = getQuoteStore();
+
   let hostSymbol = $derived(resolved?.hostSymbol ?? null);
   let logo = $derived(resolved?.logoUrls[0] ?? null);
   let initial = $derived((Array.from(row.company.trim())[0] ?? "?").toUpperCase());
-  let openValue = $derived(parsePrice(row.values.open));
-  let highValue = $derived(parsePrice(row.values.high));
-  let lowValue = $derived(parsePrice(row.values.low));
+  let quote = $derived.by(() => {
+    const ticker = hostSymbol;
+    if (!ticker || !quoteStore) return null;
+    const next = quoteStore.get(ticker);
+    return next?.s === "ok" ? next : null;
+  });
+  let openValue = $derived(parsePrice(quote?.v?.open_price) ?? parsePrice(row.values.open));
+  let highValue = $derived(parsePrice(quote?.v?.high_price) ?? parsePrice(row.values.high));
+  let lowValue = $derived(parsePrice(quote?.v?.low_price) ?? parsePrice(row.values.low));
 
   $effect(() => {
     const platform = row.platform;
@@ -76,6 +85,40 @@
     return () => {
       active = false;
       observer.disconnect();
+    };
+  });
+
+  // ChartInk scans can hold hundreds of rows, so only subscribe while a row is
+  // near the viewport. The quote hub supplies live daily OHLC; hidden scan
+  // columns do not matter.
+  $effect(() => {
+    const ticker = hostSymbol;
+    const current = node;
+    if (!ticker || !current || !quoteStore) return;
+
+    let stop: (() => void) | null = null;
+    const Observer = current.ownerDocument.defaultView?.IntersectionObserver;
+    if (!Observer) {
+      stop = quoteStore.acquire(ticker);
+      return () => stop?.();
+    }
+
+    const observer = new Observer(
+      (entries) => {
+        const visible = entries.some((entry) => entry.isIntersecting);
+        if (visible && !stop) stop = quoteStore.acquire(ticker);
+        else if (!visible && stop) {
+          stop();
+          stop = null;
+        }
+      },
+      { rootMargin: "80px" },
+    );
+    observer.observe(current);
+
+    return () => {
+      observer.disconnect();
+      stop?.();
     };
   });
 

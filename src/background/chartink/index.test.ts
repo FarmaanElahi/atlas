@@ -74,6 +74,49 @@ describe("ChartInkService", () => {
     expect(snapshot.rows[0]).toMatchObject({ tradingSymbol: "DIXON" });
   });
 
+  it("requests the scan's configured columns", async () => {
+    const atlas = {
+      columns: {
+        children: [
+          { name: "close", isEnabled: true, field: { measure: { value: "close" } } },
+          {
+            name: "open",
+            isEnabled: true,
+            field: { measure: { value: "open" } },
+          },
+          {
+            name: "low",
+            isEnabled: true,
+            field: { measure: { value: "low" } },
+          },
+          {
+            name: "high",
+            isEnabled: true,
+            field: { measure: { value: "high" } },
+          },
+        ],
+      },
+    };
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        text: async () => page({ atlas_json: JSON.stringify(atlas) }),
+      })
+      .mockResolvedValueOnce(response({ data: [] }));
+    vi.stubGlobal("fetch", fetch);
+
+    await new ChartInkService().run({ url: "https://chartink.com/screener/committedbuying-201" });
+
+    const body = JSON.parse(String((fetch.mock.calls[1]?.[1] as RequestInit).body));
+    expect(body).toEqual({
+      scan_clause: "( {cash} ( latest close >= 10 ) )",
+      column_clause:
+        "Daily Close as 'close', Daily Open as 'open', Daily Low as 'low', Daily High as 'high'",
+    });
+  });
+
   it("uses a run token when the scan hides its filters", async () => {
     const fetch = vi
       .fn()

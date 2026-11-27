@@ -8,6 +8,8 @@ export interface ChartInkScanDefinition {
   scanRunToken: string | null;
   hideFilters: boolean;
   hideColumns: boolean;
+  /** ChartInk's SQL select list for the scan's configured columns. */
+  columnClause: string | null;
 }
 
 export interface ChartInkPage {
@@ -101,6 +103,66 @@ function csrfTokenFrom(html: string): string {
   return "";
 }
 
+const MEASURE_NAMES: Record<string, string> = {
+  close: "Close",
+  open: "Open",
+  high: "High",
+  low: "Low",
+  volume: "Volume",
+  vwap: "VWAP",
+  turnover: "Turnover",
+};
+
+function measureExpression(value: string): string {
+  if (value === "%_change") {
+    return 'Daily "close - 1 candle ago close / 1 candle ago close * 100"';
+  }
+  const known = MEASURE_NAMES[value];
+  if (known) return `Daily ${known}`;
+  return `Daily ${value.replace(/[_-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())}`;
+}
+
+function fieldExpression(field: unknown, depth = 0): string | null {
+  if (!isRecord(field) || depth > 8) return null;
+  const measure = isRecord(field.measure) ? field.measure : null;
+  const value = measure ? stringValue(measure.value) : "";
+  if (!value) return null;
+
+  // Function measurements need ChartInk's full indicator clause; skip rather
+  // than send a malformed column clause.
+  if (Array.isArray(field.parameters) && field.parameters.length > 0) return null;
+
+  let expression = measureExpression(value);
+  const operation = isRecord(field.operation) ? field.operation : null;
+  if (operation) {
+    const op = stringValue(operation.value);
+    const right = isRecord(operation.field) ? fieldExpression(operation.field, depth + 1) : null;
+    if (op && op !== "default" && right) expression = `${expression} ${op} ${right}`;
+  }
+  return expression;
+}
+
+/**
+ * ChartInk's process response only contains the default columns unless the
+ * request includes the scan's column select. The scan page exposes it as
+ * `atlas_json.columns`.
+ */
+export function buildChartInkColumnClause(atlas: unknown): string | null {
+  if (!isRecord(atlas) || !isRecord(atlas.columns)) return null;
+  const children = Array.isArray(atlas.columns.children) ? atlas.columns.children : [];
+  const parts: string[] = [];
+
+  for (const column of children) {
+    if (!isRecord(column) || column.isEnabled === false || !isRecord(column.field)) continue;
+    const name = stringValue(column.name);
+    const expression = fieldExpression(column.field);
+    if (!name || !expression) continue;
+    parts.push(`${expression} as '${name.replaceAll("'", "''")}'`);
+  }
+
+  return parts.length > 0 ? parts.join(", ") : null;
+}
+
 export function parseChartInkPage(html: string, expectedSlug?: string): ChartInkPage {
   const embedded = /:scan-json="([^"]*)"/s.exec(html);
   if (!embedded?.[1]) {
@@ -128,6 +190,15 @@ export function parseChartInkPage(html: string, expectedSlug?: string): ChartInk
     throw new Error("The ChartInk page did not match the requested scan.");
   }
 
+  let columnClause: string | null = null;
+  if (typeof value.atlas_json === "string") {
+    try {
+      columnClause = buildChartInkColumnClause(JSON.parse(value.atlas_json));
+    } catch {
+      // A malformed atlas_json must not prevent the scan clause from running.
+    }
+  }
+
   return {
     csrfToken: csrfTokenFrom(html),
     scan: {
@@ -138,6 +209,7 @@ export function parseChartInkPage(html: string, expectedSlug?: string): ChartInk
       scanRunToken,
       hideFilters: value.hide_filters === true,
       hideColumns: value.hide_columns === true,
+      columnClause,
     },
   };
 }

@@ -73,9 +73,20 @@ export class ChartInkService {
       throw new Error("This ChartInk scan does not expose a runnable definition.");
     }
 
-    const requestBody = page.scan.query
-      ? { scan_clause: page.scan.query }
-      : { scan_run_token: page.scan.scanRunToken };
+    // ChartInk returns only its default columns (close, %_change, volume) when
+    // column_clause is omitted. The scan page carries the full select list.
+    const useRunToken =
+      !!page.scan.scanRunToken && (page.scan.hideFilters || page.scan.hideColumns);
+    const requestBody: Record<string, string> = {};
+    if (useRunToken && page.scan.scanRunToken) {
+      requestBody.scan_run_token = page.scan.scanRunToken;
+    }
+    if ((!useRunToken || !page.scan.hideFilters) && page.scan.query) {
+      requestBody.scan_clause = page.scan.query;
+    }
+    if ((!useRunToken || !page.scan.hideColumns) && page.scan.columnClause) {
+      requestBody.column_clause = page.scan.columnClause;
+    }
 
     const processResponse = await fetch(PROCESS_URL, {
       method: "POST",

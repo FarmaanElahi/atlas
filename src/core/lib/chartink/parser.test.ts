@@ -46,6 +46,38 @@ describe("parseChartInkPage", () => {
     });
   });
 
+  it("builds ChartInk's configured column clause", () => {
+    const atlas = {
+      columns: {
+        children: [
+          { name: "close", isEnabled: true, field: { measure: { value: "close" } } },
+          { name: "%_change", isEnabled: true, field: { measure: { value: "%_change" } } },
+          {
+            name: "Turnover",
+            isEnabled: true,
+            field: {
+              measure: { value: "volume" },
+              operation: { value: "*", field: { measure: { value: "vwap" } } },
+            },
+          },
+          { name: "open", isEnabled: true, field: { measure: { value: "open" } } },
+          { name: "low", isEnabled: true, field: { measure: { value: "low" } } },
+          { name: "high", isEnabled: true, field: { measure: { value: "high" } } },
+          { name: "hidden", isEnabled: false, field: { measure: { value: "close" } } },
+        ],
+      },
+    };
+
+    const result = parseChartInkPage(
+      scanPage({ atlas_json: JSON.stringify(atlas) }),
+      "committedbuying-201",
+    );
+
+    expect(result.scan.columnClause).toBe(
+      `Daily Close as 'close', Daily "close - 1 candle ago close / 1 candle ago close * 100" as '%_change', Daily Volume * Daily VWAP as 'Turnover', Daily Open as 'open', Daily Low as 'low', Daily High as 'high'`,
+    );
+  });
+
   it("keeps a hidden scan's run token", () => {
     expect(
       parseChartInkPage(scanPage({ atlas_query: "", hide_filters: true, scan_run_token: "abc" })),
